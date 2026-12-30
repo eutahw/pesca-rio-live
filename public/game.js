@@ -28,10 +28,12 @@ const dist = (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1);
 
 // ------------------------------------------------------------------ estado
 const ROUND_SECONDS = 120;
+const GALAXY_NIGHT_MS = 10000; // galáxia: 10s de noite escura, só a isca brilha
 const game = {
   playing: false,
   score: 0,
   basket: 0,
+  basketFish: [],        // pontos exatos de cada peixe no cesto, na ordem pescada
   timeLeft: ROUND_SECONDS,
   record: loadRecord(),
   lure: { x: 270, y: 640, tx: 270, ty: 640 },
@@ -44,7 +46,6 @@ const game = {
   castAt: 0,             // início da animação de arremesso
   react: null,           // reação do personagem {kind, until}
   biteCooldownUntil: 0,
-  goldenRodUntil: 0,
   shieldUntil: 0,
   islandUntil: 0,
   islandSpot: { x: 300, y: 660 },
@@ -150,6 +151,7 @@ const sfx = {
   jaguarEat: () => { beep(240, 0.16, 'square', 0.05, 120); setTimeout(() => beep(190, 0.18, 'square', 0.05, 95), 150); },
   donutFall: () => beep(1200, 0.75, 'sine', 0.055, 180),
   donutSplash: () => { beep(220, 0.45, 'sine', 0.1, 60); setTimeout(() => beep(520, 0.22, 'triangle', 0.07, 240), 90); },
+  galaxy: () => { beep(880, 0.55, 'sine', 0.055, 220); setTimeout(() => beep(1320, 0.7, 'triangle', 0.04, 330), 160); },
   escape: () => beep(500, 0.3, 'sine', 0.06, 220)
 };
 
@@ -199,12 +201,13 @@ function startRound() {
   game.playing = true;
   game.score = 0;
   game.basket = 0;
+  game.basketFish = [];
   game.timeLeft = ROUND_SECONDS;
   game.hooked = null;
-  game.goldenRodUntil = 0;
   game.shieldUntil = 0;
   game.islandUntil = 0;
   game.galaxyUntil = 0;
+  game.night = 0;
   game.scareUntil = 0;
   game.fishVanishUntil = 0;
   game.fishReturnRemaining = 0;
@@ -244,7 +247,7 @@ function updateHud() {
   els.recorde.textContent = Math.max(game.record.score, game.score);
   const now = performance.now();
   const chips = [];
-  if (now < game.goldenRodUntil) chips.push('Vara dourada ' + Math.ceil((game.goldenRodUntil - now) / 1000) + 's');
+  if (now < game.galaxyUntil) chips.push('Noite da galáxia ' + Math.ceil((game.galaxyUntil - now) / 1000) + 's');
   if (now < game.shieldUntil) chips.push('Cesto protegido ' + Math.ceil((game.shieldUntil - now) / 1000) + 's');
   if (now < game.islandUntil) chips.push('Ponto dourado ×5 ' + Math.ceil((game.islandUntil - now) / 1000) + 's');
   if (now < game.fishVanishUntil) chips.push('Peixes sumiram! ' + Math.ceil((game.fishVanishUntil - now) / 1000) + 's');
@@ -296,6 +299,7 @@ function catchFish(fish) {
   const points = fish.points * (inIsland ? 5 : 1);
   game.score += points;
   game.basket += 1;
+  game.basketFish.push(points);
   game.lastCatchAt = now;
   flyingFish.push({ fish, x: fish.x, y: fish.y, t: 0 });
   fishes = fishes.filter((f) => f !== fish);
@@ -361,14 +365,12 @@ function applyGift(ev) {
     spawnSchool('piau', 3, 8);
     sparkle(game.islandSpot.x, game.islandSpot.y, 36);
   } else if (key === 'galaxy') {
-    game.galaxyUntil = now + 16000;
-    game.goldenRodUntil = now + 20000;
-    for (let i = 0; i < 7; i++) {
-      const f = spawnFish('dourado', { attracted: 12 });
-      if (f) { f.x = rand(50, W - 70); f.y = rand(560, 820); }
-    }
-    sparkle(W / 2 - 40, 300, 46, '#ffe9a8');
-    game.react = { kind: 'festa', until: now + 2600 };
+    // Sabotagem: cai uma noite escura de galáxia por 10s e só a isca
+    // brilha (halo de luz), dificultando enxergar os peixes.
+    game.galaxyUntil = Math.max(game.galaxyUntil, now + GALAXY_NIGHT_MS);
+    sparkle(W / 2 - 40, 220, 42, '#cfc4ff');
+    game.react = { kind: 'macaco', until: now + 2400 }; // cara de susto
+    sfx.galaxy();
   } else if (key === 'heart') {
     game.shieldUntil = now + 30000;
     sparkle(196, 452, 26, '#ff9db0');
@@ -392,7 +394,7 @@ function giftSubtitle(key) {
     rose: 'Pétalas viraram isca: cardume chegando!',
     palm: 'Coco caiu na água: peixe curioso vindo!',
     island: 'Ponto dourado no rio: peixe raro vale ×5!',
-    galaxy: 'Chuva de peixe dourado e vara dourada!',
+    galaxy: 'Noite escura por 10s: só a isca brilha!',
     heart: 'Cesto protegido por 30s!',
     capybara: 'Ela pula no rio... e atrai peixão!',
     donut: 'Donut gigante no rio: os peixes somem por 8s!',
@@ -408,7 +410,7 @@ function summonMonkey(from) {
   if (monkey) return; // um ladrão por vez
   monkey = {
     x: 66, y: 150, phase: 'swing', t: 0,
-    stolen: 0, stolenPoints: 0, from: from || '', scared: false
+    stolen: 0, stolenPoints: 0, stolenFish: [], from: from || '', scared: false
   };
   game.react = { kind: 'macaco', until: performance.now() + 3200 };
   sfx.monkey();
@@ -418,10 +420,16 @@ function scareMonkey() {
   monkey.scared = true;
   if (monkey.stolen > 0) {
     const recovered = Math.ceil(monkey.stolen / 2);
-    const pointsBack = Math.round(monkey.stolenPoints * recovered / monkey.stolen);
+    // Devolve os peixes recuperados com o valor exato de cada um.
+    const recoveredFish = monkey.stolenFish.splice(0, recovered);
+    const pointsBack = recoveredFish.reduce((sum, p) => sum + p, 0);
+    game.basketFish.push(...recoveredFish);
     game.basket += recovered;
     game.score += pointsBack;
-    showBanner('Você espantou o macaco!', 'Recuperou ' + recovered + (recovered === 1 ? ' peixe' : ' peixes') + ' do cesto!', 2800);
+    addFloater(BASKET_POS.x, BASKET_POS.y - 92, '+' + pointsBack + ' pontos!', '#a8f0c0');
+    showBanner('Você espantou o macaco!',
+      'Recuperou ' + recovered + (recovered === 1 ? ' peixe' : ' peixes') +
+      ' do cesto: +' + pointsBack + ' pontos!', 2800);
     monkey.stolen -= recovered;
     monkey.stolenPoints -= pointsBack;
   } else {
@@ -455,13 +463,17 @@ function updateMonkey(dt) {
     if (monkey.t > 0.85) {
       const steal = Math.min(game.basket, 2);
       if (steal > 0 && game.playing) {
-        const avg = game.basket > 0 ? Math.round(game.score / Math.max(1, game.basket)) : 10;
+        // Rouba os peixes do topo do cesto (os últimos pescados) e desconta
+        // exatamente o valor deles da pontuação principal.
+        monkey.stolenFish = game.basketFish.splice(-steal);
         monkey.stolen = steal;
-        monkey.stolenPoints = Math.min(game.score, avg * steal);
+        monkey.stolenPoints = monkey.stolenFish.reduce((sum, p) => sum + p, 0);
         game.basket -= steal;
         game.score -= monkey.stolenPoints;
+        addFloater(BASKET_POS.x, BASKET_POS.y - 92,
+          '-' + monkey.stolenPoints + ' pontos!', '#ffb59a');
         showBanner('O macaco roubou ' + steal + (steal === 1 ? ' peixe' : ' peixes') + '!',
-          'Toque nele pra espantar e recuperar!', 3200);
+          '-' + monkey.stolenPoints + ' pontos! Toque nele pra espantar e recuperar!', 3200);
       } else {
         showBanner('O macaco não achou peixe!', 'Cesto vazio, ele foi embora de mãos abanando.', 2800);
       }
@@ -486,7 +498,7 @@ function summonJaguar(from) {
   }
   jaguar = {
     x: -125, y: 438, phase: 'approach', t: 0,
-    from: from || '', queue: [], ate: 0, decided: false
+    from: from || '', queue: [], ate: 0, atePoints: 0, decided: false
   };
   game.react = { kind: 'macaco', until: performance.now() + 3600 }; // cara de susto
   sfx.jaguar();
@@ -501,11 +513,16 @@ function jaguarEatBasket() {
     sfx.jaguar();
   } else if (game.playing && game.basket > 0) {
     jaguar.ate = game.basket;
+    // Desconta da pontuação principal exatamente o valor dos peixes comidos.
+    jaguar.atePoints = game.basketFish.reduce((sum, p) => sum + p, 0);
+    game.basketFish = [];
     game.basket = 0;
-    game.score = 0;
-    addFloater(BASKET_POS.x, BASKET_POS.y - 92, 'Cesto vazio!', '#ffb59a');
+    game.score -= jaguar.atePoints;
+    addFloater(BASKET_POS.x, BASKET_POS.y - 92,
+      '-' + jaguar.atePoints + ' pontos!', '#ffb59a');
     showBanner('A onça comeu TODOS os peixes!',
-      (jaguar.from ? jaguar.from + ' chamou a onça. ' : '') + 'Ela limpou o cesto e saiu correndo!', 3600);
+      (jaguar.from ? jaguar.from + ' chamou a onça. ' : '') +
+      '-' + jaguar.atePoints + ' pontos! Ela limpou o cesto e saiu correndo!', 3600);
     sfx.jaguarEat();
     if (navigator.vibrate) navigator.vibrate([80, 40, 120]);
   } else {
@@ -753,11 +770,10 @@ function update(now) {
 
   // fisgada
   if (game.playing && !game.hooked && now > game.biteCooldownUntil && !scared) {
-    const golden = now < game.goldenRodUntil;
     for (const fish of fishes) {
       const d = dist(fish.x, fish.y, game.lure.x, game.lure.y + 16);
       if (d < 50) {
-        const chance = dt * (golden ? 1.15 : 0.52) * (fish.attracted > 0 ? 1.45 : 1);
+        const chance = dt * 0.52 * (fish.attracted > 0 ? 1.45 : 1);
         if (Math.random() < chance) { bite(fish); break; }
       }
     }
@@ -2141,7 +2157,6 @@ function drawFisherman(now) {
 }
 
 function drawRodAndLure(now, hand) {
-  const golden = now < game.goldenRodUntil;
   // animação de arremesso: a vara gira pra trás e lança pra frente
   const castT = (now - game.castAt) / 720;
   let castSwing = 0;
@@ -2163,20 +2178,19 @@ function drawRodAndLure(now, hand) {
     y: hand.y + Math.sin(angle - bend * 0.35) * rodLen * 0.55
   };
   // vara
-  ctx.strokeStyle = golden ? '#e0a83e' : '#6e4a2a';
-  ctx.lineWidth = golden ? 6 : 5;
+  ctx.strokeStyle = '#6e4a2a';
+  ctx.lineWidth = 5;
   ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(hand.x - Math.cos(angle) * 26, hand.y - Math.sin(angle) * 26);
   ctx.quadraticCurveTo(mid.x, mid.y, tip.x, tip.y);
   ctx.stroke();
-  ctx.strokeStyle = golden ? 'rgba(255,240,190,.9)' : 'rgba(255,220,170,.5)';
+  ctx.strokeStyle = 'rgba(255,220,170,.5)';
   ctx.lineWidth = 1.8;
   ctx.beginPath();
   ctx.moveTo(hand.x, hand.y - 2);
   ctx.quadraticCurveTo(mid.x, mid.y - 2, tip.x, tip.y - 1);
   ctx.stroke();
-  if (golden && Math.random() < 0.4) sparkle(tip.x, tip.y, 1, '#ffe9a8');
 
   // linha: frouxa sem peixe, esticada e tremendo com tensão alta
   const tensionShake = game.hooked && game.tension > 68 ? Math.sin(now / 24) * 2.2 : 0;
@@ -2238,6 +2252,66 @@ function drawRodAndLure(now, hand) {
   }
 }
 
+// Galáxia (sabotagem): escurece quase a tela toda e só a isca brilha,
+// com halo de luz em volta dela. As estrelas e a faixa da galáxia são
+// redesenhadas por cima da escuridão no céu.
+function drawGalaxyDarkness(now) {
+  const n = game.night;
+  if (n <= 0.01) return;
+  const lx = game.lure.x, ly = game.lure.y;
+  const dark = ctx.createRadialGradient(lx, ly, 26, lx, ly, 430);
+  dark.addColorStop(0, 'rgba(2,4,20,0)');
+  dark.addColorStop(0.24, 'rgba(2,4,20,' + (0.34 * n).toFixed(3) + ')');
+  dark.addColorStop(0.55, 'rgba(2,4,20,' + (0.72 * n).toFixed(3) + ')');
+  dark.addColorStop(1, 'rgba(1,2,14,' + (0.88 * n).toFixed(3) + ')');
+  ctx.fillStyle = dark;
+  ctx.fillRect(0, 0, W, H);
+
+  // céu estrelado de galáxia por cima da escuridão
+  const rnd = seeded(777);
+  for (let i = 0; i < 150; i++) {
+    const x = rnd() * W, y = rnd() * 450, r = rnd() * 1.9 + 0.5;
+    const tw = 0.55 + 0.45 * Math.sin(now / 380 + i * 1.7);
+    ctx.fillStyle = 'rgba(255,246,214,' + (n * tw).toFixed(3) + ')';
+    ellipse(x, y, r, r); ctx.fill();
+    if (i % 15 === 0) {
+      ctx.strokeStyle = 'rgba(220,210,255,' + (n * 0.85).toFixed(3) + ')';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(x - 7, y); ctx.lineTo(x + 7, y);
+      ctx.moveTo(x, y - 7); ctx.lineTo(x, y + 7);
+      ctx.stroke();
+    }
+  }
+  ctx.save();
+  ctx.translate(270, 150); ctx.rotate(-0.42);
+  const band = ctx.createLinearGradient(0, -52, 0, 52);
+  band.addColorStop(0, 'rgba(150,130,255,0)');
+  band.addColorStop(0.5, 'rgba(190,170,255,' + (0.30 * n).toFixed(3) + ')');
+  band.addColorStop(1, 'rgba(150,130,255,0)');
+  ctx.fillStyle = band;
+  ctx.fillRect(-360, -52, 720, 104);
+  ctx.restore();
+
+  // halo pulsante: só a isca brilha no escuro
+  const pulse = 1 + Math.sin(now / 260) * 0.10;
+  const halo = ctx.createRadialGradient(lx, ly, 2, lx, ly, 92 * pulse);
+  halo.addColorStop(0, 'rgba(255,244,190,' + (0.95 * n).toFixed(3) + ')');
+  halo.addColorStop(0.28, 'rgba(255,214,120,' + (0.48 * n).toFixed(3) + ')');
+  halo.addColorStop(1, 'rgba(255,214,120,0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.ellipse(lx, ly, 92 * pulse, 66 * pulse, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,252,230,' + n.toFixed(3) + ')';
+  ellipse(lx, ly - 6, 5.5, 7.5); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,233,168,' + (0.9 * n).toFixed(3) + ')';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(lx, ly + 4, 20 * pulse, 7 * pulse, 0, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
 function drawForeground(now) {
   const n = game.night;
   // folhas em primeiro plano (cantos, sem cobrir o centro)
@@ -2260,7 +2334,7 @@ function drawForeground(now) {
     ctx.restore();
   }
   // faixa de grafismo na borda esquerda
-  ctx.globalAlpha = 0.85;
+  ctx.globalAlpha = 0.85 * (1 - n * 0.62);
   for (let i = 0; i < 24; i++) {
     ctx.fillStyle = i % 2 ? '#c73e1d' : '#f2e3c2';
     const y = i * 40;
@@ -2370,6 +2444,8 @@ function draw(now) {
     ctx.fill();
     ctx.restore();
   }
+  drawGalaxyDarkness(now);
+
   // partículas
   for (const p of particles) {
     const age = (now - p.born) / (p.life * 1000);

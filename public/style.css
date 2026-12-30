@@ -93,17 +93,6 @@ body {
 #caos.invasao #caos-pct { color: #ffb59a; }
 @keyframes caos-pulsa { from { transform: scale(1); } to { transform: scale(1.035); } }
 
-/* ---------- Controle Bluetooth: mini-guia discreto ---------- */
-#controle-guia {
-  position: absolute; left: 10px; bottom: 12px; z-index: 6; pointer-events: none;
-  max-width: min(320px, calc(100dvw - 110px));
-  background: rgba(4,33,29,.82); border: 1.5px solid rgba(242,200,121,.65);
-  color: #ffe3ae; border-radius: 12px; padding: 7px 11px;
-  font-size: 12px; font-weight: 600; line-height: 1.45; box-shadow: 0 4px 12px rgba(0,0,0,.35);
-  animation: banner-entra .35s cubic-bezier(.2,1.6,.4,1);
-}
-#controle-guia strong { color: #fff3d6; }
-#controle-dica { margin-top: 11px; font-size: 12.5px; line-height: 1.45; color: #cfe8d8; }
 
 /* ---------- Botão PUXA (acima do chat da live) ---------- */
 #puxa {
@@ -279,9 +268,6 @@ body.paisagem #puxa {
   from { transform: translateX(-50%) scale(1); }
   to { transform: translateX(-50%) scale(1.09); }
 }
-
-/* mini-guia do controle no canto inferior direito da paisagem */
-body.paisagem #controle-guia { left: auto; right: 12px; bottom: 12px; max-width: min(360px, 44dvw); }
 
 /* controles em linha no canto inferior esquerdo */
 body.paisagem #controles { left: 10px; bottom: 12px; flex-direction: row; }

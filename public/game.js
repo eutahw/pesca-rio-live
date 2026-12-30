@@ -17,7 +17,7 @@ const els = {
   inicio: $('inicio'), fim: $('fim'), fimTitulo: $('fim-titulo'), fimResumo: $('fim-resumo'), fimRanking: $('fim-ranking'),
   inicioStatus: $('inicio-status'), contaInput: $('conta-input'),
   painelTeste: $('painel-teste'), nomeTeste: $('nome-teste'), btnSom: $('btn-som'),
-  controleGuia: $('controle-guia'), controleDica: $('controle-dica'), cantoSecreto: $('canto-secreto')
+  cantoSecreto: $('canto-secreto')
 };
 
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -166,32 +166,11 @@ let ufo = null;       // nave espacial do corgi sobre o rio (sem cutscene)
 let fisherLook = { x: 0, y: 0 }; // olhar do pescador, suavizado, seguindo a isca
 const corgiImg = new Image(); corgiImg.src = 'img/corgi.png'; // figura do presente
 // Arte do Tahw: corgi pilotando a nave que desce sobre o rio.
-// As bordas são esfumadas (máscara elíptica) pra foto fundir no céu,
-// sem retângulo aparecendo.
+// PNG recortada (img/corgi_nave.png): só a nave e o corgi, com o fundo
+// espacial (Terra, galáxia, planetas, asteroides) removido — entra na
+// cena com transparência, sem retângulo nem borda esfumada.
 const corgiNaveImg = new Image();
-let corgiNaveCanvas = null; // versão com bordas esfumadas, pronta pra desenhar
-corgiNaveImg.onload = () => {
-  const w = corgiNaveImg.naturalWidth, h = corgiNaveImg.naturalHeight;
-  if (!w || !h) return;
-  const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  const g = c.getContext('2d');
-  g.drawImage(corgiNaveImg, 0, 0);
-  g.globalCompositeOperation = 'destination-in';
-  g.save();
-  g.translate(w / 2, h / 2);
-  g.scale(1, h / w); // gradiente circular vira elipse no formato da foto
-  const mask = g.createRadialGradient(0, 0, w * 0.30, 0, 0, w * 0.52);
-  mask.addColorStop(0, 'rgba(0,0,0,1)');
-  mask.addColorStop(0.72, 'rgba(0,0,0,1)');
-  mask.addColorStop(0.92, 'rgba(0,0,0,.55)');
-  mask.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = mask;
-  g.fillRect(-w / 2, -w / 2, w, w);
-  g.restore();
-  corgiNaveCanvas = c;
-};
-corgiNaveImg.src = 'img/corgi_nave.jpg';
+corgiNaveImg.src = 'img/corgi_nave.png';
 // Arte nova do personagem principal (menino de cocar azul/vermelho,
 // colares de sementes, saia de palha e vara na mão), fundo recortado.
 // A boia fixa da arte foi removida: a linha sai da ponta da vara dele
@@ -1979,25 +1958,7 @@ function moveLure(p) {
 let padIndex = null;
 let padPrevButtons = [];
 const PAD_DEADZONE = 0.18;
-const PAD_GUIDE = '🎮 <strong>Analógico/D-pad</strong> move a isca/mira o arco · <strong>A/X</strong> puxa/atira · ' +
-  '<strong>Quadrado rosa</strong> abre/fecha o teste · <strong>B/Círculo</strong> espanta o macaco/fecha o teste · <strong>LT/RT</strong> profundidade · <strong>LB/RB</strong> velocidade';
 
-function padCleanName(id) {
-  // O navegador entrega algo como "Xbox Wireless Controller (Vendor: 045e Product: 02fd)".
-  const name = String(id || 'Controle').replace(/\s*\([^)]*\)\s*$/, '').trim();
-  return name.length > 42 ? name.slice(0, 42) + '…' : (name || 'Controle');
-}
-function padShowGuide(name) {
-  if (!els.controleGuia) return;
-  els.controleGuia.innerHTML = '🎮 Controle conectado: <strong>' + name + '</strong><br>' + PAD_GUIDE.slice(3);
-  els.controleGuia.classList.remove('escondido');
-  if (els.controleDica) {
-    els.controleDica.innerHTML = '🎮 Controle conectado: <strong>' + name + '</strong> — aperte <strong>A/X</strong> pra pescar!';
-  }
-}
-function padHideGuide() {
-  if (els.controleGuia) els.controleGuia.classList.add('escondido');
-}
 function padRumble(strong, weak, ms) {
   const pad = padIndex !== null && navigator.getGamepads ? navigator.getGamepads()[padIndex] : null;
   if (pad && pad.vibrationActuator && pad.vibrationActuator.playEffect) {
@@ -2009,17 +1970,13 @@ function padRumble(strong, weak, ms) {
 window.addEventListener('gamepadconnected', (e) => {
   padIndex = e.gamepad.index;
   padPrevButtons = [];
-  padShowGuide(padCleanName(e.gamepad.id));
-  showBanner('🎮 Controle conectado: ' + padCleanName(e.gamepad.id),
-    'Analógico move a isca, A/X puxa!', 3600);
+  // sem guia/aviso de controle na tela (pedido do Tahw): só vibra pra confirmar
   padRumble(0.4, 0.2, 140);
 });
 window.addEventListener('gamepaddisconnected', (e) => {
   if (e.gamepad.index !== padIndex) return;
   padIndex = null;
   padPrevButtons = [];
-  padHideGuide();
-  showBanner('🎮 Controle desconectou', 'O toque na tela continua funcionando.', 2800);
 });
 
 function padAxis(v) {
@@ -2045,11 +2002,10 @@ function pollGamepad(dt) {
     // um botão, sem disparar o evento — procura qualquer um conectado.
     pad = null;
     for (const p of pads) { if (p && p.connected) { pad = p; break; } }
-    if (!pad) { if (padIndex !== null) { padIndex = null; padHideGuide(); } return; }
+    if (!pad) { padIndex = null; return; }
     if (pad.index !== padIndex) {
       padIndex = pad.index;
       padPrevButtons = [];
-      padShowGuide(padCleanName(pad.id));
     }
   }
 
@@ -3152,8 +3108,8 @@ function drawHurricane(now) {
   ctx.restore();
 }
 
-// A nave em si (arte do corgi pilotando; reserva desenhada com cúpula
-// enquanto a foto carrega), descendo e pairando sobre o rio.
+// A nave em si (PNG recortada do corgi pilotando; reserva desenhada com
+// cúpula enquanto a imagem carrega), descendo e pairando sobre o rio.
 function drawUfoShip(now, ship) {
   if (ship.alpha <= 0.01) return;
   ctx.save();
@@ -3169,23 +3125,24 @@ function drawUfoShip(now, ship) {
   ctx.beginPath(); ctx.ellipse(0, 0, 200, 100, 0, 0, Math.PI * 2); ctx.fill();
   // A arte do corgi pilotando a nave sobre o rio. Bobbing leve +
   // brilho dos propulsores por baixo.
-  if (corgiNaveCanvas) {
-    const iw = L.land ? 305 : 332, ih = iw * 0.8; // foto 900x720
+  if (corgiNaveImg.complete && corgiNaveImg.naturalWidth > 0) {
+    const iw = L.land ? 305 : 332;
+    const ih = iw * (corgiNaveImg.naturalHeight / corgiNaveImg.naturalWidth); // PNG recortada
     const bob = Math.sin(now / 340) * 4;
     // clarão azul dos propulsores, pulsando embaixo da nave
-    const thrust = ctx.createRadialGradient(0, ih * 0.34, 6, 0, ih * 0.34, iw * 0.42);
+    const thrust = ctx.createRadialGradient(0, 70, 6, 0, 70, iw * 0.42);
     thrust.addColorStop(0, 'rgba(110,225,255,' + (0.5 + Math.sin(now / 120) * 0.16).toFixed(3) + ')');
     thrust.addColorStop(1, 'rgba(110,225,255,0)');
     ctx.fillStyle = thrust;
-    ctx.beginPath(); ctx.ellipse(0, ih * 0.34, iw * 0.42, ih * 0.20, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.drawImage(corgiNaveCanvas, -iw / 2, -ih * 0.68 + bob, iw, ih);
+    ctx.beginPath(); ctx.ellipse(0, 70, iw * 0.42, ih * 0.20, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.drawImage(corgiNaveImg, -iw / 2, 78 - ih + bob, iw, ih); // base do casco sobre a boca do feixe
     // boca do feixe embaixo da nave (acende na abdução/devolução)
     ctx.fillStyle = 'rgba(190,255,220,' + (0.30 + 0.60 * ship.beam).toFixed(3) + ')';
     ctx.beginPath(); ctx.ellipse(0, 30, 54, 13, 0, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
     return;
   }
-  // reserva (foto ainda carregando): nave desenhada com o corgi na cúpula
+  // reserva (imagem ainda carregando): nave desenhada com o corgi na cúpula
   // cúpula de vidro com o CORGI pilotando dentro
   const dome = ctx.createLinearGradient(0, -74, 0, -6);
   dome.addColorStop(0, 'rgba(205,245,255,.92)');
@@ -4536,10 +4493,11 @@ function drawFishermanDesenhado(now) {
 
 // Personagem principal: arte do Tahw (img/pescador.png). A âncora é o
 // centro do corpo nos pés; no retrato ele é espelhado pra pescar pro
-// rio (esquerda) e na paisagem fica virado pra direita. As expressões
-// são efeitos sobre a arte (exclamação, suor, veia, corações, tremidinha
-// e escala), porque redesenhar pupila/boca por cima não casaria com o
-// rosto da arte; o corpinho inclina na direção da isca.
+// rio (esquerda) e na paisagem fica virado pra direita. O rosto é
+// desenhado sobre a arte nas coordenadas dela (drawPescadorFace):
+// pupilas seguindo o anzol, piscada, sobrancelhas e boca por expressão,
+// com os efeitos (exclamação, suor, veia, corações) como reforço; o
+// corpinho também inclina de leve na direção da isca.
 const PESCADOR_ARTE = {
   anchorX: 0.354,      // centro do corpo na largura da arte
   handDX: 0.167,       // mão da frente, em fração da largura
@@ -4549,6 +4507,166 @@ const PESCADOR_ARTE = {
   headDX: 0.021,       // centro da cabeça
   headDY: 0.699
 };
+// Rosto animado sobre a arte do pescador, nas coordenadas da própria
+// arte (frações da largura/altura de img/pescador.png, medidas nos
+// olhos/boca/sobrancelhas originais). Os olhos originais são cobertos
+// pela parte branca nova — assim a pupila móvel não duplica — e
+// sobrancelhas/boca são retocadas com a cor da pele antes de redesenhar.
+// Desenha dentro do mesmo transform da arte (espelho/rotação/escala).
+const PESCADOR_ROSTO = {
+  olhos: [ // olho maior (esquerda da arte) e olho menor (direita)
+    { cx: 0.3265, cy: 0.3395, rx: 0.0285, ry: 0.0275, sobrY: 0.2925, sobrRx: 0.037 },
+    { cx: 0.4110, cy: 0.3325, rx: 0.0200, ry: 0.0275, sobrY: 0.2855, sobrRx: 0.026 }
+  ],
+  boca: { cx: 0.3745, cy: 0.3865 }
+};
+function drawPescadorFace(now, react, width, height) {
+  const X = (fx) => (fx - PESCADOR_ARTE.anchorX) * width;
+  const Y = (fy) => (fy - 1) * height;
+  const u = height / 292; // unidade da arte no tamanho de referência
+  const pele = ctx.createRadialGradient(X(0.365), Y(0.345), 2, X(0.365), Y(0.345), height * 0.11);
+  pele.addColorStop(0, '#f6873f');
+  pele.addColorStop(0.6, '#ee7434');
+  pele.addColorStop(1, '#e96a2e');
+  const traco = '#241611';
+  // piscada de vez em quando, quando ele está tranquilo
+  const cicloPiscada = now % 3400;
+  const piscada = (!react || react === 'feliz' || react === 'aliviado') && cicloPiscada < 130
+    ? Math.sin(cicloPiscada / 130 * Math.PI) : 0;
+  const esforco = !react && game.hooked; // puxando peixe: concentração
+  const arregalo = react === 'panico' ? 1.22
+    : (react === 'surpresa' || react === 'susto') ? 1.12 : 1;
+  const palpebra = Math.max(piscada,
+    react === 'festa' ? 1
+    : react === 'aliviado' ? 0.45
+    : react === 'raiva' ? 0.38
+    : (react === 'frustrado' || react === 'triste') ? 0.30
+    : esforco ? 0.18
+    : react === 'feliz' ? 0.08 : 0);
+  // pupila segue o anzol/isca (fisherLook já vem suavizado e no
+  // sentido da arte, mesmo espelhado no retrato)
+  const olharX = clamp(fisherLook.x, -2.7, 2.7) / 2.7;
+  const olharY = clamp(fisherLook.y, -2.0, 2.6) / 2.6;
+
+  for (const olho of PESCADOR_ROSTO.olhos) {
+    const cx = X(olho.cx), cy = Y(olho.cy);
+    const rx = olho.rx * width * arregalo, ry = olho.ry * height * arregalo;
+    const dentro = olho.cx < 0.37 ? 1 : -1; // lado de dentro do rosto
+    // retoque: apaga a sobrancelha original com a pele
+    ctx.fillStyle = pele;
+    ctx.beginPath();
+    ctx.ellipse(cx, Y(olho.sobrY), olho.sobrRx * width * 1.12, height * 0.016, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // sobrancelha da expressão
+    const sobe = (react === 'surpresa' || react === 'susto' || react === 'panico') ? -0.009
+      : (react === 'feliz' || react === 'festa') ? -0.004 : 0;
+    const pontaDentro = react === 'raiva' ? 0.010
+      : (react === 'frustrado' || react === 'triste') ? -0.009
+      : esforco ? 0.005 : 0;
+    const pontaFora = react === 'raiva' ? -0.002
+      : (react === 'frustrado' || react === 'triste') ? 0.004 : 0;
+    ctx.strokeStyle = traco;
+    ctx.lineWidth = 3.4 * u; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx - dentro * olho.sobrRx * width, Y(olho.sobrY + sobe + pontaFora));
+    ctx.quadraticCurveTo(cx, Y(olho.sobrY + sobe - 0.007),
+      cx + dentro * olho.sobrRx * width, Y(olho.sobrY + sobe + pontaDentro));
+    ctx.stroke();
+    // olho: parte branca nova cobre o olho original (sem duplicar)
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = traco; ctx.lineWidth = 1.8 * u;
+    ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.save();
+    ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.clip();
+    if (palpebra < 0.98) {
+      const encolhe = (react === 'panico' || react === 'susto') ? 0.55 : 1;
+      const px = cx + olharX * rx * 0.34, py = cy + olharY * ry * 0.30;
+      ctx.fillStyle = '#17110d';
+      ctx.beginPath();
+      ctx.ellipse(px, py, rx * 0.62 * encolhe, ry * 0.78 * encolhe, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.95)'; // brilhinho no olho
+      ctx.beginPath();
+      ctx.ellipse(px - rx * 0.20, py - ry * 0.30, rx * 0.16, ry * 0.14, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (palpebra > 0.02) {
+      // pálpebra descendo (piscada, festa, raiva, tristeza…), inclinada
+      // conforme a expressão: raiva abaixa por dentro, triste por fora
+      const inclinacao = react === 'raiva' ? -dentro * ry * 0.55
+        : (react === 'frustrado' || react === 'triste') ? dentro * ry * 0.4 : 0;
+      const topo = cy - ry - 1, base = cy - ry + palpebra * ry * 2;
+      ctx.fillStyle = pele;
+      ctx.beginPath();
+      ctx.moveTo(cx - rx - 1, topo);
+      ctx.lineTo(cx + rx + 1, topo);
+      ctx.lineTo(cx + rx + 1, base - inclinacao);
+      ctx.lineTo(cx - rx - 1, base + inclinacao);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = traco; ctx.lineWidth = 1.8 * u;
+      ctx.beginPath();
+      if (palpebra > 0.98) { // olho fechado de festa/piscada: arco de alegria
+        ctx.moveTo(cx - rx * 0.85, cy + ry * 0.12);
+        ctx.quadraticCurveTo(cx, cy - ry * 0.55, cx + rx * 0.85, cy + ry * 0.12);
+      } else {
+        ctx.moveTo(cx - rx, base + inclinacao);
+        ctx.quadraticCurveTo(cx, base + ry * 0.22, cx + rx, base - inclinacao);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // boca: retoque com a pele apaga o sorriso original e redesenha
+  const bx = X(PESCADOR_ROSTO.boca.cx), by = Y(PESCADOR_ROSTO.boca.cy);
+  ctx.fillStyle = pele;
+  ctx.beginPath();
+  ctx.ellipse(bx, by, width * 0.034, height * 0.016, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = traco; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const bocaAberta = (rxFrac, ryFrac, dentes) => {
+    const rx = width * rxFrac, ry = height * ryFrac;
+    ctx.fillStyle = '#6e2412'; ctx.lineWidth = 1.8 * u;
+    ctx.beginPath(); ctx.ellipse(bx, by + ry * 0.25, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+    ctx.save();
+    ctx.beginPath(); ctx.ellipse(bx, by + ry * 0.25, rx, ry, 0, 0, Math.PI * 2); ctx.clip();
+    if (dentes) { ctx.fillStyle = '#ffffff'; ctx.fillRect(bx - rx, by + ry * 0.25 - ry, rx * 2, ry * 0.55); }
+    ctx.fillStyle = '#e86a7a'; // língua
+    ctx.beginPath(); ctx.ellipse(bx, by + ry * 1.05, rx * 0.62, ry * 0.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  };
+  if (react === 'panico') bocaAberta(0.016, 0.026, true); // grito de pânico
+  else if (react === 'festa') bocaAberta(0.024, 0.020, true); // risada de festa
+  else if (react === 'feliz') bocaAberta(0.020, 0.014, false); // sorriso aberto
+  else if (react === 'surpresa') bocaAberta(0.010, 0.014, false); // boca em O
+  else if (react === 'susto') bocaAberta(0.008, 0.010, false); // o pequenininho
+  else if (react === 'raiva' || esforco) {
+    // dentes cerrados
+    const rx = width * 0.021, ry = height * 0.009;
+    ctx.fillStyle = '#ffffff'; ctx.lineWidth = 1.8 * u;
+    rr(bx - rx, by - ry, rx * 2, ry * 2, ry * 0.7);
+    ctx.fill(); ctx.stroke();
+    ctx.lineWidth = 1.1 * u;
+    ctx.beginPath();
+    ctx.moveTo(bx - rx, by); ctx.lineTo(bx + rx, by);
+    for (const k of [-0.5, 0, 0.5]) { ctx.moveTo(bx + k * rx, by - ry); ctx.lineTo(bx + k * rx, by + ry); }
+    ctx.stroke();
+  } else if (react === 'frustrado' || react === 'triste') {
+    ctx.lineWidth = 2.3 * u; // boca pra baixo
+    ctx.beginPath();
+    ctx.moveTo(bx - width * 0.020, by + height * 0.008);
+    ctx.quadraticCurveTo(bx, by - height * 0.008, bx + width * 0.020, by + height * 0.008);
+    ctx.stroke();
+  } else {
+    ctx.lineWidth = 2.3 * u; // sorriso tranquilo (normal/aliviado)
+    const abre = react === 'aliviado' ? 0.008 : 0.011;
+    ctx.beginPath();
+    ctx.moveTo(bx - width * 0.024, by - height * 0.003);
+    ctx.quadraticCurveTo(bx, by + height * abre, bx + width * 0.024, by - height * 0.004);
+    ctx.stroke();
+  }
+}
 function drawFishermanArte(now) {
   const pose = ufoFisherPose();
   const lift = pose ? pose.lift : 0;
@@ -4606,6 +4724,7 @@ function drawFishermanArte(now) {
   ctx.rotate(angle);
   ctx.scale(flip * pop, pop);
   ctx.drawImage(pescadorImg, -PESCADOR_ARTE.anchorX * width, -height, width, height);
+  drawPescadorFace(now, react, width, height); // olhos/boca/sobrancelhas sobre a arte
   ctx.restore();
 
   // ponto da arte (mão/ponta da vara/cabeça) no mundo, com a mesma

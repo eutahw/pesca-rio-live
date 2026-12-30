@@ -17,7 +17,7 @@
 <link rel="preload" as="image" href="img/capybara.png">
 <link rel="preload" as="image" href="img/donut.png">
 <link rel="preload" as="image" href="img/corgi.png">
-<link rel="preload" as="image" href="img/corgi_nave.jpg">
+<link rel="preload" as="image" href="img/corgi_nave.png">
 <link rel="preload" as="image" href="img/pescador.png">
 </head>
 <body>
@@ -50,9 +50,6 @@
 
   <!-- No máximo 3 efeitos de presente ao mesmo tempo; o resto espera na fila -->
   <div id="efeitos-ativos" role="status" aria-label="Efeitos ativos na pescaria"></div>
-
-  <!-- Mini-guia do controle Bluetooth (aparece quando ele conecta) -->
-  <div id="controle-guia" class="escondido" role="status"></div>
 
   <!-- Botão de fisgar: acima da área do chat da live -->
   <button id="puxa" class="escondido" type="button">PUXA!</button>
@@ -186,7 +183,6 @@
       </div>
 
       <button id="btn-pescar" type="button">PESCAR!</button>
-      <p id="controle-dica">🎮 Tem controle Bluetooth? Conecte no celular e aperte um botão dele: analógico move a isca (e mira o arco), <strong>A/X</strong> puxa/atira e <strong>quadrado rosa</strong> abre o painel de teste.</p>
       <p id="inicio-status">Conectando no servidor do jogo...</p>
     </div>
   </section>

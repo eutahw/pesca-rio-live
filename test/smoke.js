@@ -132,10 +132,10 @@ async function main() {
     ws.send(JSON.stringify({ type: 'setUsername', username: '@Cortes_ptx13' }));
     await sleep(350);
     check('troca de @ para Cortes_ptx13 sem live',
-      messages.some((m) => m.type === 'status' && m.username === 'Cortes_ptx13'));
+      messages.some((m) => m.type === 'status' && m.username === 'cortes_ptx13'));
 
     const health2 = await (await fetch(BASE + '/health')).json();
-    check('/health reflete a nova conta', health2.username === 'Cortes_ptx13');
+    check('/health reflete a nova conta', health2.username === 'cortes_ptx13');
 
     // POST /api/demo também dispara presente
     const demo = await fetch(BASE + '/api/demo', {

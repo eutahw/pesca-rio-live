@@ -31,9 +31,10 @@ do celular.
   - **Super GG** (100) — a vara vira **arco e flecha** por 20s: tem que
     mirar e atirar nos peixes (toque: arrasta pra mirar, solta pra atirar;
     controle Bluetooth: analógico mira, X azul atira).
-  - **Coqueiro** (199) — a água fica **turva por 30s**: névoa esverdeada
-    sobre o rio e peixes esmaecidos, difíceis de enxergar; a isca continua
-    visível por cima da névoa.
+  - **Coqueiro** (199) — a água fica **turva por 30s, com chuva forte e
+    lama**: névoa esverdeada e manchas de lama sobre o rio, peixes
+    esmaecidos, chuva caindo e respingando e lama nas bordas da tela;
+    a isca continua visível por cima da névoa.
   - **Corgi** (299) — **piranhas** se misturam aos peixes normais por 15s
     (poucas, de barriga vermelha e dentes); pescar uma tira **5 segundos**
     da rodada.

@@ -1,6 +1,11 @@
 'use strict';
-/* Pesca no Rio da Aldeia — jogo da live (canvas 9:16, 540x960 virtuais) */
-const W = 540, H = 960;
+/* Pesca no Rio da Aldeia — jogo da live.
+   Vertical (retrato): mundo virtual 540x960 (9:16), como sempre.
+   Horizontal (paisagem): mundo virtual largo de verdade — altura 540 e
+   largura conforme a proporção da tela — rio mais largo, mais peixes
+   visíveis e pescador/cesto reposicionados. Virar o celular no meio da
+   pescaria remapeia as posições, sem perder peixe, presente nem rodada. */
+let W = 540, H = 960;
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const $ = (id) => document.getElementById(id);
@@ -13,18 +18,70 @@ const els = {
   painelTeste: $('painel-teste'), nomeTeste: $('nome-teste'), btnSom: $('btn-som')
 };
 
-function fitCanvas() {
-  const r = canvas.getBoundingClientRect();
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  canvas.width = Math.round(r.width * dpr);
-  canvas.height = Math.round(r.height * dpr);
-}
-window.addEventListener('resize', fitCanvas);
-fitCanvas();
-
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dist = (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1);
+
+// Âncoras da cena por orientação. No retrato são exatamente os valores
+// históricos do jogo; na paisagem a cena se espalha pela tela larga.
+const L = {};
+function computeLayout(landscape, aspect) {
+  L.land = landscape;
+  if (!landscape) {
+    // Retrato preenchendo a tela toda: largura fixa 540 e altura conforme
+    // a proporção real do celular (9:16 = 960; celular alto ganha rio
+    // mais fundo, sem faixa preta e sem esticar a imagem).
+    W = 540;
+    H = clamp(Math.round(W / aspect), 700, 1300);
+    const k = H / 960;                   // escala vertical da cena
+    L.skyH = 480 * k;                    // fim do céu / começo da mata
+    L.sun = { x: 408, y: 128 * k };
+    L.forest = [
+      { y: 318 * k, r: 74, seed: 11 }, { y: 362 * k, r: 88, seed: 23 }, { y: 408 * k, r: 96, seed: 37 }
+    ];
+    L.bankTop = 428 * k; L.bankBottom = 548 * k; // faixa de terra da margem
+    L.waterTop = 532 * k;                // linha da água
+    L.fishMinY = 555 * k; L.fishMaxY = H - 115;  // faixa onde os peixes nascem
+    L.fishClampMinY = 540 * k; L.fishClampMaxY = H - 102;
+    L.lureBounds = { x1: 84, x2: 428, y1: L.waterTop - 4, y2: H - 198 };
+    L.fisherman = { x: 118, feetY: 494 * k, scale: 1.17 * clamp(k, 0.82, 1.05) };
+    L.basket = L.basket || {}; L.basket.x = 196; L.basket.y = 468 * k;
+    L.ocas = [[300, 462 * k, 0.92], [438, 470 * k, 0.68], [176, 468 * k, 0.58]];
+    L.palms = [[492, 486 * k, 0.92, -1], [38, 478 * k, 0.72, 1]];
+    L.ambientFish = 7;                   // peixes ambientes no rio
+    L.capybaraY = 612 * k;
+    L.monkeyStart = { x: 66, y: 150 * k };
+    L.monkeyFlee = { x: 40, y: 120 * k };
+    L.jaguarY = 438 * k; L.jaguarStopX = 92;
+    L.rodLen = 212;
+    L.rightMargin = 96;                  // direita livre p/ botões do TikTok
+  } else {
+    H = 540;
+    W = clamp(Math.round(H * aspect), 720, 1500);
+    L.skyH = 262;
+    L.sun = { x: W - 148, y: 82 };
+    L.forest = [
+      { y: 148, r: 54, seed: 11 }, { y: 186, r: 64, seed: 23 }, { y: 222, r: 70, seed: 37 }
+    ];
+    L.bankTop = 212; L.bankBottom = 322;
+    L.waterTop = 304;
+    L.fishMinY = 330; L.fishMaxY = 500;
+    L.fishClampMinY = 318; L.fishClampMaxY = 512;
+    L.lureBounds = { x1: 170, x2: W - 110, y1: 312, y2: 462 };
+    L.fisherman = { x: 148, feetY: 306, scale: 0.86 };
+    L.basket = L.basket || {}; L.basket.x = 240; L.basket.y = 284;
+    L.ocas = [[W * 0.44, 272, 0.72], [W * 0.64, 278, 0.54], [W * 0.84, 274, 0.62]];
+    L.palms = [[W - 52, 288, 0.72, -1], [42, 284, 0.58, 1]];
+    L.ambientFish = 11;                  // rio largo: mais peixe visível
+    L.capybaraY = 372;
+    L.monkeyStart = { x: 72, y: 84 };
+    L.monkeyFlee = { x: 44, y: 66 };
+    L.jaguarY = 254; L.jaguarStopX = 136;
+    L.rodLen = 246;
+    L.rightMargin = 24;
+  }
+}
+computeLayout(false, 9 / 16);
 
 // ------------------------------------------------------------------ estado
 const ROUND_SECONDS = 120;
@@ -99,7 +156,7 @@ function spawnFish(type, opts) {
   const fish = {
     type, ...t,
     x: opts.x !== undefined ? opts.x : (fromLeft ? -50 : W + 50),
-    y: opts.y !== undefined ? opts.y : rand(555, 845),
+    y: opts.y !== undefined ? opts.y : rand(L.fishMinY, L.fishMaxY),
     dir: fromLeft ? 1 : -1,
     speed: opts.speed || rand(36, 68) * (type === 'lambari' ? 1.3 : 1),
     phase: rand(0, Math.PI * 2),
@@ -113,7 +170,7 @@ function spawnSchool(type, count, attracted) {
   for (let i = 0; i < count; i++) {
     spawnFish(type, {
       x: clamp(game.lure.x + rand(-260, 260), 30, W - 30),
-      y: clamp(game.lure.y + rand(-90, 110), 545, 850),
+      y: clamp(game.lure.y + rand(-90, 110), L.fishClampMinY + 5, L.fishClampMaxY - 8),
       attracted: attracted || 6
     });
   }
@@ -122,6 +179,64 @@ for (let i = 0; i < 7; i++) {
   const f = spawnFish(['lambari', 'lambari', 'piau', 'piau', 'tucunare'][i % 5]);
   f.x = rand(40, W - 40);
 }
+
+// ------------------------------------------------------------------ orientação
+// Detecta retrato/paisagem pelo tamanho real do palco, ajusta o canvas
+// (resolução) e o mundo virtual (W/H + âncoras), e remapeia tudo que está
+// em cena pra nova geometria — virar o celular não perde a pescaria.
+function remapEntities(oldW, oldH) {
+  const sx = W / oldW, sy = H / oldH;
+  const move = (o, xKey, yKey) => {
+    if (!o) return;
+    o[xKey || 'x'] *= sx;
+    o[yKey || 'y'] *= sy;
+  };
+  for (const f of fishes) {
+    move(f);
+    f.y = clamp(f.y, L.fishClampMinY, L.fishClampMaxY);
+  }
+  move(game.lure); move(game.lure, 'tx', 'ty');
+  game.lure.tx = clamp(game.lure.tx, L.lureBounds.x1, L.lureBounds.x2);
+  game.lure.ty = clamp(game.lure.ty, L.lureBounds.y1, L.lureBounds.y2);
+  game.lure.x = clamp(game.lure.x, L.lureBounds.x1, L.lureBounds.x2);
+  game.lure.y = clamp(game.lure.y, L.lureBounds.y1, L.lureBounds.y2);
+  move(game.islandSpot);
+  for (const list of [particles, floaters, petals, ripples, flyingFish]) {
+    for (const o of list) move(o);
+  }
+  for (const c of coconuts) { move(c); move(c, 'tx', 'ty'); }
+  if (monkey) move(monkey);
+  if (jaguar) { jaguar.x *= sx; jaguar.y = L.jaguarY; }
+  if (capybara) { capybara.x *= sx; capybara.y = L.capybaraY; }
+  if (donutAnim) { move(donutAnim); donutAnim.ty *= sy; }
+}
+function fitCanvas() {
+  const r = canvas.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.round(r.width * dpr);
+  canvas.height = Math.round(r.height * dpr);
+  const aspect = r.width / r.height;
+  const landscape = aspect >= 1;
+  const oldW = W, oldH = H, wasLand = L.land;
+  computeLayout(landscape, aspect);
+  document.body.classList.toggle('paisagem', landscape);
+  if (W !== oldW || H !== oldH) remapEntities(oldW, oldH);
+  if (landscape && !wasLand) {
+    // rio largo pede mais peixe na água (sem ressuscitar peixe do donut)
+    const ambient = fishes.filter((f) => !f.golden && f.type !== 'raro').length;
+    if (performance.now() >= game.fishVanishUntil && game.fishReturnRemaining === 0) {
+      for (let i = ambient; i < L.ambientFish; i++) {
+        const f = spawnFish(['lambari', 'lambari', 'piau', 'piau', 'tucunare'][i % 5]);
+        if (f) f.x = rand(40, W - 40);
+      }
+    }
+  }
+}
+window.addEventListener('resize', fitCanvas);
+window.addEventListener('orientationchange', () => setTimeout(fitCanvas, 60));
+if (window.visualViewport) window.visualViewport.addEventListener('resize', fitCanvas);
+fitCanvas();
 
 // ------------------------------------------------------------------ som
 let audioCtx = null;
@@ -352,15 +467,15 @@ function applyGift(ev) {
 
   if (key === 'rose') {
     for (let i = 0; i < 34; i++) {
-      petals.push({ x: rand(20, W - 90), y: rand(-160, -10), vy: rand(38, 78), sway: rand(0, 6.28), r: rand(5, 9) });
+      petals.push({ x: rand(20, W - 60), y: rand(-160, -10), vy: rand(38, 78), sway: rand(0, 6.28), r: rand(5, 9) });
     }
     spawnSchool('lambari', 5, 8);
   } else if (key === 'palm') {
-    coconuts.push({ x: 468, y: 300, tx: clamp(game.lure.x + rand(-70, 70), 90, 420), ty: clamp(game.lure.y + rand(-30, 50), 560, 800), t: 0 });
+    coconuts.push({ x: L.palms[0][0] - 24, y: L.palms[0][1] - 150 * L.palms[0][2], tx: clamp(game.lure.x + rand(-70, 70), L.lureBounds.x1, L.lureBounds.x2), ty: clamp(game.lure.y + rand(-30, 50), L.fishMinY, L.fishMaxY), t: 0 });
     spawnSchool('piau', 4, 9);
   } else if (key === 'island') {
     game.islandUntil = now + 20000;
-    game.islandSpot = { x: rand(190, 370), y: rand(600, 725) };
+    game.islandSpot = { x: rand(L.lureBounds.x1 + 60, L.lureBounds.x2 - 40), y: rand(L.lureBounds.y1 + 40, L.lureBounds.y2 - 20) };
     const rare = spawnFish('raro', { attracted: 14 });
     if (rare) {
       rare.x = game.islandSpot.x + rand(-160, 160);
@@ -372,14 +487,14 @@ function applyGift(ev) {
     // Sabotagem: cai uma noite escura de galáxia por 10s e só a isca
     // brilha (halo de luz), dificultando enxergar os peixes.
     game.galaxyUntil = Math.max(game.galaxyUntil, now + GALAXY_NIGHT_MS);
-    sparkle(W / 2 - 40, 220, 42, '#cfc4ff');
+    sparkle(W / 2 - 40, H * 0.24, 42, '#cfc4ff');
     game.react = { kind: 'macaco', until: now + 2400 }; // cara de susto
     sfx.galaxy();
   } else if (key === 'heart') {
     game.shieldUntil = now + 30000;
-    sparkle(196, 452, 26, '#ff9db0');
+    sparkle(BASKET_POS.x, BASKET_POS.y - 16, 26, '#ff9db0');
   } else if (key === 'capybara') {
-    if (!capybara) capybara = { x: -90, y: 612, phase: 'swim', t: 0 };
+    if (!capybara) capybara = { x: -90, y: L.capybaraY, phase: 'swim', t: 0 };
     game.scareUntil = Math.max(game.scareUntil, now + 3000);
   } else if (key === 'donut') {
     summonDonut(from, repeat);
@@ -409,11 +524,11 @@ function giftSubtitle(key) {
 }
 
 // ------------------------------------------------------------------ macaco
-const BASKET_POS = { x: 196, y: 468 };
+const BASKET_POS = L.basket; // posição do cesto conforme a orientação
 function summonMonkey(from) {
   if (monkey) return; // um ladrão por vez
   monkey = {
-    x: 66, y: 150, phase: 'swing', t: 0,
+    x: L.monkeyStart.x, y: L.monkeyStart.y, phase: 'swing', t: 0,
     stolen: 0, stolenPoints: 0, stolenFish: [], from: from || '', scared: false
   };
   game.react = { kind: 'macaco', until: performance.now() + 3200 };
@@ -451,8 +566,8 @@ function updateMonkey(dt) {
   if (monkey.phase === 'swing') {
     const k = Math.min(1, monkey.t / 1.5);
     const ease = 1 - Math.pow(1 - k, 2);
-    monkey.x = 66 + (BASKET_POS.x - 66) * ease;
-    monkey.y = 150 + (BASKET_POS.y - 66 - 150) * ease + Math.sin(k * Math.PI) * -36;
+    monkey.x = L.monkeyStart.x + (BASKET_POS.x - L.monkeyStart.x) * ease;
+    monkey.y = L.monkeyStart.y + (BASKET_POS.y - 66 - L.monkeyStart.y) * ease + Math.sin(k * Math.PI) * -36;
     if (k >= 1) {
       if (now < game.shieldUntil) {
         showBanner('O coração protegeu o cesto!', 'O macaco bateu no escudo e fugiu!', 3000);
@@ -486,9 +601,9 @@ function updateMonkey(dt) {
     }
   } else if (monkey.phase === 'flee') {
     const k = Math.min(1, monkey.t / 1.3);
-    monkey.x = monkey.x + (40 - monkey.x) * dt * 3.2;
-    monkey.y = monkey.y + (120 - monkey.y) * dt * 3.2;
-    if (k >= 1 || monkey.y < 130) monkey = null;
+    monkey.x = monkey.x + (L.monkeyFlee.x - monkey.x) * dt * 3.2;
+    monkey.y = monkey.y + (L.monkeyFlee.y - monkey.y) * dt * 3.2;
+    if (k >= 1 || monkey.y < L.monkeyFlee.y + 10) monkey = null;
   }
 }
 
@@ -501,7 +616,7 @@ function summonJaguar(from) {
     return;
   }
   jaguar = {
-    x: -125, y: 438, phase: 'approach', t: 0,
+    x: -125, y: L.jaguarY, phase: 'approach', t: 0,
     from: from || '', queue: [], ate: 0, atePoints: 0, decided: false
   };
   game.react = { kind: 'macaco', until: performance.now() + 3600 }; // cara de susto
@@ -548,8 +663,8 @@ function updateJaguar(dt) {
         r: rand(2.2, 4.6), color: '#d9bd8a'
       });
     }
-    if (jaguar.x >= 92) {
-      jaguar.x = 92;
+    if (jaguar.x >= L.jaguarStopX) {
+      jaguar.x = L.jaguarStopX;
       jaguar.phase = 'eat';
       jaguar.t = 0;
     }
@@ -586,7 +701,7 @@ function updateCapybara(dt) {
   if (capybara.x > W + 110) {
     capybara = null;
     const big = spawnFish(Math.random() < 0.45 ? 'dourado' : 'tucunare', { attracted: 12 });
-    if (big) { big.x = rand(120, 380); big.y = rand(600, 760); }
+    if (big) { big.x = rand(L.lureBounds.x1, L.lureBounds.x2); big.y = rand(L.fishMinY + 30, L.fishMaxY - 40); }
     showBanner('A capivara atraiu um peixão!', 'Fica de olho na isca...', 2600);
   }
 }
@@ -598,9 +713,9 @@ const DONUT_VANISH_MS = 8000;
 function summonDonut(from, repeat) {
   const now = performance.now();
   donutAnim = {
-    x: clamp(game.lure.x + rand(-40, 40), 150, 360),
+    x: clamp(game.lure.x + rand(-40, 40), 130, W - 130),
     y: -120,
-    ty: clamp(game.lure.y + rand(-20, 40), 600, 730),
+    ty: clamp(game.lure.y + rand(-20, 40), L.fishMinY + 30, L.fishMaxY - 60),
     t: 0,
     phase: 'fall',
     rot: rand(-0.4, 0.4),
@@ -638,7 +753,7 @@ function donutSplash() {
   }
   fishes = [];
   game.fishVanishUntil = now + d.vanishMs;
-  game.fishReturnRemaining = 7;
+  game.fishReturnRemaining = L.ambientFish;
   game.fishReturnNextAt = game.fishVanishUntil + 350;
   game.scareUntil = Math.max(game.scareUntil, game.fishVanishUntil);
   showBanner('SPLASH! Os peixes sumiram todos!',
@@ -709,9 +824,10 @@ canvas.addEventListener('pointermove', (e) => { if (dragging) moveLure(pointerTo
 canvas.addEventListener('pointerup', () => { dragging = false; });
 canvas.addEventListener('pointercancel', () => { dragging = false; });
 function moveLure(p) {
-  // Isca longe da direita (botões do TikTok) e de baixo (chat da live).
-  game.lure.tx = clamp(p.x, 84, 428);
-  game.lure.ty = clamp(p.y, 528, 762);
+  // Isca longe da direita (botões do TikTok) e de baixo (chat da live);
+  // na paisagem ela passeia pelo rio largo inteiro.
+  game.lure.tx = clamp(p.x, L.lureBounds.x1, L.lureBounds.x2);
+  game.lure.ty = clamp(p.y, L.lureBounds.y1, L.lureBounds.y2);
 }
 
 // ------------------------------------------------------------------ atualização
@@ -760,14 +876,14 @@ function update(now) {
       if (scared && donutAnim) fish.dir = fish.x < donutAnim.x ? -1 : 1;
       else if (scared && capybara) fish.dir = fish.x < capybara.x ? -1 : 1;
     }
-    fish.y = clamp(fish.y, 540, 858);
-    if (fish.x < -90) { fish.x = W + 80; fish.y = rand(555, 845); }
-    if (fish.x > W + 90) { fish.x = -80; fish.y = rand(555, 845); }
+    fish.y = clamp(fish.y, L.fishClampMinY, L.fishClampMaxY);
+    if (fish.x < -90) { fish.x = W + 80; fish.y = rand(L.fishMinY, L.fishMaxY); }
+    if (fish.x > W + 90) { fish.x = -80; fish.y = rand(L.fishMinY, L.fishMaxY); }
   }
   // mantém o rio povoado (mas não durante o sumiço do donut nem na
   // volta aos poucos — senão o rio enche de uma vez e perde a graça)
   const ambient = fishes.filter((f) => !f.golden && f.type !== 'raro').length;
-  if (ambient < 7 && now >= game.fishVanishUntil && game.fishReturnRemaining === 0 &&
+  if (ambient < L.ambientFish && now >= game.fishVanishUntil && game.fishReturnRemaining === 0 &&
       Math.random() < dt * 0.8) {
     spawnFish(['lambari', 'lambari', 'piau', 'piau', 'tucunare'][Math.floor(Math.random() * 5)]);
   }
@@ -812,9 +928,9 @@ function update(now) {
   for (const p of petals) {
     p.y += p.vy * dt;
     p.x += Math.sin(now / 500 + p.sway) * 26 * dt;
-    if (p.y > 520 && Math.random() < dt * 2) ripples.push({ x: p.x, y: p.y, r: 4, alpha: 0.5 });
+    if (p.y > L.waterTop - 12 && Math.random() < dt * 2) ripples.push({ x: p.x, y: p.y, r: 4, alpha: 0.5 });
   }
-  petals = petals.filter((p) => p.y < 900);
+  petals = petals.filter((p) => p.y < H - 40);
 
   // partículas, ondinhas, textos, peixe voando
   particles = particles.filter((p) => now - p.born < p.life * 1000);
@@ -902,8 +1018,17 @@ function switchAccount(username) {
 }
 
 // ------------------------------------------------------------------ botões
-$('btn-pescar').addEventListener('click', startRound);
-$('btn-de-novo').addEventListener('click', startRound);
+function enterFullscreen() {
+  // Tela cheia de verdade: some barra do navegador e o jogo enche o celular.
+  // Se o aparelho/navegador não deixar, o jogo segue normal na viewport toda.
+  const el = document.getElementById('stage');
+  if (!document.fullscreenElement && el.requestFullscreen) {
+    el.requestFullscreen().catch(() => {});
+  }
+  window.scrollTo(0, 1); // truque antigo pra esconder a barra de endereço
+}
+$('btn-pescar').addEventListener('click', () => { enterFullscreen(); startRound(); });
+$('btn-de-novo').addEventListener('click', () => { enterFullscreen(); startRound(); });
 $('conta-aplicar').addEventListener('click', () => switchAccount(els.contaInput.value));
 document.querySelectorAll('[data-conta]').forEach((btn) => {
   btn.addEventListener('click', () => switchAccount(btn.dataset.conta));
@@ -926,9 +1051,8 @@ els.btnSom.addEventListener('click', () => {
   els.btnSom.textContent = 'Som: ' + (soundOn ? 'sim' : 'não');
 });
 $('btn-tela').addEventListener('click', () => {
-  const el = document.getElementById('stage');
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  else if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+  else enterFullscreen();
 });
 document.addEventListener('fullscreenchange', fitCanvas);
 
@@ -960,15 +1084,15 @@ function lerpColor(a, b, t) {
 
 function drawSky(now) {
   const n = game.night;
-  const g = ctx.createLinearGradient(0, 0, 0, 470);
+  const g = ctx.createLinearGradient(0, 0, 0, L.skyH - 10);
   g.addColorStop(0, lerpColor('#2e7fb8', '#0b1030', n));
   g.addColorStop(0.55, lerpColor('#7fc4d8', '#1c2450', n));
   g.addColorStop(1, lerpColor('#f7cf8e', '#3a2c58', n));
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, 480);
+  ctx.fillRect(0, 0, W, L.skyH);
 
   // sol de fim de tarde / lua da galáxia
-  const sunX = 408, sunY = 128;
+  const sunX = L.sun.x, sunY = L.sun.y;
   const glow = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 150);
   glow.addColorStop(0, 'rgba(255,224,150,' + (0.85 * (1 - n) + 0.25) + ')');
   glow.addColorStop(1, 'rgba(255,224,150,0)');
@@ -986,7 +1110,7 @@ function drawSky(now) {
   if (n > 0.04) {
     const rnd = seeded(777);
     for (let i = 0; i < 130; i++) {
-      const x = rnd() * W, y = rnd() * 430, r = rnd() * 1.9 + 0.5;
+      const x = rnd() * W, y = rnd() * (L.skyH - 50), r = rnd() * 1.9 + 0.5;
       const tw = 0.55 + 0.45 * Math.sin(now / 380 + i * 1.7);
       ctx.fillStyle = 'rgba(255,246,214,' + (n * tw).toFixed(3) + ')';
       ellipse(x, y, r, r); ctx.fill();
@@ -1001,22 +1125,23 @@ function drawSky(now) {
     }
     // faixa da galáxia
     ctx.save();
-    ctx.translate(270, 150); ctx.rotate(-0.42);
+    ctx.translate(W / 2, H * 0.156); ctx.rotate(-0.42);
     const band = ctx.createLinearGradient(0, -46, 0, 46);
     band.addColorStop(0, 'rgba(190,170,255,0)');
     band.addColorStop(0.5, 'rgba(210,190,255,' + (0.34 * n) + ')');
     band.addColorStop(1, 'rgba(190,170,255,0)');
     ctx.fillStyle = band;
-    ctx.fillRect(-360, -46, 720, 92);
+    ctx.fillRect(-Math.max(360, W * 0.55), -46, Math.max(720, W * 1.1), 92);
     ctx.restore();
   }
 
   // nuvens quentes
   ctx.fillStyle = 'rgba(255,244,224,' + (0.75 - n * 0.55) + ')';
-  for (const [cx, cy, s] of [[92, 86, 1], [300, 58, 0.7], [468, 210, 0.8]]) {
+  for (const [cx, cy, s] of [[W * 0.17, 86, 1], [W * 0.56, 58, 0.7], [W * 0.87, 210, 0.8], [W * 0.36, 150, 0.55]]) {
+    const cyy = cy * (L.land ? 0.6 : 1);
     const drift = Math.sin(now / 9000 + cx) * 9;
     for (const [ox, oy, r] of [[0, 0, 26], [24, 5, 20], [-25, 6, 18], [6, -11, 19]]) {
-      ellipse(cx + drift + ox * s, cy + oy * s, r * s, r * 0.55 * s); ctx.fill();
+      ellipse(cx + drift + ox * s, cyy + oy * s, r * s, r * 0.55 * s); ctx.fill();
     }
   }
 }
@@ -1029,37 +1154,37 @@ function drawAtmosphere(now, front) {
     // raios de sol atravessando a mata
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 4; i++) {
-      const x = 120 + i * 118 + Math.sin(now / 5200 + i * 2) * 10;
-      const grad = ctx.createLinearGradient(x, 60, x - 90, 520);
+    for (let i = 0; i < (L.land ? 6 : 4); i++) {
+      const x = W * (0.14 + i * (L.land ? 0.16 : 0.22)) + Math.sin(now / 5200 + i * 2) * 10;
+      const grad = ctx.createLinearGradient(x, 60, x - 90, L.bankBottom);
       grad.addColorStop(0, 'rgba(255,226,160,' + (0.13 * (1 - n)).toFixed(3) + ')');
       grad.addColorStop(1, 'rgba(255,226,160,0)');
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.moveTo(x, 40); ctx.lineTo(x + 44, 40);
-      ctx.lineTo(x - 46, 530); ctx.lineTo(x - 118, 530);
+      ctx.lineTo(x - 46, L.waterTop); ctx.lineTo(x - 118, L.waterTop);
       ctx.closePath(); ctx.fill();
     }
     ctx.restore();
     // névoa em faixas suaves sobre a margem e o rio
     for (let i = 0; i < 5; i++) {
-      const y = 468 + i * 52;
+      const y = L.waterTop - 64 + i * (L.land ? 44 : 52);
       const drift = Math.sin(now / (7000 + i * 1300) + i * 1.9) * 46;
-      const mist = ctx.createRadialGradient(270 + drift, y, 10, 270 + drift, y, 330);
+      const mist = ctx.createRadialGradient(W / 2 + drift, y, 10, W / 2 + drift, y, W * 0.62);
       mist.addColorStop(0, 'rgba(240,252,246,' + ((0.16 - i * 0.018) * (1 - n * 0.45)).toFixed(3) + ')');
       mist.addColorStop(1, 'rgba(240,252,246,0)');
       ctx.fillStyle = mist;
       ctx.save();
-      ctx.translate(270 + drift, y); ctx.scale(1, 0.16); ctx.translate(-270 - drift, -y);
-      ctx.beginPath(); ctx.arc(270 + drift, y, 330, 0, Math.PI * 2); ctx.fill();
+      ctx.translate(W / 2 + drift, y); ctx.scale(1, 0.16); ctx.translate(-W / 2 - drift, -y);
+      ctx.beginPath(); ctx.arc(W / 2 + drift, y, W * 0.62, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
   }
   // pólen dourado / vagalumes
   const rnd = seeded(front ? 31337 : 2718);
-  const count = front ? 26 : 44;
+  const count = (front ? 26 : 44) + (L.land ? 18 : 0);
   for (let i = 0; i < count; i++) {
-    const bx = rnd() * W, by = 90 + rnd() * 780;
+    const bx = rnd() * W, by = 60 + rnd() * (H - 140);
     const x = bx + Math.sin(now / (1600 + rnd() * 1400) + i * 2.4) * 16;
     const y = by + Math.cos(now / (2100 + rnd() * 1200) + i * 1.7) * 11;
     const tw = 0.35 + 0.65 * Math.abs(Math.sin(now / 900 + i * 2.9));
@@ -1076,11 +1201,10 @@ function drawAtmosphere(now, front) {
 
 function drawForest(now) {
   const n = game.night;
-  const layers = [
-    { y: 318, r: 74, color: lerpColor('#4d8f6a', '#1d3350', n), seed: 11 },
-    { y: 362, r: 88, color: lerpColor('#35734f', '#16283e', n), seed: 23 },
-    { y: 408, r: 96, color: lerpColor('#245c3c', '#101f30', n), seed: 37 }
-  ];
+  const layerColors = [['#4d8f6a', '#1d3350'], ['#35734f', '#16283e'], ['#245c3c', '#101f30']];
+  const layers = L.forest.map((f, i) => ({
+    y: f.y, r: f.r, seed: f.seed, color: lerpColor(layerColors[i][0], layerColors[i][1], n)
+  }));
   for (const layer of layers) {
     const rnd = seeded(layer.seed);
     ctx.fillStyle = layer.color;
@@ -1089,7 +1213,7 @@ function drawForest(now) {
       ellipse(x + rnd() * 16, layer.y + rnd() * 22, r, r * 0.72); ctx.fill();
     }
     // textura de folhas: pontinhos de luz e sombra
-    for (let i = 0; i < 240; i++) {
+    for (let i = 0; i < (L.land ? 380 : 240); i++) {
       const x = rnd() * W, y = layer.y - layer.r * 0.55 + rnd() * layer.r * 0.95;
       ctx.fillStyle = rnd() < 0.5
         ? 'rgba(255,240,190,' + (0.10 * (1 - n * 0.7)) + ')'
@@ -1118,7 +1242,7 @@ function drawForest(now) {
   ctx.lineWidth = 2.2; ctx.lineCap = 'round';
   for (let i = 0; i < 5; i++) {
     const bx = ((now / 46 + i * 137) % (W + 120)) - 60;
-    const by = 118 + i * 27 + Math.sin(now / 700 + i * 2) * 6;
+    const by = (L.land ? 62 : 118) + i * (L.land ? 17 : 27) + Math.sin(now / 700 + i * 2) * 6;
     const flap = Math.sin(now / 150 + i * 1.8) * 4.5;
     ctx.beginPath();
     ctx.moveTo(bx - 11, by - flap);
@@ -1240,28 +1364,28 @@ function drawPalm(x, y, s, lean, now) {
 function drawBankAndRiver(now) {
   const n = game.night;
   // margem de terra
-  const bank = ctx.createLinearGradient(0, 428, 0, 545);
+  const bank = ctx.createLinearGradient(0, L.bankTop, 0, L.bankBottom - 3);
   bank.addColorStop(0, lerpColor('#8a5a30', '#3a2a1e', n));
   bank.addColorStop(0.55, lerpColor('#a06a38', '#463322', n));
   bank.addColorStop(1, lerpColor('#c08a4e', '#54402a', n));
   ctx.fillStyle = bank;
   ctx.beginPath();
-  ctx.moveTo(0, 452);
-  ctx.quadraticCurveTo(180, 428, 340, 448);
-  ctx.quadraticCurveTo(470, 462, W, 450);
-  ctx.lineTo(W, 548);
-  ctx.quadraticCurveTo(360, 522, 180, 536);
-  ctx.quadraticCurveTo(60, 544, 0, 532);
+  ctx.moveTo(0, L.bankTop + 24);
+  ctx.quadraticCurveTo(W * 0.33, L.bankTop, W * 0.63, L.bankTop + 20);
+  ctx.quadraticCurveTo(W * 0.87, L.bankTop + 34, W, L.bankTop + 22);
+  ctx.lineTo(W, L.bankBottom);
+  ctx.quadraticCurveTo(W * 0.67, L.bankBottom - 26, W * 0.33, L.bankBottom - 12);
+  ctx.quadraticCurveTo(W * 0.11, L.bankBottom - 4, 0, L.bankBottom - 16);
   ctx.closePath(); ctx.fill();
   // textura da terra + pedras + capim
   const rnd = seeded(4242);
   for (let i = 0; i < 260; i++) {
-    const x = rnd() * W, y = 442 + rnd() * 92;
+    const x = rnd() * W, y = L.bankTop + 14 + rnd() * (L.bankBottom - L.bankTop - 28);
     ctx.fillStyle = rnd() < 0.5 ? 'rgba(255,220,160,.16)' : 'rgba(40,20,6,.18)';
     ellipse(x, y, 2 + rnd() * 6, 1.2 + rnd() * 2.6); ctx.fill();
   }
   for (let i = 0; i < 26; i++) {
-    const x = rnd() * W, y = 492 + rnd() * 44, r = 5 + rnd() * 11;
+    const x = rnd() * W, y = L.bankBottom - 56 + rnd() * 44, r = 5 + rnd() * 11;
     ctx.fillStyle = lerpColor('#8d8578', '#454a55', n);
     ellipse(x, y, r, r * 0.62); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,.22)';
@@ -1270,7 +1394,7 @@ function drawBankAndRiver(now) {
   ctx.strokeStyle = lerpColor('#3f9955', '#1c3a28', n);
   ctx.lineWidth = 2.4; ctx.lineCap = 'round';
   for (let i = 0; i < 90; i++) {
-    const x = rnd() * W, y = 446 + rnd() * 66, h = 9 + rnd() * 15;
+    const x = rnd() * W, y = L.bankTop + 18 + rnd() * 66, h = 9 + rnd() * 15;
     const sway = Math.sin(now / 900 + i * 2.1) * 3;
     ctx.beginPath();
     ctx.moveTo(x, y);
@@ -1279,29 +1403,29 @@ function drawBankAndRiver(now) {
   }
 
   // rio turquesa
-  const river = ctx.createLinearGradient(0, 520, 0, H);
+  const river = ctx.createLinearGradient(0, L.waterTop - 12, 0, H);
   river.addColorStop(0, lerpColor('#35b8a6', '#123a52', n));
   river.addColorStop(0.4, lerpColor('#15917f', '#0d2f47', n));
   river.addColorStop(1, lerpColor('#0a5f63', '#081f36', n));
   ctx.fillStyle = river;
   ctx.beginPath();
-  ctx.moveTo(0, 532);
-  ctx.quadraticCurveTo(180, 548, 360, 534);
-  ctx.quadraticCurveTo(470, 526, W, 538);
+  ctx.moveTo(0, L.waterTop);
+  ctx.quadraticCurveTo(W * 0.33, L.waterTop + 16, W * 0.67, L.waterTop + 2);
+  ctx.quadraticCurveTo(W * 0.87, L.waterTop - 6, W, L.waterTop + 6);
   ctx.lineTo(W, H); ctx.lineTo(0, H);
   ctx.closePath(); ctx.fill();
 
   // profundidade: fundo do rio com pedras, plantas e sombra das margens
   ctx.save();
-  ctx.beginPath(); ctx.rect(0, 528, W, H - 528); ctx.clip();
-  const deep = ctx.createLinearGradient(0, 700, 0, H);
+  ctx.beginPath(); ctx.rect(0, L.waterTop - 4, W, H - L.waterTop + 4); ctx.clip();
+  const deep = ctx.createLinearGradient(0, H * 0.73, 0, H);
   deep.addColorStop(0, 'rgba(4,44,58,0)');
   deep.addColorStop(1, 'rgba(3,32,48,.42)');
   ctx.fillStyle = deep;
-  ctx.fillRect(0, 690, W, H - 690);
+  ctx.fillRect(0, H * 0.72, W, H * 0.28);
   const rndD = seeded(60606);
   for (let i = 0; i < 34; i++) {
-    const x = rndD() * W, y = 566 + rndD() * 380, r = 9 + rndD() * 30;
+    const x = rndD() * W, y = L.waterTop + 34 + rndD() * (H - L.waterTop - 70), r = 9 + rndD() * 30;
     ctx.fillStyle = 'rgba(6,58,66,' + (0.16 + rndD() * 0.16) + ')';
     ellipse(x, y, r, r * 0.42); ctx.fill();
     ctx.fillStyle = 'rgba(190,255,238,.10)';
@@ -1311,7 +1435,7 @@ function drawBankAndRiver(now) {
   ctx.strokeStyle = 'rgba(24,110,84,.5)';
   ctx.lineCap = 'round';
   for (let i = 0; i < 30; i++) {
-    const x = rndD() * W, baseY = 640 + rndD() * 310, h = 34 + rndD() * 62;
+    const x = rndD() * W, baseY = L.waterTop + 108 + rndD() * Math.max(40, H - L.waterTop - 140), h = (34 + rndD() * 62) * (L.land ? 0.62 : 1);
     ctx.lineWidth = 3 + rndD() * 3;
     const sway = Math.sin(now / 1100 + i * 1.9) * 9;
     ctx.beginPath();
@@ -1321,7 +1445,7 @@ function drawBankAndRiver(now) {
   }
   // brilhos dançando na superfície
   for (let i = 0; i < 60; i++) {
-    const x = rndD() * W, y = 540 + rndD() * 400;
+    const x = rndD() * W, y = L.waterTop + 8 + rndD() * (H - L.waterTop - 30);
     const tw = Math.max(0, Math.sin(now / 520 + i * 2.7));
     ctx.fillStyle = 'rgba(255,250,220,' + (0.34 * tw * tw * (1 - n * 0.55)).toFixed(3) + ')';
     ellipse(x, y, 3 + rndD() * 8, 1.1 + rndD() * 1.4); ctx.fill();
@@ -1330,19 +1454,19 @@ function drawBankAndRiver(now) {
 
   // reflexo do sol/lua tremulando
   ctx.save();
-  ctx.beginPath(); ctx.rect(0, 528, W, H - 528); ctx.clip();
+  ctx.beginPath(); ctx.rect(0, L.waterTop - 4, W, H - L.waterTop + 4); ctx.clip();
   for (let i = 0; i < 46; i++) {
-    const y = 545 + i * 9.4;
+    const y = L.waterTop + 13 + i * ((H - L.waterTop - 30) / 46);
     const wob = Math.sin(now / 620 + i * 1.35) * (8 + i * 0.5);
     const w = 26 + i * 2.4 + Math.sin(now / 430 + i) * 12;
     ctx.fillStyle = 'rgba(255,226,160,' + Math.max(0, 0.30 - i * 0.005) * (1 - n * 0.45) + ')';
-    rr(408 - w / 2 + wob, y, w, 3.4, 2); ctx.fill();
+    rr(L.sun.x - w / 2 + wob, y, w, 3.4, 2); ctx.fill();
   }
   // cáusticas: arcos de luz se movendo
   ctx.lineWidth = 2;
   for (let i = 0; i < 70; i++) {
     const rnd2 = seeded(1000 + i);
-    const bx = rnd2() * W, by = 548 + rnd2() * 392;
+    const bx = rnd2() * W, by = L.waterTop + 16 + rnd2() * (H - L.waterTop - 40);
     const x = bx + Math.sin(now / 1100 + i * 2.3) * 13;
     const r = 12 + rnd2() * 26;
     ctx.strokeStyle = 'rgba(210,255,244,' + (0.10 + 0.07 * Math.sin(now / 700 + i)) * (1 - n * 0.5) + ')';
@@ -1351,7 +1475,7 @@ function drawBankAndRiver(now) {
     ctx.stroke();
   }
   // vitórias-régias
-  for (const [lx, ly, s] of [[66, 806, 1], [452, 742, 0.8], [392, 884, 1.15], [104, 918, 0.9]]) {
+  for (const [lx, ly, s] of [[W * 0.12, H * 0.84, 1], [W * 0.84, H * 0.77, 0.8], [W * 0.73, H * 0.92, 1.15], [W * 0.19, H * 0.956, 0.9], [W * 0.55, H * 0.88, 0.85]]) {
     const bob = Math.sin(now / 1000 + lx) * 2.4;
     ctx.fillStyle = lerpColor('#2e8f57', '#173d2c', n);
     ctx.beginPath();
@@ -1371,11 +1495,11 @@ function drawBankAndRiver(now) {
   ctx.fillStyle = '#f6b8d0';
   for (let i = 0; i < 6; i++) {
     const a = i / 6 * Math.PI * 2;
-    ellipse(66 + Math.cos(a) * 7, 798 + Math.sin(now / 1000 + 66) * 2.4 + Math.sin(a) * 3, 6, 3.6, a);
+    ellipse(W * 0.12 + Math.cos(a) * 7, H * 0.84 - 8 + Math.sin(now / 1000 + 66) * 2.4 + Math.sin(a) * 3, 6, 3.6, a);
     ctx.fill();
   }
   ctx.fillStyle = '#ffd98a';
-  ellipse(66, 798 + Math.sin(now / 1000 + 66) * 2.4, 3.6, 3); ctx.fill();
+  ellipse(W * 0.12, H * 0.84 - 8 + Math.sin(now / 1000 + 66) * 2.4, 3.6, 3); ctx.fill();
   ctx.restore();
 
   // espuma na beira
@@ -1383,7 +1507,7 @@ function drawBankAndRiver(now) {
   ctx.lineWidth = 3;
   ctx.beginPath();
   for (let x = 0; x <= W; x += 14) {
-    const y = 536 + Math.sin(x / 46 + now / 800) * 3.4;
+    const y = L.waterTop + 4 + Math.sin(x / 46 + now / 800) * 3.4;
     if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
   }
   ctx.stroke();
@@ -1391,7 +1515,7 @@ function drawBankAndRiver(now) {
 
 function drawFish(fish, now, scaleMul) {
   // profundidade: peixe mais fundo no rio parece menor e mais azulado
-  const depth = clamp((fish.y - 560) / 380, 0, 1);
+  const depth = clamp((fish.y - L.fishMinY) / Math.max(1, L.fishMaxY - L.fishMinY), 0, 1);
   const s = fish.size * (scaleMul || 1) * (0.82 + depth * 0.3);
   const wig = Math.sin(fish.phase * 2.2) * 0.16;
   ctx.save();
@@ -2033,15 +2157,15 @@ function drawFisherman(now) {
   const bounce = react === 'festa' ? Math.abs(Math.sin(now / 170)) * 9
     : Math.sin(now / 900) * 1.6;
   const lean = react === 'triste' ? 0.07 : react === 'macaco' ? 0.10 : 0.02;
-  const x = 118, feetY = 494 - bounce;
+  const x = L.fisherman.x, feetY = L.fisherman.feetY - bounce;
 
   // sombra
   ctx.fillStyle = 'rgba(30,16,4,.35)';
-  ellipse(x + 6, 498, 52, 9); ctx.fill();
+  ellipse(x + 6, L.fisherman.feetY + 4, 52, 9); ctx.fill();
 
   ctx.save();
   ctx.translate(x, feetY);
-  ctx.scale(1.17, 1.17); // pescador maior, protagonista da cena
+  ctx.scale(L.fisherman.scale, L.fisherman.scale); // protagonista da cena
   ctx.rotate(lean);
 
   const skin = ctx.createLinearGradient(0, -150, 0, 0);
@@ -2342,7 +2466,7 @@ function drawFisherman(now) {
   ctx.restore(); // cabeça
   ctx.restore(); // corpo
 
-  return { hand: { x: x + 38 * 1.17, y: feetY - 96 * 1.17 } };
+  return { hand: { x: x + 38 * L.fisherman.scale, y: feetY - 96 * L.fisherman.scale } };
 }
 
 function drawRodAndLure(now, hand) {
@@ -2356,7 +2480,7 @@ function drawRodAndLure(now, hand) {
   }
   const baseAngle = Math.atan2(game.lure.y - hand.y, game.lure.x - hand.x);
   const angle = clamp(baseAngle, -0.5, 0.75) - 0.42 + castSwing * 0.55;
-  const rodLen = 212;
+  const rodLen = L.rodLen;
   const bend = game.hooked ? 0.24 + game.tension / 100 * 0.5 : game.rodBend * 0.3;
   const tip = {
     x: hand.x + Math.cos(angle) * rodLen,
@@ -2422,7 +2546,7 @@ function drawRodAndLure(now, hand) {
 
   // medidor de tensão da linha
   if (game.hooked) {
-    const bw = 168, bx = clamp(game.lure.x - bw / 2, 14, W - 96 - bw);
+    const bw = 168, bx = clamp(game.lure.x - bw / 2, 14, W - L.rightMargin - bw);
     const by = game.lure.y - 74;
     ctx.fillStyle = 'rgba(4,33,29,.82)';
     rr(bx - 8, by - 24, bw + 16, 40, 11); ctx.fill();
@@ -2448,7 +2572,7 @@ function drawGalaxyDarkness(now) {
   const n = game.night;
   if (n <= 0.01) return;
   const lx = game.lure.x, ly = game.lure.y;
-  const dark = ctx.createRadialGradient(lx, ly, 26, lx, ly, 430);
+  const dark = ctx.createRadialGradient(lx, ly, 26, lx, ly, L.land ? Math.max(W, H) * 0.58 : 430);
   dark.addColorStop(0, 'rgba(2,4,20,0)');
   dark.addColorStop(0.24, 'rgba(2,4,20,' + (0.34 * n).toFixed(3) + ')');
   dark.addColorStop(0.55, 'rgba(2,4,20,' + (0.72 * n).toFixed(3) + ')');
@@ -2459,7 +2583,7 @@ function drawGalaxyDarkness(now) {
   // céu estrelado de galáxia por cima da escuridão
   const rnd = seeded(777);
   for (let i = 0; i < 150; i++) {
-    const x = rnd() * W, y = rnd() * 450, r = rnd() * 1.9 + 0.5;
+    const x = rnd() * W, y = rnd() * (L.skyH - 30), r = rnd() * 1.9 + 0.5;
     const tw = 0.55 + 0.45 * Math.sin(now / 380 + i * 1.7);
     ctx.fillStyle = 'rgba(255,246,214,' + (n * tw).toFixed(3) + ')';
     ellipse(x, y, r, r); ctx.fill();
@@ -2473,13 +2597,13 @@ function drawGalaxyDarkness(now) {
     }
   }
   ctx.save();
-  ctx.translate(270, 150); ctx.rotate(-0.42);
+  ctx.translate(W / 2, H * 0.156); ctx.rotate(-0.42);
   const band = ctx.createLinearGradient(0, -52, 0, 52);
   band.addColorStop(0, 'rgba(150,130,255,0)');
   band.addColorStop(0.5, 'rgba(190,170,255,' + (0.30 * n).toFixed(3) + ')');
   band.addColorStop(1, 'rgba(150,130,255,0)');
   ctx.fillStyle = band;
-  ctx.fillRect(-360, -52, 720, 104);
+  ctx.fillRect(-Math.max(360, W * 0.55), -52, Math.max(720, W * 1.1), 104);
   ctx.restore();
 
   // halo pulsante: só a isca brilha no escuro
@@ -2505,7 +2629,7 @@ function drawForeground(now) {
   const n = game.night;
   // folhas em primeiro plano (cantos, sem cobrir o centro)
   ctx.fillStyle = lerpColor('#1d4d30', '#0c1f18', n);
-  for (const [lx, ly, a, s] of [[-16, 120, 0.7, 1.2], [6, 250, 1.05, 1], [-8, 880, -0.6, 1.15], [520, 92, 2.4, 0.95]]) {
+  for (const [lx, ly, a, s] of [[-16, 120, 0.7, 1.2], [6, H * 0.26, 1.05, 1], [-8, H - 80, -0.6, 1.15], [W - 20, 92, 2.4, 0.95], [W - 8, H - 70, 2.9, 1.05]]) {
     ctx.save();
     ctx.translate(lx, ly);
     ctx.rotate(a + Math.sin(now / 1600 + lx) * 0.035);
@@ -2538,7 +2662,7 @@ function drawForeground(now) {
   }
   // faixa de grafismo na borda esquerda
   ctx.globalAlpha = 0.85 * (1 - n * 0.62);
-  for (let i = 0; i < 24; i++) {
+  for (let i = 0; i < Math.ceil(H / 40); i++) {
     ctx.fillStyle = i % 2 ? '#c73e1d' : '#f2e3c2';
     const y = i * 40;
     ctx.beginPath();
@@ -2547,7 +2671,7 @@ function drawForeground(now) {
   }
   ctx.globalAlpha = 1;
   // vinheta quente
-  const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.34, W / 2, H / 2, H * 0.78);
+  const v = ctx.createRadialGradient(W / 2, H / 2, Math.max(W, H) * 0.36, W / 2, H / 2, Math.max(W, H) * 0.82);
   v.addColorStop(0, 'rgba(0,0,0,0)');
   v.addColorStop(1, 'rgba(10,20,14,.34)');
   ctx.fillStyle = v;
@@ -2561,11 +2685,8 @@ function draw(now) {
 
   drawSky(now);
   drawForest(now);
-  drawOca(300, 462, 0.92, now);
-  drawOca(438, 470, 0.68, now);
-  drawOca(176, 468, 0.58, now);
-  drawPalm(492, 486, 0.92, -1, now);
-  drawPalm(38, 478, 0.72, 1, now);
+  for (const [ox, oy, os] of L.ocas) drawOca(ox, oy, os, now);
+  for (const [px, py, ps, lean] of L.palms) drawPalm(px, py, ps, lean, now);
   drawBankAndRiver(now);
   drawAtmosphere(now, false);
 

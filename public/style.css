@@ -7,20 +7,22 @@ body {
   user-select: none; -webkit-user-select: none;
   touch-action: none;
 }
-/* Palco vertical 9:16: enche o celular, centraliza em telas maiores */
+/* Palco em tela cheia de verdade: 100% da viewport nas duas
+   orientações, sem faixas/margens. O mundo do jogo se adapta à
+   proporção real da tela, então nada fica esticado. */
 #stage {
-  position: relative;
-  width: min(100vw, calc(100dvh * 9 / 16));
-  height: min(100dvh, calc(100vw * 16 / 9));
+  position: fixed;
+  inset: 0;
+  width: 100dvw;
+  height: 100dvh;
   overflow: hidden;
   background: #0a4a44;
-  box-shadow: 0 0 60px rgba(0,0,0,.55);
 }
 #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 .escondido { display: none !important; }
 
 /* ---------- HUD (topo esquerdo/centro; direita livre p/ botões do TikTok) ---------- */
-#hud { position: absolute; top: 0; left: 0; right: 76px; padding: 10px 10px 0 12px; pointer-events: none; z-index: 5; }
+#hud { position: absolute; top: 0; left: 0; right: 76px; padding: calc(10px + env(safe-area-inset-top)) 10px 0 calc(12px + env(safe-area-inset-left)); pointer-events: none; z-index: 5; }
 .placar { display: flex; gap: 8px; flex-wrap: wrap; }
 .placar-item {
   background: linear-gradient(180deg, rgba(46,26,12,.88), rgba(28,15,7,.88));
@@ -204,3 +206,67 @@ body {
   background: linear-gradient(180deg, #a83a1c, #7c2712);
   border-color: #ff9a5c;
 }
+
+/* ---------- Horizontal (paisagem): vira com o celular ----------
+   O palco ocupa a tela larga inteira e a interface se espalha pelas
+   bordas, sem cobrir o rio. A classe .paisagem é ligada pelo jogo
+   conforme a orientação real; a media query cobre o primeiro instante. */
+/* (o palco já é 100dvw x 100dvh nas duas orientações) */
+
+/* placar compacto numa linha só, no topo esquerdo */
+body.paisagem #hud { right: 12px; padding: 8px 10px 0; display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+body.paisagem .placar { flex-wrap: nowrap; gap: 6px; }
+body.paisagem .placar-item { min-width: 58px; padding: 3px 10px 4px; border-radius: 10px; }
+body.paisagem .placar-item strong { font-size: 18px; }
+body.paisagem .placar-item .rotulo { font-size: 9px; }
+body.paisagem #status-linha { margin-top: 2px; font-size: 12px; }
+
+/* banner de presente: faixa central no alto, longe do pescador e da isca */
+body.paisagem #banner {
+  top: 62px; left: 30%; right: 10%;
+  font-size: clamp(16px, 3.4dvh, 24px); padding: 8px 16px;
+}
+body.paisagem #efeitos-ativos { top: 58px; left: 12px; }
+body.paisagem .efeito-chip { font-size: 11.5px; padding: 2px 10px; }
+
+/* PUXA! embaixo, no centro do rio largo */
+body.paisagem #puxa {
+  left: 56%; bottom: 30px; transform: translateX(-50%);
+  font-size: clamp(24px, 6dvh, 36px); padding: 13px 40px;
+  animation-name: puxa-pulsa-paisagem;
+}
+@keyframes puxa-pulsa-paisagem {
+  from { transform: translateX(-50%) scale(1); }
+  to { transform: translateX(-50%) scale(1.09); }
+}
+
+/* controles em linha no canto inferior esquerdo */
+body.paisagem #controles { left: 10px; bottom: 12px; flex-direction: row; }
+body.paisagem #controles button { font-size: 12.5px; padding: 7px 12px; }
+
+/* painel de teste encostado na direita, com rolagem se precisar */
+body.paisagem #painel-teste {
+  left: auto; right: 12px; bottom: 12px;
+  width: min(440px, 54dvw); max-height: calc(100dvh - 24px); overflow-y: auto;
+}
+body.paisagem .grade-presentes { grid-template-columns: 1fr 1fr 1fr; }
+body.paisagem .grade-presentes button { padding: 9px 4px; font-size: 13.5px; }
+
+/* cartões inicial/fim largos e baixos, regras em duas colunas */
+body.paisagem #inicio, body.paisagem #fim { padding: 10px 14px; }
+body.paisagem .cartao {
+  max-width: 800px; max-height: calc(100dvh - 20px); overflow-y: auto;
+  padding: 16px 26px 16px;
+}
+body.paisagem .cartao h1 { font-size: clamp(26px, 6.5dvh, 38px); }
+body.paisagem .cartao h1 br { display: none; }
+body.paisagem .subtitulo { margin: 6px 0 8px; font-size: 14px; }
+body.paisagem .regras {
+  max-width: none; grid-template-columns: 1fr 1fr; gap: 4px 22px;
+  font-size: 13px; margin-bottom: 10px;
+}
+body.paisagem .conta { padding-top: 9px; margin-bottom: 10px; }
+body.paisagem #btn-pescar, body.paisagem #btn-de-novo {
+  font-size: clamp(20px, 5.5dvh, 28px); padding: 12px; width: min(440px, 100%); margin: 0 auto; display: block;
+}
+body.paisagem #fim .cartao { max-width: 520px; }

@@ -111,7 +111,7 @@ async function main() {
       jsText.includes('function drawLowWater(now)'));
     check('chapéu e bigode: peixes mais fortes e difíceis',
       jsText.includes('game.strongUntil = Math.max(game.strongUntil, now + def.durationMs)') &&
-      jsText.includes('game.pullsNeeded = fish.pulls + (strong ? 1 : 0)'));
+      jsText.includes('game.pullsNeeded = diff.pulls + (strong ? 1 : 0)'));
     check('super GG: arco e flecha 20s; arrasta pra mirar, solta pra atirar; X azul atira',
       jsText.includes('function shootArrow()') && jsText.includes('function updateArrows(dt)') &&
       jsText.includes('if (bowActive()) shootArrow(); // …e solta pra atirar a flecha') &&
@@ -149,7 +149,10 @@ async function main() {
       jsText.includes('function drawMurkyWater(now)') &&
       jsText.includes('drawMurkyWater(now); // coqueiro: névoa turva sobre os peixes (isca vem depois)') &&
       html.includes('data-presente="coconut_tree"') &&
-      html.includes('<b>Coqueiro</b> 199 · água turva por 30s'));
+      html.includes('<b>Coqueiro</b> 199 · água turva, chuva e lama 30s') &&
+      jsText.includes('function drawRainAndMud(now)') &&
+      jsText.includes('drawRainAndMud(now); // coqueiro: chuva forte + lama nas bordas (30s)') &&
+      jsText.includes('manchas de LAMA marrom') && jsText.includes('MUD_SPLATS'));
     check('corgi substitui o tubarão nas piranhas (299 moedas)',
       html.includes('data-presente="piranhas">🐶 Corgi/Piranhas · 299') &&
       html.includes('<b>Corgi</b> 299 · piranhas no rio 15s') &&
@@ -239,6 +242,26 @@ async function main() {
     check('lista discreta de presentes no canto, semi-transparente',
       html.includes('id="presentes-guia"') && css.includes('#presentes-guia {') &&
       css.includes('opacity: .86') && css.includes('body.paisagem #presentes-guia'));
+    check('pescador pro lado, longe das letras nas duas orientações',
+      jsText.includes('L.fisherman = { x: 398, feetY: 512 * k') &&
+      jsText.includes('flip: -1') &&
+      jsText.includes('L.fisherman = { x: Math.min(430, W * 0.42), feetY: 306') &&
+      jsText.includes('ctx.scale(L.fisherman.scale * flip, L.fisherman.scale)'));
+    check('peixe que vale mais pontos é mais difícil de puxar',
+      jsText.includes('function fishDifficulty(fish)') &&
+      jsText.includes('const level = clamp((points - 10) / 240, 0, 1)') &&
+      jsText.includes('points >= 200 ? 5 : points >= 100 ? 4') &&
+      jsText.includes('game.tension += diff.tensionPerPull') &&
+      jsText.includes('dt * diff.tensionDecay') &&
+      jsText.includes('diff.escapeWindowMs') &&
+      jsText.includes("lendario: { name: 'Peixe Lendário', points: 250, size: 1.32, pulls: 5") &&
+      jsText.includes("peixe_boi:{ name: 'Peixe-Boi', points: 100, size: 1.5, pulls: 4"));
+    check('lista de presentes menor: 4 por vez rolando em loop pra cima',
+      html.includes('class="guia-viewport"') && html.includes('class="guia-trilho"') &&
+      html.includes('aria-hidden="true"') &&
+      css.includes('height: calc(var(--guia-item) * 4)') &&
+      css.includes('animation: guia-sobe 38s linear infinite') &&
+      css.includes('translateY(calc(var(--guia-item) * -15))'));
     check('desempenho: cenário estático em cache e DPR limitado',
       jsText.includes('function ensureBackground(now)') &&
       jsText.includes('ctx.drawImage(bgCanvas, 0, 0)') &&

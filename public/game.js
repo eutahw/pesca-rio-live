@@ -116,6 +116,9 @@ const game = {
   basketShieldUntil: 0,  // Bengala Doce: cesto protegido por 7s (macaco/pássaros não roubam)
   lastShieldBlockAt: 0,  // anti-spam do aviso de bloqueio do escudo
   bowCooldownUntil: 0,   // intervalo entre flechadas
+  bowShotAt: 0,          // última flechada (animação de soltar a corda)
+  bowDrawAt: 0,          // início da puxada da próxima flecha
+  bowReleasePull: 1,     // quanto a corda estava puxada ao atirar
   ufoUntil: 0,           // corgi (299): nave desce sobre o rio por 20s, abduz tudo e devolve só o pescador
   roundId: 0,            // identifica a rodada (pra nave não descontar cesto de rodada nova)
   murkyUntil: 0,         // coqueiro: água turva por 30s
@@ -177,6 +180,11 @@ corgiNaveImg.src = 'img/corgi_nave.png';
 // até a isca do jogo.
 const pescadorImg = new Image();
 pescadorImg.src = 'img/pescador.png';
+// Mesma arte SEM a vara e sem os antebraços (img/pescador_arco.png):
+// no Super GG ele larga a vara e segura o arco, com os braços
+// desenhados e animados por cima puxando a corda (drawBowArms).
+const pescadorArcoImg = new Image();
+pescadorArcoImg.src = 'img/pescador_arco.png';
 let chaosAnimals = []; // bando da invasão do Caos do Rio
 let arrows = [];     // flechas voando (presente do arco)
 let ripples = [];
@@ -777,16 +785,36 @@ function escapeFish(snapped) {
 //   Toque/mouse: arrasta pra mirar (mira vermelha), SOLTA pra atirar.
 //   Controle Bluetooth: analógico/D-pad mira, X azul atira.
 function bowActive() { return performance.now() < game.bowUntil; }
+// Animação dos braços no arco: ele PUXA a corda (pull 0→1), segura
+// mirando com tremidinha, SOLTA ao atirar (a mão acompanha a corda
+// pra frente) e puxa de novo pra próxima flecha.
+function bowPullState(now) {
+  const sinceShot = now - game.bowShotAt;
+  if (game.bowShotAt && sinceShot < 240) {
+    return { pull: game.bowReleasePull * Math.pow(1 - sinceShot / 240, 1.6), phase: 'soltou' };
+  }
+  const t = clamp((now - game.bowDrawAt) / 560, 0, 1);
+  return { pull: t * t * (3 - 2 * t), phase: t < 1 ? 'puxando' : 'mirando' };
+}
 function shootArrow() {
   const now = performance.now();
   if (!game.playing || !bowActive() || now < game.bowCooldownUntil) return;
   game.bowCooldownUntil = now + 850; // uma flechada por vez, sem metralhar
-  const origin = {
-    x: L.fisherman.x + 40 * L.fisherman.scale * (L.fisherman.flip || 1),
-    y: L.fisherman.feetY - 118 * L.fisherman.scale
+  game.bowReleasePull = Math.max(0.25, bowPullState(now).pull);
+  game.bowShotAt = now;              // soltou a corda!
+  game.bowDrawAt = now + 320;        // pausa curta e puxa a próxima
+  setTimeout(() => { if (bowActive()) sfx.bowDraw(); }, 320);
+  // a flecha sai da empunhadura do arco (cotovelo da frente + braço esticado)
+  const elbow = {
+    x: L.fisherman.x + 22 * L.fisherman.scale * (L.fisherman.flip || 1),
+    y: L.fisherman.feetY - 137 * L.fisherman.scale
   };
-  const dx = game.lure.x - origin.x, dy = game.lure.y - origin.y;
+  const dx = game.lure.x - elbow.x, dy = game.lure.y - elbow.y;
   const d = Math.hypot(dx, dy) || 1;
+  const origin = {
+    x: elbow.x + dx / d * 78 * L.fisherman.scale,
+    y: elbow.y + dy / d * 78 * L.fisherman.scale
+  };
   const speed = 980;
   arrows.push({
     x: origin.x, y: origin.y,
@@ -1141,6 +1169,8 @@ function startGiftEffect(item) {
     summonCorgiUfo(item.from);
   } else if (item.key === 'super_gg') {
     game.bowUntil = Math.max(game.bowUntil, now + def.durationMs);
+    game.bowShotAt = 0;
+    game.bowDrawAt = now + 120; // larga a vara, pega o arco e já puxa a corda
     if (game.hooked) { // solta o fisgado: agora é na flecha
       game.hooked.attracted = 0;
       game.hooked = null;
@@ -4511,7 +4541,16 @@ function drawFishermanDesenhado(now) {
   ctx.restore(); // cabeça
   ctx.restore(); // corpo
 
-  return { hand: { x: x + 38 * L.fisherman.scale * flip, y: feetY - 96 * L.fisherman.scale }, rodTip: null };
+  return {
+    hand: { x: x + 38 * L.fisherman.scale * flip, y: feetY - 96 * L.fisherman.scale },
+    rodTip: null,
+    bowPose: {
+      elbowBack: { x: x - 24 * L.fisherman.scale * flip, y: feetY - 118 * L.fisherman.scale },
+      elbowFront: { x: x + 24 * L.fisherman.scale * flip, y: feetY - 122 * L.fisherman.scale },
+      head: { x: x + 2 * flip * L.fisherman.scale, y: feetY - 164 * L.fisherman.scale },
+      flip, height: 250 * L.fisherman.scale
+    }
+  };
 }
 
 // Personagem principal: arte do Tahw (img/pescador.png). A âncora é o
@@ -4556,7 +4595,7 @@ function drawPescadorFace(now, react, width, height) {
   const cicloPiscada = now % 3400;
   const piscada = (!react || react === 'feliz' || react === 'aliviado') && cicloPiscada < 130
     ? Math.sin(cicloPiscada / 130 * Math.PI) : 0;
-  const esforco = !react && game.hooked; // puxando peixe: concentração
+  const esforco = !react && (game.hooked || (bowActive() && bowPullState(now).pull > 0.65)); // puxando peixe/corda: concentração
   const arregalo = react === 'panico' ? 1.22
     : (react === 'surpresa' || react === 'susto') ? 1.12 : 1;
   const palpebra = Math.max(piscada,
@@ -4698,7 +4737,10 @@ function drawFishermanArte(now) {
   const flip = L.fisherman.flip || 1;
   const poseScale = pose ? pose.scaleMul : 1;
   const height = 292 * L.fisherman.scale * poseScale;
-  const width = height * (pescadorImg.naturalWidth / pescadorImg.naturalHeight);
+  // Super GG: arte SEM vara (braços animados por cima segurando o arco)
+  const arte = bowActive() && lift <= 0.04 && pescadorArcoImg.complete && pescadorArcoImg.naturalWidth > 0
+    ? pescadorArcoImg : pescadorImg;
+  const width = height * (arte.naturalWidth / arte.naturalHeight);
   // balanço, pulinho de festa, tremidinha de raiva/pânico, susto que pula
   const bounce = react === 'festa' ? Math.abs(Math.sin(now / 170)) * 10
     : react === 'panico' ? Math.abs(Math.sin(now / 90)) * 3
@@ -4746,7 +4788,7 @@ function drawFishermanArte(now) {
   ctx.translate(x, feetY);
   ctx.rotate(angle);
   ctx.scale(flip * pop, pop);
-  ctx.drawImage(pescadorImg, -PESCADOR_ARTE.anchorX * width, -height, width, height);
+  ctx.drawImage(arte, -PESCADOR_ARTE.anchorX * width, -height, width, height);
   drawPescadorFace(now, react, width, height); // olhos/boca/sobrancelhas sobre a arte
   ctx.restore();
 
@@ -4762,7 +4804,13 @@ function drawFishermanArte(now) {
   const rodTip = point(PESCADOR_ARTE.rodTipDX, PESCADOR_ARTE.rodTipDY);
   const head = point(PESCADOR_ARTE.headDX, PESCADOR_ARTE.headDY);
   drawFisherExpressionFx(now, react, head, flip, height);
-  return { hand, rodTip };
+  // cotovelos da arte sem vara: os braços animados do arco nascem aqui
+  const bowPose = {
+    elbowBack: point(-0.120, 0.441),   // cotovelo de trás (puxa a corda)
+    elbowFront: point(0.096, 0.471),   // cotovelo da frente (segura o arco)
+    head, flip, height
+  };
+  return { hand, rodTip, bowPose };
 }
 // Expressões como efeitos sobre a arte, ao lado do rosto (pro lado do rio)
 function drawFisherExpressionFx(now, react, head, flip, height) {
@@ -4833,49 +4881,153 @@ function drawFisherman(now) {
   return drawFishermanDesenhado(now);
 }
 
-function drawBowAndArrows(now, hand) {
-  // Arco e flecha (Super GG): mira vermelha no alvo, arco apontado pra ela,
-  // flechas voando e contagem dos 15s. Soltar o dedo / X azul atira.
+// Braços animados do arco (a arte pescador_arco.png não tem vara nem
+// antebraços): o da frente estica segurando a empunhadura e o de trás
+// PUXA a corda até perto do peito, segura mirando e solta ao atirar.
+function drawBowArm(from, joint, to, s, braceletAt) {
+  const skin = '#d86c32', outline = '#2a1a10';
+  const trace = (width, color) => {
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    ctx.quadraticCurveTo(joint.x, joint.y, to.x, to.y);
+    ctx.stroke();
+  };
+  trace(23 * s, outline);       // contorno cartoon, igual ao da arte
+  trace(17 * s, skin);          // pele
+  // luz por cima do braço
+  ctx.strokeStyle = 'rgba(255,196,140,.55)'; ctx.lineWidth = 5 * s; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(from.x, from.y - 4 * s);
+  ctx.quadraticCurveTo(joint.x, joint.y - 4 * s, to.x, to.y - 4 * s);
+  ctx.stroke();
+  // pulseira de grafismo no pulso (preta com desenhos brancos, como a arte)
+  if (braceletAt) {
+    const dx = to.x - joint.x, dy = to.y - joint.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const ux = dx / d, uy = dy / d;
+    const bx = to.x - ux * 15 * s, by = to.y - uy * 15 * s;
+    ctx.strokeStyle = '#1d1d24'; ctx.lineWidth = 20 * s; ctx.lineCap = 'butt';
+    ctx.beginPath();
+    ctx.moveTo(bx - ux * 7 * s, by - uy * 7 * s);
+    ctx.lineTo(bx + ux * 7 * s, by + uy * 7 * s);
+    ctx.stroke();
+    ctx.fillStyle = '#f4f1de';
+    for (const k of [-4.5, 0, 4.5]) {
+      ctx.beginPath();
+      ctx.ellipse(bx + ux * k * s, by + uy * k * s, 2.2 * s, 2.2 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+function drawBowFist(x, y, s, angle) {
+  // mãozinha fechada segurando (empunhadura do arco / corda)
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.fillStyle = '#d86c32';
+  ctx.strokeStyle = '#2a1a10'; ctx.lineWidth = 2.6 * s;
+  ctx.beginPath(); ctx.ellipse(0, 0, 11.5 * s, 10 * s, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.lineWidth = 1.8 * s; // dedinhos enrolados
+  for (const k of [-5.5, 0, 5.5]) {
+    ctx.beginPath();
+    ctx.moveTo(k * s, -8 * s);
+    ctx.quadraticCurveTo((k + 2.5) * s, 0, k * s, 8 * s);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawBowAndArrows(now, hand, bowPose) {
+  // Arco e flecha (Super GG): SEM vara — arte sem vara, braços animados
+  // puxando a corda, mira vermelha no alvo. Soltar o dedo / X azul atira.
   const aim = game.lure;
-  const angle = Math.atan2(aim.y - hand.y, aim.x - hand.x);
-  const bowC = { x: hand.x + Math.cos(angle) * 46, y: hand.y + Math.sin(angle) * 46 };
-  const perp = angle + Math.PI / 2;
-  const tipA = { x: bowC.x + Math.cos(perp) * 62, y: bowC.y + Math.sin(perp) * 62 };
-  const tipB = { x: bowC.x - Math.cos(perp) * 62, y: bowC.y - Math.sin(perp) * 62 };
+  const pose = bowPose || { elbowBack: hand, elbowFront: hand, flip: 1, height: 292 };
+  const s = pose.height / 292;
+  const elbowFront = pose.elbowFront, elbowBack = pose.elbowBack;
+  const angle = Math.atan2(aim.y - elbowFront.y, aim.x - elbowFront.x);
+  const dir = { x: Math.cos(angle), y: Math.sin(angle) };
+  const perp = { x: -dir.y, y: dir.x };
+  const { pull, phase } = bowPullState(now);
+  // tremidinha segurando a corda no máximo + vibração ao soltar
+  const tremble = phase === 'mirando' ? Math.sin(now / 55) * 1.3 * s
+    : phase === 'soltou' ? Math.sin(now / 16) * 2.4 * s * pull : 0;
+  // empunhadura: braço da frente esticado na direção da mira
+  const grip = {
+    x: elbowFront.x + dir.x * 78 * s + perp.x * tremble,
+    y: elbowFront.y + dir.y * 78 * s + perp.y * tremble
+  };
+  // pontas do arco recuam conforme a corda é puxada; arco enverga mais
+  const bowLen = 64 * s;
+  const tipBack = pull * 15 * s;
+  const tipA = { x: grip.x + perp.x * bowLen - dir.x * tipBack, y: grip.y + perp.y * bowLen - dir.y * tipBack };
+  const tipB = { x: grip.x - perp.x * bowLen - dir.x * tipBack, y: grip.y - perp.y * bowLen - dir.y * tipBack };
+  // mão que puxa: acompanha a corda até perto do peito
+  const nock = {
+    x: grip.x - dir.x * (7 + pull * 63) * s + perp.x * tremble,
+    y: grip.y - dir.y * (7 + pull * 63) * s + perp.y * tremble
+  };
   const ready = now >= game.bowCooldownUntil;
-  const pullBack = ready ? 16 : 4;
-  const nock = { x: bowC.x - Math.cos(angle) * pullBack, y: bowC.y - Math.sin(angle) * pullBack };
-  // corda
-  ctx.strokeStyle = 'rgba(255,246,220,.9)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(tipA.x, tipA.y); ctx.lineTo(nock.x, nock.y); ctx.lineTo(tipB.x, tipB.y);
-  ctx.stroke();
-  // arco de madeira curvado
-  ctx.strokeStyle = '#7a4a22';
-  ctx.lineWidth = 6; ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(tipA.x, tipA.y);
-  ctx.quadraticCurveTo(bowC.x + Math.cos(angle) * 26, bowC.y + Math.sin(angle) * 26, tipB.x, tipB.y);
-  ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,220,170,.55)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(tipA.x, tipA.y);
-  ctx.quadraticCurveTo(bowC.x + Math.cos(angle) * 29, bowC.y + Math.sin(angle) * 29, tipB.x, tipB.y);
-  ctx.stroke();
-  // flecha encaixada, apontando pra mira
-  if (ready) drawArrowShape(nock.x, nock.y, angle, 74);
+  const hasArrow = phase !== 'soltou' && now >= game.bowDrawAt - 60;
+
   // linha pontilhada da mira
   ctx.save();
   ctx.strokeStyle = 'rgba(255,90,70,.55)';
   ctx.lineWidth = 2;
   ctx.setLineDash([7, 9]);
   ctx.beginPath();
-  ctx.moveTo(bowC.x + Math.cos(angle) * 30, bowC.y + Math.sin(angle) * 30);
+  ctx.moveTo(grip.x + dir.x * 30 * s, grip.y + dir.y * 30 * s);
   ctx.lineTo(aim.x, aim.y);
   ctx.stroke();
   ctx.restore();
+
+  // BRAÇOS: o de trás puxando a corda (cotovelo pra trás e pra cima),
+  // o da frente esticado segurando o arco
+  const drawJoint = {
+    x: (elbowBack.x + nock.x) / 2 - dir.x * 22 * s,
+    y: (elbowBack.y + nock.y) / 2 - 26 * s
+  };
+  drawBowArm(elbowBack, drawJoint, nock, s, true);
+  const frontJoint = {
+    x: (elbowFront.x + grip.x) / 2,
+    y: (elbowFront.y + grip.y) / 2 + 9 * s
+  };
+  drawBowArm(elbowFront, frontJoint, grip, s, true);
+
+  // corda (puxada até a mão de trás)
+  ctx.strokeStyle = 'rgba(255,246,220,.95)';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(tipA.x, tipA.y); ctx.lineTo(nock.x, nock.y); ctx.lineTo(tipB.x, tipB.y);
+  ctx.stroke();
+  // arco de madeira curvado (enverga com a puxada)
+  const curve = (17 + pull * 17) * s;
+  ctx.strokeStyle = '#7a4a22';
+  ctx.lineWidth = 6.5 * s; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(tipA.x, tipA.y);
+  ctx.quadraticCurveTo(grip.x + dir.x * curve, grip.y + dir.y * curve, tipB.x, tipB.y);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,220,170,.55)';
+  ctx.lineWidth = 2.2 * s;
+  ctx.beginPath();
+  ctx.moveTo(tipA.x, tipA.y);
+  ctx.quadraticCurveTo(grip.x + dir.x * (curve + 3 * s), grip.y + dir.y * (curve + 3 * s), tipB.x, tipB.y);
+  ctx.stroke();
+  // empunhadura enrolada
+  ctx.strokeStyle = '#5d3a1a'; ctx.lineWidth = 8 * s;
+  ctx.beginPath();
+  ctx.moveTo(grip.x - perp.x * 9 * s, grip.y - perp.y * 9 * s);
+  ctx.lineTo(grip.x + perp.x * 9 * s, grip.y + perp.y * 9 * s);
+  ctx.stroke();
+  // flecha encaixada na corda, apontando pra mira (some ao soltar)
+  if (hasArrow) {
+    const len = 88 * s;
+    drawArrowShape(nock.x + dir.x * len * 0.42, nock.y + dir.y * len * 0.42, angle, len);
+  }
+  // mãozinhas por cima: uma na empunhadura, outra segurando a corda
+  drawBowFist(grip.x, grip.y, s, angle);
+  drawBowFist(nock.x, nock.y, s, angle);
   // mira (retícula) pulsante no alvo
   const pulse = 1 + Math.sin(now / 180) * 0.12;
   ctx.strokeStyle = ready ? '#ff4d2e' : 'rgba(255,120,90,.5)';
@@ -4926,8 +5078,8 @@ function drawArrowShape(x, y, angle, len) {
   }
   ctx.restore();
 }
-function drawRodAndLure(now, hand, rodTip) {
-  if (bowActive()) { drawBowAndArrows(now, hand); return; }
+function drawRodAndLure(now, hand, rodTip, bowPose) {
+  if (bowActive()) { drawBowAndArrows(now, hand, bowPose); return; }
   // animação de arremesso: a vara gira pra trás e lança pra frente
   const castT = (now - game.castAt) / 720;
   let castSwing = 0;
@@ -5346,8 +5498,8 @@ function draw(now) {
   }
 
   drawBasket(now);
-  const { hand, rodTip } = drawFisherman(now);
-  if (!fisherAbducted()) drawRodAndLure(now, hand, rodTip); // abduzido: sem vara
+  const { hand, rodTip, bowPose } = drawFisherman(now);
+  if (!fisherAbducted()) drawRodAndLure(now, hand, rodTip, bowPose); // abduzido: sem vara
   drawBirds(now);
   drawMonkeys(now);
   drawBasketShield(now); // escudo da bengala doce por cima dos ladrões

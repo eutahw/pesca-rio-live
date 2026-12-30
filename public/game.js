@@ -885,7 +885,7 @@ function sendWs(obj) {
   return false;
 }
 function switchAccount(username) {
-  const clean = String(username || '').trim().replace(/^@/, '');
+  const clean = String(username || '').trim().replace(/^@/, '').toLowerCase();
   if (!/^[A-Za-z0-9._]{2,24}$/.test(clean)) {
     setStatusUi('offline', 'Nome de conta inválido. Confira o @ e tente de novo.');
     return;

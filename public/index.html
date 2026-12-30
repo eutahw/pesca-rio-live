@@ -35,7 +35,25 @@
   <!-- Botão de fisgar: acima da área do chat da live -->
   <button id="puxa" class="escondido" type="button">PUXA!</button>
 
-  <!-- Painel de teste (presentes de demonstração) -->
+  <!-- Lista discreta do que cada presente faz (canto do cenário) -->
+  <aside id="presentes-guia" aria-label="O que cada presente faz">
+    <strong>🎁 Presentes da live</strong>
+    <ul>
+      <li>🌹 <b>Rosa</b> chama Dourado de 100 pts</li>
+      <li>🏝️ <b>Ilha</b> ponto dourado: peixe ×5</li>
+      <li>❤️ <b>Coração</b> protege o cesto 30s</li>
+      <li>🦫 <b>Capivara</b> assusta e atrai peixão</li>
+      <li>🌴 <b>Coqueiro</b> coco espanta peixe perto</li>
+      <li>👦 <b>Menino</b> macaco rouba 2 peixes</li>
+      <li>🎩 <b>Chapéu</b> onça come todos do cesto</li>
+      <li>🍩 <b>Donut</b> peixes somem por 8s</li>
+      <li>🌌 <b>Galáxia</b> noite escura, só a isca brilha</li>
+    </ul>
+  </aside>
+
+  <!-- Painel de teste (presentes de demonstração): escondido do público.
+       Só o Tahw abre: segurar o canto superior esquerdo por 1,2s
+       (ou Select+Start no controle). Sem botão visível. -->
   <section id="painel-teste" class="fechado" aria-label="Botões de demonstração de presentes">
     <div class="painel-cabecalho">
       <strong>Testar presente</strong>
@@ -47,13 +65,13 @@
     <p class="grupo-presentes ajuda">Ajudam o pescador</p>
     <div class="grade-presentes">
       <button type="button" data-presente="rose">🌹 Rosa</button>
-      <button type="button" data-presente="palm">🌴 Coqueiro</button>
       <button type="button" data-presente="island">🏝️ Ilha</button>
       <button type="button" data-presente="heart">❤️ Coração</button>
       <button type="button" data-presente="capybara">🦫 Capivara</button>
     </div>
     <p class="grupo-presentes atrapalha">Atrapalham o pescador</p>
     <div class="grade-presentes sabotagem">
+      <button type="button" data-presente="palm">🌴 Coqueiro</button>
       <button type="button" data-presente="boy">👦 Menino</button>
       <button type="button" data-presente="mustache">🎩 Chapéu de Bigode</button>
       <button type="button" data-presente="donut">🍩 Donut</button>
@@ -64,10 +82,12 @@
 
   <!-- Controles laterais esquerdos -->
   <nav id="controles" aria-label="Controles do jogo">
-    <button id="btn-teste" type="button">Teste</button>
     <button id="btn-som" type="button">Som: sim</button>
     <button id="btn-tela" type="button">Tela cheia</button>
   </nav>
+
+  <!-- Zona invisível do gesto secreto (segurar 1,2s abre o teste) -->
+  <div id="canto-secreto" aria-hidden="true"></div>
 
   <!-- Tela inicial -->
   <section id="inicio">
@@ -76,13 +96,13 @@
       <p class="subtitulo">Arraste o dedo pra mover a isca. Quando o peixe fisgar, toque em <strong>PUXA!</strong> e encha o cesto em 2 minutos.</p>
       <ul class="regras">
         <li>🌹 <strong>Rosa</strong> chama um <strong>Dourado de 100 pontos</strong> nadando pra isca.</li>
-        <li>🌴 <strong>Coqueiro</strong> derruba coco perto da isca e espanta os peixes de perto!</li>
-        <li>🏝️ <strong>Ilha</strong> abre ponto dourado: peixe raro vale ×5.</li>
         <li>❤️ <strong>Coração</strong> protege o cesto por 30 segundos.</li>
         <li>🦫 <strong>Capivara</strong> assusta... e depois atrai peixão.</li>
+        <li>🍩 <strong>Donut</strong> cai gigante no rio e chama o cardume faminto pra isca!</li>
+        <li>🌴 <strong>Coqueiro</strong> derruba coco perto da isca e espanta os peixes de perto!</li>
         <li>👦 <strong>Menino</strong> chama o macaco, que desce e rouba 2 peixes do cesto. Toque nele pra espantar!</li>
         <li>🎩 <strong>Chapéu de Bigode</strong> chama a onça-pintada: ela come TODOS os peixes do cesto e sai correndo!</li>
-        <li>🍩 <strong>Donut</strong> cai gigante no rio e TODOS os peixes somem por 8 segundos!</li>
+        <li>🏝️ <strong>Ilha</strong> traz a maré: TODOS os peixes somem por 8 segundos!</li>
         <li>🌌 <strong>Galáxia</strong> apaga a luz: noite escura por 10 segundos e só a isca brilha!</li>
       </ul>
 

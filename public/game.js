@@ -294,8 +294,13 @@ const sfx = {
 
 // ------------------------------------------------------------------ banner
 let bannerTimer = null;
-function showBanner(title, sub, ms) {
+function showBanner(title, sub, ms, img) {
   els.banner.innerHTML = '';
+  if (img) {
+    const im = document.createElement('img');
+    im.className = 'gift-img banner-img'; im.src = img; im.alt = ''; im.draggable = false;
+    els.banner.appendChild(im);
+  }
   els.banner.appendChild(document.createTextNode(title));
   if (sub) {
     const small = document.createElement('small');
@@ -600,11 +605,11 @@ const GIFT_DEFS = {
                      effect: 'Peixe extra no cesto', sub: 'Um peixe extra caiu direto no cesto!' },
   love_you:        { label: 'um AMO VOCÊ', icon: '💖', coins: 1, durationMs: 5000,
                      effect: 'Peixes mais rápidos', sub: 'Os peixes ficaram mais RÁPIDOS por 5s: difícil de pescar!' },
-  heart_me:        { label: 'um HEART ME', icon: '🫶', coins: 1, durationMs: 20000,
+  heart_me:        { label: 'um HEART ME', icon: '🫶', img: 'img/heart_me.png', coins: 1, durationMs: 20000,
                      effect: 'Peixe-boi de 100 pontos', sub: 'Um PEIXE-BOI apareceu no rio valendo 100 pontos!' },
   heart_hands:     { label: 'MÃOS FAZENDO CORAÇÃO', icon: '🫰', coins: 5, durationMs: 4000,
                      effect: 'Pássaros comendo do cesto', sub: 'Pássaros invadiram e comem peixes do cesto por 4s!' },
-  mini_dino:       { label: 'um MINI DINO', icon: '🦖', coins: 10, durationMs: 5000,
+  mini_dino:       { label: 'um MINI DINO', icon: '🦖', img: 'img/mini_dino.png', coins: 10, durationMs: 5000,
                      effect: 'Peixes assustados', sub: 'O mini dino rugiu: os peixes fugiram assustados!' },
   perfume:         { label: 'um PERFUME', icon: '🧴', coins: 20, durationMs: 3000,
                      effect: '+5s no relógio', sub: 'Perfume no ar: +5 segundos no relógio da rodada!' },
@@ -612,19 +617,28 @@ const GIFT_DEFS = {
                      effect: 'Capivara trazendo lendário', sub: 'Ela pula no rio trazendo um PEIXE LENDÁRIO!' },
   donut:           { label: 'um DONUT', icon: '🍩', coins: 30, durationMs: 10000,
                      effect: 'Água pela metade', sub: 'A água caiu pela metade: menos peixes por 10s!' },
-  mustache:        { label: 'um CHAPÉU E BIGODE', icon: '🎩', coins: 99, durationMs: 15000,
+  mustache:        { label: 'um CHAPÉU E BIGODE', icon: '🎩', img: 'img/mustache.png', coins: 99, durationMs: 15000,
                      effect: 'Peixes mais fortes', sub: 'Peixes de bigode: mais fortes e difíceis de capturar!' },
   super_gg:        { label: 'um SUPER GG', icon: '🏹', coins: 100, durationMs: 20000,
                      effect: 'Arco e flecha', sub: 'A vara virou ARCO E FLECHA por 20s: mire e atire nos peixes!' },
-  coconut_tree:    { label: 'um COQUEIRO', icon: '🌴', coins: 199, durationMs: 30000,
+  coconut_tree:    { label: 'um COQUEIRO', icon: '🌴', img: 'img/coconut_tree.png', coins: 199, durationMs: 30000,
                      effect: 'Água turva', sub: 'A água ficou TURVA por 30s: difícil enxergar os peixes!' },
   piranhas:        { label: 'um CORGI', icon: '🐶', coins: 299, durationMs: 15000,
                      effect: 'Piranhas no rio', sub: 'Piranhas misturadas aos peixes por 15s: pescar uma tira 5s!' },
-  galaxy:          { label: 'uma GALÁXIA', icon: '🌌', coins: 1000, durationMs: GALAXY_NIGHT_MS,
+  galaxy:          { label: 'uma GALÁXIA', icon: '🌌', img: 'img/galaxy.png', coins: 1000, durationMs: GALAXY_NIGHT_MS,
                      effect: 'Noite escura', sub: 'Noite escura por 10s: só a isca brilha!' },
   other:           { label: 'um presente', icon: '🎁', coins: 1, durationMs: 5000,
                      effect: 'Peixes chegando', sub: 'O rio agradece: peixes chegando!' }
 };
+
+// Figuras dos presentes do TikTok (PNG em public/img/); quem não tem figura
+// continua com o emoji de reserva. Preload pra não piscar quando chegar.
+for (const k in GIFT_DEFS) if (GIFT_DEFS[k].img) { const i = new Image(); i.src = GIFT_DEFS[k].img; }
+function giftIconHTML(def) {
+  return def.img
+    ? '<img class="gift-img" src="' + def.img + '" alt="" draggable="false">'
+    : '<span class="gift-emoji">' + def.icon + '</span>';
+}
 let activeEffects = []; // {key, from, repeat, endsAt}
 let giftQueue = [];     // presentes aguardando vaga (máx. 3 ativos)
 const BASKET_POS = L.basket; // posição do cesto conforme a orientação
@@ -639,8 +653,8 @@ function applyGift(ev) {
   if (activeEffects.length >= MAX_ACTIVE_EFFECTS) {
     giftQueue.push(item);
     const def = GIFT_DEFS[key];
-    showBanner(def.icon + ' ' + item.from + ' mandou ' + def.label + '!',
-      'Já tem 3 efeitos ativos: entrou na fila (' + giftQueue.length + 'º) e dispara quando abrir vaga!', 3200);
+    showBanner((def.img ? '' : def.icon + ' ') + item.from + ' mandou ' + def.label + '!',
+      'Já tem 3 efeitos ativos: entrou na fila (' + giftQueue.length + 'º) e dispara quando abrir vaga!', 3200, def.img);
     sfx.gift();
     renderEffectsPanel();
     return;
@@ -652,8 +666,8 @@ function startGiftEffect(item) {
   const now = performance.now();
   const def = GIFT_DEFS[item.key];
   activeEffects.push({ ...item, endsAt: now + def.durationMs });
-  showBanner(def.icon + ' ' + item.from + ' mandou ' + def.label +
-    (item.repeat > 1 ? ' ×' + item.repeat : '') + '!', def.sub);
+  showBanner((def.img ? '' : def.icon + ' ') + item.from + ' mandou ' + def.label +
+    (item.repeat > 1 ? ' ×' + item.repeat : '') + '!', def.sub, undefined, def.img);
   sfx.gift();
   addChaos(CHAOS_PER_GIFT * Math.min(item.repeat, 5)); // 3% por presente, combo com teto de +15%
 
@@ -776,7 +790,7 @@ function renderEffectsPanel() {
   const lines = activeEffects.map((e) => {
     const def = GIFT_DEFS[e.key];
     const secs = Math.max(0, Math.ceil((e.endsAt - now) / 1000));
-    return '<li>' + def.icon + ' <b>' + def.effect + '</b> · ' + secs + 's</li>';
+    return '<li>' + giftIconHTML(def) + ' <b>' + def.effect + '</b> · ' + secs + 's</li>';
   });
   if (now < game.chaosInvasionUntil && game.chaosBeast) {
     lines.push('<li>' + game.chaosBeast.icon + ' <b>INVASÃO DE ' + game.chaosBeast.plural + '</b> · ' +
@@ -788,7 +802,7 @@ function renderEffectsPanel() {
     : '<ul><li>Nenhum efeito agora — manda um presente!</li></ul>';
   if (giftQueue.length > 0) {
     html += '<div class="fila">⏳ Na fila: ' + giftQueue.map((q) =>
-      GIFT_DEFS[q.key].icon + ' ' + GIFT_DEFS[q.key].effect).join(' · ') + '</div>';
+      giftIconHTML(GIFT_DEFS[q.key]) + ' ' + GIFT_DEFS[q.key].effect).join(' · ') + '</div>';
   }
   if (html !== renderEffectsPanel._html) {
     renderEffectsPanel._html = html;

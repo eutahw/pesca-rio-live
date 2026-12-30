@@ -350,3 +350,18 @@ body.paisagem #efeitos-ativos { top: 150px; }
   body.paisagem #presentes-guia { top: 54px; font-size: 10.5px; line-height: 1.42; width: 232px; }
   body.paisagem #banner { right: 256px; }
 }
+
+/* ---------- Figuras dos presentes do TikTok (PNG) ---------- */
+.gift-img {
+  width: 1.35em; height: 1.35em; object-fit: contain;
+  vertical-align: -0.32em; pointer-events: none; user-select: none;
+  filter: drop-shadow(0 1px 2px rgba(0,0,0,.45));
+}
+#banner .banner-img {
+  display: block; width: 76px; height: 76px; margin: 0 auto 2px;
+  animation: banner-img-pulsa .5s cubic-bezier(.2,1.6,.4,1);
+}
+@keyframes banner-img-pulsa { from { transform: scale(.4) rotate(-8deg); } to { transform: none; } }
+#presentes-guia .gift-img, #efeitos-ativos .gift-img { width: 17px; height: 17px; vertical-align: -4px; }
+.grade-presentes button .gift-img { width: 26px; height: 26px; vertical-align: -8px; }
+#inicio .gift-img, #fim .gift-img { width: 22px; height: 22px; vertical-align: -6px; }

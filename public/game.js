@@ -706,7 +706,9 @@ function bite(fish) {
   game.struggleAt = performance.now() + rand(700, 1300) * diff.struggleEvery;
   // Janela menor quanto mais o peixe vale. Demorou, escapou.
   game.escapeAt = performance.now() + diff.escapeWindowMs;
-  els.puxa.classList.remove('escondido');
+  // Com controle Bluetooth conectado, o botão PUXA não aparece na tela
+  // (pedido do Tahw): ele puxa pelo A/X do controle.
+  els.puxa.classList.toggle('escondido', padConnected());
   els.puxa.textContent = game.pullsNeeded > 1
     ? 'PUXA! · ' + game.pullsNeeded + ' puxadas' : 'PUXA!';
   setFisherExpression('surpresa', 1700); // fisgou!
@@ -2019,9 +2021,15 @@ function padRumble(strong, weak, ms) {
     }).catch(() => {});
   }
 }
+function padConnected() {
+  if (!navigator.getGamepads) return false;
+  for (const p of navigator.getGamepads()) { if (p && p.connected) return true; }
+  return false;
+}
 window.addEventListener('gamepadconnected', (e) => {
   padIndex = e.gamepad.index;
   padPrevButtons = [];
+  els.puxa.classList.add('escondido'); // controle conectado: sem botão PUXA na tela
   // sem guia/aviso de controle na tela (pedido do Tahw): só vibra pra confirmar
   padRumble(0.4, 0.2, 140);
 });
@@ -2029,6 +2037,8 @@ window.addEventListener('gamepaddisconnected', (e) => {
   if (e.gamepad.index !== padIndex) return;
   padIndex = null;
   padPrevButtons = [];
+  // Controle caiu no meio da fisgada: o botão PUXA volta pra tela.
+  if (game.hooked) els.puxa.classList.remove('escondido');
 });
 
 function padAxis(v) {

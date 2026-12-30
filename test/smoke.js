@@ -113,6 +113,26 @@ async function main() {
     check('CSS da paisagem rearranja a interface sem cobrir o rio',
       css.includes('body.paisagem #puxa') && css.includes('body.paisagem #painel-teste'));
 
+    check('controle Bluetooth: página tem mini-guia e dica na tela inicial',
+      html.includes('id="controle-guia"') && html.includes('id="controle-dica"') &&
+      html.includes('controle Bluetooth'));
+    check('controle Bluetooth conecta e mostra nome + guia dos botões',
+      jsText.includes("window.addEventListener('gamepadconnected'") &&
+      jsText.includes("window.addEventListener('gamepaddisconnected'") &&
+      jsText.includes("'🎮 Controle conectado: '") &&
+      jsText.includes('function pollGamepad(dt)') && jsText.includes('pollGamepad(dt);'));
+    check('controle: analógico/D-pad move a isca, A/X puxa, B espanta o macaco',
+      jsText.includes('padAxis(pad.axes[0])') && jsText.includes('mx += dpad(15) - dpad(14)') &&
+      jsText.includes('if (padPressed(pad, 0))') && jsText.includes('else if (game.hooked) pull();') &&
+      jsText.includes('if (padPressed(pad, 1))') && jsText.includes('scareMonkey();'));
+    check('controle: gatilhos ajustam profundidade e LB/RB a velocidade',
+      jsText.includes('pad.buttons[6]') && jsText.includes('pad.buttons[7]') &&
+      jsText.includes('if (dpad(4)) speed *= 0.42;') && jsText.includes('if (dpad(5)) speed *= 1.85;'));
+    check('controle não briga com o toque: arrastar na tela tem prioridade',
+      jsText.includes('if (!dragging && (mx !== 0 || my !== 0 || depth !== 0))'));
+    check('mini-guia do controle é discreto nas duas orientações',
+      css.includes('#controle-guia {') && css.includes('body.paisagem #controle-guia'));
+
     const notFound = await fetch(BASE + '/nao-existe.txt');
     check('arquivo inexistente responde 404', notFound.status === 404);
     const traversal = await fetch(BASE + '/../server.js');

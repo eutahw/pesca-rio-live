@@ -12,14 +12,15 @@ do celular.
 - Cada presente vira um efeito, com o nome de quem mandou na tela:
   - **Rosa** — chama um Dourado de 100 pontos nadando rumo à isca.
   - **Coqueiro** — sabotagem: coco cai perto da isca e espanta os peixes de perto por ~3s.
-  - **Ilha** — abre um ponto dourado no rio: peixe raro vale **×5**.
+  - **Ilha** — sabotagem cara: a maré varre o rio e **todos os peixes
+    somem por 8 segundos**, voltando aos poucos.
   - **Galáxia** — sabotagem: cai uma **noite escura** de céu estrelado
     por **10 segundos** e **só a isca brilha** (halo de luz), dificultando
     enxergar os peixes.
   - **Coração** — protege o cesto por 30 segundos.
   - **Capivara** — pula no rio, assusta os peixes e depois atrai um peixão.
-  - **Donut** — sabotagem: um donut gigante cai no rio com splash, os peixes
-    se assustam e **somem todos por 8 segundos**, voltando aos poucos.
+  - **Donut** — ajuda: um donut gigante cai no rio com splash e chama o
+    cardume faminto pra isca (todos os peixes vêm + reforço de cardume).
   - **Menino** — o macaco desce da árvore e rouba **2 peixes** do cesto
     (ou os que tiver, se forem menos), descontando da pontuação o valor
     exato deles (mostrado na tela, ex.: "-60 pontos!"); toque nele para

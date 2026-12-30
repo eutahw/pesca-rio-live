@@ -51,7 +51,7 @@ async function main() {
     check('GET / responde 200', page.status === 200);
     check('página é o jogo de pesca', html.includes('Pesca no Rio') && html.includes('Cortes_ptx13'));
     check('página tem botões do novo sistema de presentes',
-      ['rose','gg','love_you','heart_me','heart_hands','mini_dino','perfume','capybara','donut','mustache','super_gg','coconut_tree','piranhas','galaxy']
+      ['rose','gg','candy_cane','love_you','heart_me','heart_hands','mini_dino','perfume','capybara','donut','mustache','super_gg','coconut_tree','piranhas','galaxy']
         .every((k) => html.includes('data-presente="' + k + '"')));
     check('presentes antigos saíram do painel e da lista',
       !html.includes('data-presente="boy"') && !html.includes('data-presente="palm"') &&
@@ -69,8 +69,11 @@ async function main() {
       jsText.includes("coconut_tree:    { label: 'um COQUEIRO', icon: '🌴', img: 'img/coconut_tree.png', coins: 199, side: 'atrapalha', rank: 70, durationMs: 30000") &&
       jsText.includes("piranhas:        { label: 'um CORGI', icon: '🐶', img: 'img/corgi.png', coins: 299, side: 'atrapalha', rank: 80, durationMs: 15000") &&
       jsText.includes("super_gg:        { label: 'um SUPER GG', icon: '🏹', coins: 100, side: 'atrapalha', rank: 60, durationMs: 20000") &&
-      jsText.includes("love_you:        { label: 'um AMO VOCÊ', icon: '💖', coins: 1, side: 'atrapalha', rank: 10, durationMs: 5000") &&
-      jsText.includes("heart_me:        { label: 'um HEART ME', icon: '🫶', img: 'img/heart_me.png', coins: 1, side: 'ajuda', rank: 50, durationMs: 20000") &&
+      jsText.includes("love_you:        { label: 'um AMO VOCÊ', icon: '💖', coins: 1, side: 'atrapalha', rank: 10, durationMs: 10000") &&
+      jsText.includes("heart_me:        { label: 'um HEART ME', icon: '🫶', img: 'img/heart_me.png', coins: 1, side: 'ajuda', rank: 50, durationMs: 7000") &&
+      jsText.includes("rose:            { label: 'uma ROSA', icon: '🌹', img: 'img/rose.png', coins: 1, side: 'atrapalha', rank: 10, durationMs: 6000") &&
+      jsText.includes("mustache:        { label: 'um CHAPÉU E BIGODE', icon: '🎩', img: 'img/mustache.png', coins: 99, side: 'atrapalha', rank: 50, durationMs: 20000") &&
+      jsText.includes("candy_cane:      { label: 'uma BENGALA DOCE', icon: '🍬', coins: 1, side: 'ajuda', rank: 10, durationMs: 7000") &&
       jsText.includes("galaxy:          { label: 'uma GALÁXIA', icon: '🌌', img: 'img/galaxy.png', coins: 1000"));
     check('figuras dos presentes em PNG existem e são usadas',
       ['galaxy', 'mustache', 'mini_dino', 'coconut_tree', 'heart_me', 'rose', 'gg', 'capybara', 'donut', 'corgi'].every((n) =>
@@ -83,10 +86,9 @@ async function main() {
       !jsText.includes('invertPoint') && !html.includes('data-presente="game_controller"'));
     check('limite obrigatório de 3 efeitos simultâneos com fila visível',
       jsText.includes('const MAX_ACTIVE_EFFECTS = 3;') &&
-      jsText.includes('if (!game.playing || activeEffects.length >= MAX_ACTIVE_EFFECTS)') &&
-      jsText.includes('giftQueue.push(item)') &&
+      jsText.includes('function processGiftQueue()') &&
+      jsText.includes('while (progressed && activeEffects.length < MAX_ACTIVE_EFFECTS)') &&
       jsText.includes('function updateGiftEffects(now)') &&
-      jsText.includes('while (game.playing && activeEffects.length < MAX_ACTIVE_EFFECTS && giftQueue.length > 0)') &&
       jsText.includes('EFEITOS ATIVOS NA PESCARIA') &&
       jsText.includes("activeEffects.length + '/' + MAX_ACTIVE_EFFECTS + ' efeitos ativos</span>") &&
       jsText.includes('⏳ Na fila: '));
@@ -109,9 +111,8 @@ async function main() {
     check('presente não acaba com a rodada: efeitos, fila e caos continuam na próxima',
       jsText.includes('PRESENTE NÃO ACABA COM A RODADA') &&
       !jsText.includes('activeEffects = [];\n  giftQueue = [];') &&
-      jsText.includes('while (game.playing && activeEffects.length < MAX_ACTIVE_EFFECTS && giftQueue.length > 0)') &&
-      jsText.includes('if (!game.playing || activeEffects.length >= MAX_ACTIVE_EFFECTS)') &&
-      jsText.includes('Guardado! Dispara na próxima rodada') &&
+      jsText.includes('if (!game.playing) return 0;') &&
+      jsText.includes('Guardado! Dispara na próxima rodada, um de cada vez') &&
       jsText.includes('efeitos, fila e Caos do Rio continuam na próxima rodada') &&
       html.includes('não acaba com a rodada'));
     check('capivara traz peixe lendário direto pro cesto',
@@ -122,26 +123,37 @@ async function main() {
       jsText.includes('function waterDropPx()') &&
       jsText.includes('Math.ceil(L.ambientFish / 2)') &&
       jsText.includes('function drawLowWater(now)'));
-    check('chapéu e bigode: peixes mais fortes e difíceis',
-      jsText.includes('game.strongUntil = Math.max(game.strongUntil, now + def.durationMs)') &&
-      jsText.includes('game.pullsNeeded = diff.pulls + (strong ? 1 : 0)'));
+    check('chapéu e bigode: FURACÃO treme a tela e leva todos os peixes por 20s',
+      jsText.includes('function summonHurricane(from)') &&
+      jsText.includes('game.hurricaneUntil = Math.max(game.hurricaneUntil, now + 20000)') &&
+      jsText.includes('fishes = []; // levou TODOS os peixes do rio') &&
+      jsText.includes('function drawHurricane(now)') &&
+      jsText.includes('const shake = hurricaneActive() ? 1 : 0;') &&
+      jsText.includes('O FURACÃO LEVOU OS PEIXES') &&
+      jsText.includes('Os peixes voltaram pro rio') &&
+      !jsText.includes('strongUntil') &&
+      html.includes('FURACÃO leva os peixes 20s'));
     check('super GG: arco e flecha 20s; arrasta pra mirar, solta pra atirar; X azul atira',
       jsText.includes('function shootArrow()') && jsText.includes('function updateArrows(dt)') &&
       jsText.includes('if (bowActive()) shootArrow(); // …e solta pra atirar a flecha') &&
       jsText.includes('else if (bowActive()) shootArrow(); // X azul atira a flecha') &&
       jsText.includes('game.bowUntil = Math.max(game.bowUntil, now + def.durationMs)') &&
       jsText.includes('function drawBowAndArrows(now, hand)'));
-    check('amo você: peixes mais rápidos por 5s, difícil de pescar',
+    check('amo você: peixes mais rápidos por 10s, difícil de pescar',
       jsText.includes('game.fastUntil = Math.max(game.fastUntil, now + def.durationMs)') &&
       jsText.includes('const fastFish = now < game.fastUntil;') &&
       jsText.includes('fastFish ? 2.3 : 1') &&
       html.includes('data-presente="love_you"'));
-    check('heart me: peixe-boi de 100 pontos aparece no rio',
-      jsText.includes("peixe_boi:{ name: 'Peixe-Boi', points: 100") &&
-      jsText.includes('function summonManatee(from)') &&
-      jsText.includes("spawnFish('peixe_boi'") &&
-      jsText.includes('function drawManateeBody(fish, now)') &&
-      html.includes('data-presente="heart_me"'));
+    check('heart me: lontra traz peixe raro de nome real pro cesto',
+      jsText.includes('function summonOtter(from)') &&
+      jsText.includes('function drawOtter(now)') &&
+      jsText.includes("const OTTER_RARE_FISH = ['tambaqui', 'tucunare_acu', 'surubim', 'pirarara', 'jau', 'pirarucu'];") &&
+      jsText.includes("pirarucu:     { name: 'Pirarucu',     points: 180") &&
+      jsText.includes("jau:          { name: 'Jaú',          points: 160") &&
+      jsText.includes('A lontra trouxe um ') &&
+      !jsText.includes('peixe_boi') && !jsText.includes('summonManatee') &&
+      html.includes('data-presente="heart_me"') &&
+      html.includes('lontra traz peixe raro pro cesto'));
     check('piranhas 15s misturadas; pescar uma tira 5 segundos',
       jsText.includes('function summonPiranhas(from)') &&
       jsText.includes("spawnFish('piranha'") &&
@@ -150,11 +162,21 @@ async function main() {
       jsText.includes('if (fish.piranha) { piranhaPenalty(fish); return; }'));
     check('perfume: +5 segundos no relógio da rodada, com aviso na tela',
       jsText.includes('const PERFUME_TIME_BONUS = 5;') &&
-      jsText.includes('const bonus = PERFUME_TIME_BONUS * item.repeat;') &&
+      jsText.includes('const bonus = PERFUME_TIME_BONUS;') &&
       jsText.includes('game.timeLeft += bonus;') &&
       jsText.includes("'🧴 PERFUME! +' + bonus + 's'") &&
       html.includes('data-presente="perfume"') &&
       html.includes('<b>Perfume</b> 20 · +5s no relógio'));
+    check('bengala doce: escudo protege o cesto por 7s do macaco e dos pássaros',
+      jsText.includes('basketShieldUntil: 0') &&
+      jsText.includes('function basketProtected(now)') &&
+      jsText.includes('game.basketShieldUntil = Math.max(game.basketShieldUntil, now + def.durationMs)') &&
+      jsText.includes("shieldBlockFloater('🍬 Escudo! O macaco não roubou nada!')") &&
+      jsText.includes("shieldBlockFloater('🍬 Escudo! Os pássaros não comeram nada!')") &&
+      jsText.includes('function drawBasketShield(now)') &&
+      jsText.includes('drawBasketShield(now); // escudo da bengala doce') &&
+      html.includes('data-presente="candy_cane"') &&
+      html.includes('<b>Bengala Doce</b> 1 · cesto protegido 7s'));
     check('coqueiro: água turva 30s, peixes esmaecidos e isca visível',
       jsText.includes('game.murkyUntil = Math.max(game.murkyUntil, now + def.durationMs)') &&
       jsText.includes('const murkyTarget = now < game.murkyUntil ? 1 : 0;') &&
@@ -188,12 +210,28 @@ async function main() {
       html.includes('Qualquer pessoa pode jogar! Coloque seu @ do TikTok') &&
       html.includes('placeholder="seuusuario"') &&
       jsText.includes("els.contaInput.addEventListener('keydown'"));
-    check('caos sobe de 3% em 3% por presente, combo com teto de +15%',
+    check('caos sobe de 3% em 3% por presente, cada um do combo conta o seu',
       jsText.includes('const CHAOS_PER_GIFT = 3;') &&
-      jsText.includes('addChaos(CHAOS_PER_GIFT * Math.min(item.repeat, 5))') &&
+      jsText.includes('addChaos(CHAOS_PER_GIFT);') &&
       !jsText.includes('chaos: 35') && !jsText.includes('def.chaos'));
-    check('efeitos antigos removidos (coco caindo, menino/macaco, ilha, escudo, onça)',
-      !jsText.includes('summonMonkey') && !jsText.includes('summonJaguar') &&
+    check('combo conta separado: cada contagem começa depois que a outra acabar',
+      jsText.includes('CORREÇÃO DE COMBO') &&
+      jsText.includes('for (let i = 0; i < count; i++) giftQueue.push({ ...base });') &&
+      jsText.includes('function processGiftQueue()') &&
+      jsText.includes('if (activeEffects.some((e) => e.key === giftQueue[i].key)) continue;') &&
+      jsText.includes('aguardam na fila e disparam um depois do outro') &&
+      !jsText.includes('item.repeat > 1'));
+    check('rosa atrapalha: macaco rouba 2 peixes, tocar espanta e recupera parte',
+      jsText.includes('function summonMonkey(from)') &&
+      jsText.includes('function scareMonkey(m)') &&
+      jsText.includes('const take = Math.min(2, game.basket);') &&
+      jsText.includes('m.stolen = game.basketFish.splice(-take);') &&
+      jsText.includes('game.score -= stolenPoints;') &&
+      jsText.includes('Recuperou 1 peixe') &&
+      jsText.includes('function drawMonkeys(now)') &&
+      html.includes('macaco rouba 2 peixes do cesto'));
+    check('efeitos antigos removidos (coco caindo, menino, ilha, escudo, onça, peixe forte)',
+      !jsText.includes('summonJaguar') &&
       !jsText.includes('islandWave') && !jsText.includes('shieldUntil') &&
       !jsText.includes('coconuts'));
     check('galáxia é sabotagem: noite escura de 10 segundos',
@@ -260,24 +298,24 @@ async function main() {
       jsText.includes('flip: -1') &&
       jsText.includes('L.fisherman = { x: Math.min(430, W * 0.42), feetY: 306') &&
       jsText.includes('ctx.scale(L.fisherman.scale * flip, L.fisherman.scale)'));
-    check('peixe que vale mais pontos é mais difícil de puxar',
+    check('peixe valioso pede umas 5 puxadas rápidas, barato umas 3',
       jsText.includes('function fishDifficulty(fish)') &&
       jsText.includes('const level = clamp((points - 10) / 240, 0, 1)') &&
-      jsText.includes('points >= 200 ? 5 : points >= 100 ? 4') &&
+      jsText.includes('pulls: points >= 100 ? 5 : points >= 40 ? 4 : 3') &&
       jsText.includes('game.tension += diff.tensionPerPull') &&
       jsText.includes('dt * diff.tensionDecay') &&
       jsText.includes('diff.escapeWindowMs') &&
       jsText.includes("lendario: { name: 'Peixe Lendário', points: 250, size: 1.32, pulls: 5") &&
-      jsText.includes("peixe_boi:{ name: 'Peixe-Boi', points: 100, size: 1.5, pulls: 4"));
+      jsText.includes("lambari:  { name: 'Lambari',  points: 10,  size: 0.62, pulls: 3"));
     check('lista de presentes menor: 4 por vez rolando em loop pra cima',
       html.includes('class="guia-viewport"') && html.includes('class="guia-trilho"') &&
       html.includes('aria-hidden="true"') &&
       css.includes('height: calc(var(--guia-item) * 4)') &&
       css.includes('animation: guia-sobe 38s linear infinite') &&
-      css.includes('translateY(calc(var(--guia-item) * -15))'));
+      css.includes('translateY(calc(var(--guia-item) * -16))'));
     check('desempenho: cenário estático em cache e DPR limitado',
       jsText.includes('function ensureBackground(now)') &&
-      jsText.includes('ctx.drawImage(bgCanvas, 0, 0)') &&
+      jsText.includes('ctx.drawImage(bgCanvas, shakeX * scaleX - 10, shakeY * scaleY - 10,') &&
       jsText.includes('Math.sqrt(1350000') && jsText.includes('MAX_PARTICLES'));
     check('mini-guia do controle é discreto nas duas orientações',
       css.includes('#controle-guia {') && css.includes('body.paisagem #controle-guia'));
@@ -299,11 +337,11 @@ async function main() {
     check('WebSocket recebe status inicial',
       messages.some((m) => m.type === 'status' && m.username === 'eutahw'));
 
-    for (const gift of ['rose', 'gg', 'love_you', 'heart_me', 'heart_hands', 'mini_dino', 'perfume', 'capybara', 'donut', 'mustache', 'super_gg', 'coconut_tree', 'piranhas', 'galaxy']) {
+    for (const gift of ['rose', 'gg', 'candy_cane', 'love_you', 'heart_me', 'heart_hands', 'mini_dino', 'perfume', 'capybara', 'donut', 'mustache', 'super_gg', 'coconut_tree', 'piranhas', 'galaxy']) {
       ws.send(JSON.stringify({ type: 'demo', gift, from: 'Yara' }));
     }
     await sleep(400);
-    for (const gift of ['rose', 'gg', 'love_you', 'heart_me', 'heart_hands', 'mini_dino', 'perfume', 'capybara', 'donut', 'mustache', 'super_gg', 'coconut_tree', 'piranhas', 'galaxy']) {
+    for (const gift of ['rose', 'gg', 'candy_cane', 'love_you', 'heart_me', 'heart_hands', 'mini_dino', 'perfume', 'capybara', 'donut', 'mustache', 'super_gg', 'coconut_tree', 'piranhas', 'galaxy']) {
       const m = messages.find((x) => x.type === 'gift' && x.giftKey === gift && x.from === 'Yara');
       check('demonstração de ' + gift + ' chega no WebSocket', !!m, m && JSON.stringify(m));
     }
@@ -311,6 +349,8 @@ async function main() {
     check('galáxia de demonstração vale 1000 moedas', !!galaxyMsg && galaxyMsg.diamonds === 1000);
     const superGgMsg = messages.find((m) => m.type === 'gift' && m.giftKey === 'super_gg');
     check('super GG de demonstração vale 100 moedas', !!superGgMsg && superGgMsg.diamonds === 100);
+    const candyMsg = messages.find((m) => m.type === 'gift' && m.giftKey === 'candy_cane');
+    check('bengala doce de demonstração vale 1 moeda', !!candyMsg && candyMsg.diamonds === 1);
     const perfumeMsg = messages.find((m) => m.type === 'gift' && m.giftKey === 'perfume');
     check('perfume de demonstração vale 20 moedas', !!perfumeMsg && perfumeMsg.diamonds === 20);
     const coconutMsg = messages.find((m) => m.type === 'gift' && m.giftKey === 'coconut_tree');
@@ -363,6 +403,7 @@ async function main() {
       ['Cupid', 'super_gg'], ['Lion', 'other'], ['Leão', 'other'],
       ['I Love You', 'love_you'], ['Love You', 'love_you'], ['Amo você', 'love_you'],
       ['Heart Me', 'heart_me'], ['Perfume', 'perfume'],
+      ['Candy Cane', 'candy_cane'], ['Bengala Doce', 'candy_cane'],
       ['Corgi', 'piranhas'], ['Corgiu', 'piranhas'], ['Piranha', 'piranhas'],
       ['Shark', 'other'], ['Tubarão', 'other'],
       ['Palm Tree', 'coconut_tree'], ['Coconut Tree', 'coconut_tree'],

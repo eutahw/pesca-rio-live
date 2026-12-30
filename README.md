@@ -49,9 +49,11 @@ do celular.
     lama**: névoa esverdeada e manchas de lama sobre o rio, peixes
     esmaecidos, chuva caindo e respingando e lama nas bordas da tela;
     a isca continua visível por cima da névoa.
-  - **Corgi** (299) — **piranhas** se misturam aos peixes normais por 15s
-    (poucas, de barriga vermelha e dentes); pescar uma tira **5 segundos**
-    da rodada.
+  - **Corgi** (299) — evento especial e misterioso: uma **NAVE ESPACIAL
+    pilotada pelo corgi** desce na neblina, acende o feixe de abdução e
+    **abduz todos os peixes do rio e o pescador por 10s**, tirando
+    **5 segundos** do contador da rodada; depois devolve todo mundo pro
+    lugar e some.
   - **Galáxia** (1.000) — noite escura por 10s, só a isca brilha.
 - **Fim de rodada — Herói x Vilão**: a tela de fim mostra quem mais
   **ajudou** (herói) e quem mais **atrapalhou** (vilão) na rodada, com nome
@@ -59,7 +61,7 @@ do celular.
   com uma linha no meio separando). Cada presente vale um peso pelo efeito
   (ajuda: GG 10, bengala doce 10, perfume 20, Heart Me 50, capivara 60; atrapalha: rosa 10,
   amo você 10, mini dino 20, mãos coração 25, donut 30, chapéu 50, Super
-  GG 60, coqueiro 70, corgi 80, galáxia 100), com **cada presente do combo
+  GG 60, coqueiro 70, corgi/nave 90, galáxia 100), com **cada presente do combo
   contando separado**, um de cada vez, quando o efeito dispara na rodada. A fotinha vem do
   `profilePictureUrl` do evento, repassado pelo servidor; sem foto (teste),
   aparece a inicial do nome num círculo colorido.
@@ -131,7 +133,7 @@ Variáveis de ambiente (opcionais):
 4. No TikTok: **+ → LIVE → Mobile gaming**, entre ao vivo, aceite
    compartilhar a tela e volte para o jogo em **tela cheia**.
 5. Toque em **PESCAR!** e jogue com o dedo. Quem assiste vê o rio, os
-   presentes caindo, macaco no cesto, lontra, furacão, piranhas, arco e flecha e as
+   presentes caindo, macaco no cesto, lontra, furacão, a nave do corgi abduzindo todo mundo, arco e flecha e as
    invasões em bando do Caos do Rio.
 
 ## Limitações reais

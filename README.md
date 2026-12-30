@@ -56,12 +56,14 @@ do celular.
     todos** e depois **volta só com o pescador, sem os peixes do cesto**
     (cesto vazio, com os pontos exatos deles descontados).
   - **Galáxia** (1.000) — noite escura por 10s, só a isca brilha.
-- **Pescador vivo**: ele **acompanha a isca com os olhos** (pupilas e
-  cabecinha seguem o anzol, com piscadinha) e faz **expressões** conforme
-  o que acontece — surpresa quando fisga, festa com peixe no cesto,
-  frustração quando escapa, raiva do macaco/pássaros roubando, alegria
-  com presente que ajuda, susto com o que atrapalha, pânico na abdução e
-  cara de fim de rodada conforme o resultado.
+- **Personagem principal**: arte do menino indígena de cocar azul com
+  centro vermelho, colares de sementes, pintura no rosto, grafismos e
+  saia de palha (`public/img/pescador.png`, fundo recortado), segurando a
+  própria vara — a linha do jogo sai da ponta dela até a isca. Ele
+  balança, inclina na direção da isca, dá pulinho de festa, treme de
+  raiva/pânico (inclusive subindo no feixe da nave) e as **expressões**
+  são efeitos sobre a arte (exclamação, suor, veia, corações) conforme o
+  que acontece. No arco e flecha, o arco é desenhado por cima, na mão dele.
 - **Fim de rodada — Herói x Vilão**: a tela de fim mostra quem mais
   **ajudou** (herói) e quem mais **atrapalhou** (vilão) na rodada, com nome
   e **fotinha redonda** do TikTok, mais um mini ranking (top 5 de cada lado,

@@ -188,6 +188,15 @@ async function main() {
       jsText.includes('corgiNaveCanvas') &&
       jsText.includes('ctx.drawImage(corgiNaveCanvas') &&
       html.includes('<link rel="preload" as="image" href="img/corgi_nave.jpg">'));
+    check('personagem principal é a arte nova do pescador (fundo recortado)',
+      fs.existsSync(path.join(__dirname, '..', 'public', 'img', 'pescador.png')) &&
+      jsText.includes("pescadorImg.src = 'img/pescador.png'") &&
+      jsText.includes('function drawFishermanArte(now)') &&
+      jsText.includes('ctx.drawImage(pescadorImg,') &&
+      jsText.includes('function drawFisherExpressionFx(now, react, head, flip, height)') &&
+      jsText.includes('const { hand, rodTip } = drawFisherman(now);') &&
+      jsText.includes('drawRodAndLure(now, hand, rodTip)') &&
+      html.includes('<link rel="preload" as="image" href="img/pescador.png">'));
     check('pescador acompanha a isca com os olhos e faz expressões',
       jsText.includes('let fisherLook = { x: 0, y: 0 };') &&
       jsText.includes('const lookTarget = lift > 0.04 ? ufoShipPos() : game.lure;') &&
@@ -348,9 +357,9 @@ async function main() {
       html.includes('id="presentes-guia"') && css.includes('#presentes-guia {') &&
       css.includes('opacity: .86') && css.includes('body.paisagem #presentes-guia'));
     check('pescador pro lado, longe das letras nas duas orientações',
-      jsText.includes('L.fisherman = { x: 398, feetY: 512 * k') &&
+      jsText.includes('L.fisherman = { x: 424, feetY: 512 * k') &&
       jsText.includes('flip: -1') &&
-      jsText.includes('L.fisherman = { x: Math.min(430, W * 0.42), feetY: 306') &&
+      jsText.includes('L.fisherman = { x: clamp(W * 0.42, 340, 430), feetY: 306') &&
       jsText.includes('ctx.scale(L.fisherman.scale * flip * poseScale, L.fisherman.scale * poseScale)'));
     check('peixe valioso pede umas 5 puxadas rápidas, barato umas 3',
       jsText.includes('function fishDifficulty(fish)') &&

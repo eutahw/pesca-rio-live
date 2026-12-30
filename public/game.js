@@ -12,7 +12,7 @@ const $ = (id) => document.getElementById(id);
 const els = {
   pontos: $('pontos'), cesto: $('cesto'), tempo: $('tempo'), recorde: $('recorde'),
   statusPonto: $('status-ponto'), statusTexto: $('status-texto'),
-  banner: $('banner'), efeitos: $('efeitos-ativos'), puxa: $('puxa'),
+  banner: $('banner'), efeitos: $('efeitos-ativos'),
   caos: $('caos'), caosPct: $('caos-pct'), caosBarra: $('caos-preenchimento'), caosLegenda: $('caos-legenda'),
   inicio: $('inicio'), fim: $('fim'), fimTitulo: $('fim-titulo'), fimResumo: $('fim-resumo'), fimRanking: $('fim-ranking'),
   inicioStatus: $('inicio-status'), contaInput: $('conta-input'),
@@ -638,7 +638,6 @@ function startRound() {
   game.hooked = null;
   game.hookedDifficulty = null;
   game.tension = 0;
-  els.puxa.classList.add('escondido');
   // PRESENTE NÃO ACABA COM A RODADA (pedido do Tahw): efeitos ativos, fila
   // de presentes e o medidor do Caos do Rio NÃO zeram ao reiniciar — o
   // efeito segue contando o tempo que falta e a fila dispara normalmente
@@ -654,8 +653,8 @@ function startRound() {
   els.painelTeste.classList.add('fechado');
   game.castAt = performance.now();
   showBanner('Valendo! Encha o cesto!', padIndex !== null
-    ? 'Analógico move a isca, A/X puxa. Puxa com calma: linha esticada arrebenta!'
-    : 'Arraste o dedo pra mover a isca. Puxa com calma: linha esticada arrebenta!', 3000);
+    ? 'Analógico move a isca e o X azul puxa quando fisgar. Com calma: linha esticada arrebenta!'
+    : 'Arraste o dedo pra mover a isca. Fisgou? Toque na tela pra puxar, com calma: linha esticada arrebenta!', 3000);
   setFisherExpression('feliz', 1800);
   sfx.start();
   updateHud();
@@ -663,7 +662,6 @@ function startRound() {
 function endRound() {
   game.playing = false;
   game.hooked = null;
-  els.puxa.classList.add('escondido');
   const isRecord = game.score > game.record.score;
   saveRecord();
   els.fimTitulo.textContent = isRecord ? 'Recorde novo, pescador!' : 'Fim da pescaria!';
@@ -706,13 +704,13 @@ function bite(fish) {
   game.struggleAt = performance.now() + rand(700, 1300) * diff.struggleEvery;
   // Janela menor quanto mais o peixe vale. Demorou, escapou.
   game.escapeAt = performance.now() + diff.escapeWindowMs;
-  // Com controle Bluetooth conectado, o botão PUXA não aparece na tela
-  // (pedido do Tahw): ele puxa pelo A/X do controle.
-  els.puxa.classList.toggle('escondido', padConnected());
-  els.puxa.textContent = game.pullsNeeded > 1
-    ? 'PUXA! · ' + game.pullsNeeded + ' puxadas' : 'PUXA!';
-  setFisherExpression('surpresa', 1700); // fisgou!
-  splash(game.lure.x, game.lure.y, 18);
+  // Sem botão na tela (pedido do Tahw): fisgou, o sinal é no mundo —
+  // peixe se debatendo, linha tremendo, exclamação no pescador, som da
+  // fisgada e o medidor mostrando as puxadas. Puxa tocando na tela
+  // (qualquer lugar do rio) ou com o X azul do controle.
+  addFloater(game.lure.x, game.lure.y - 58, 'FISGOU! Toque na tela', '#ffe27a');
+  setFisherExpression('surpresa', 1700); // fisgou! exclamação no pescador
+  splash(game.lure.x, game.lure.y, 26);
   sfx.bite();
   if (navigator.vibrate) navigator.vibrate(60);
   padRumble(0.7, 0.4, 160); // controle vibra na fisgada
@@ -735,8 +733,10 @@ function pull() {
   }
   game.pullsDone += 1;
   if (game.pullsDone < game.pullsNeeded) {
-    els.puxa.textContent = (game.tension > 68 ? 'CALMA... PUXA!' : 'PUXA DE NOVO!') +
-      ' (' + game.pullsDone + '/' + game.pullsNeeded + ')';
+    addFloater(game.lure.x, game.lure.y - 58,
+      (game.tension > 68 ? 'CALMA…' : 'Isso!') +
+      ' ' + game.pullsDone + '/' + game.pullsNeeded,
+      game.tension > 68 ? '#ffb59a' : '#eafff2');
     game.escapeAt = Math.max(game.escapeAt,
       performance.now() + diff.pullWindowMs);
     return;
@@ -758,7 +758,6 @@ function catchFish(fish) {
   game.castAt = now + 350; // arremessa de novo depois de guardar o peixe
   setFisherExpression(fish.golden || points >= 100 ? 'festa' : 'feliz', 1900); // peixe no cesto: comemora
   game.biteCooldownUntil = now + 700;
-  els.puxa.classList.add('escondido');
   addFloater(game.lure.x, game.lure.y - 46,
     '+' + points + ' ' + fish.name,
     fish.golden ? '#ffd98a' : '#eafff2');
@@ -778,7 +777,6 @@ function escapeFish(snapped) {
   game.hooked = null;
   game.hookedDifficulty = null;
   game.biteCooldownUntil = performance.now() + 1200;
-  els.puxa.classList.add('escondido');
   sfx.escape();
 }
 // ------------------------------------------------------------------ arco e flecha
@@ -871,8 +869,6 @@ function updateArrows(dt) {
     }
   }
 }
-els.puxa.addEventListener('pointerdown', (e) => { e.preventDefault(); pull(); });
-
 // ------------------------------------------------------------------ presentes
 // Sistema oficial de presentes (definido pelo Tahw):
 //   ✨ GG 1 ajuda · 🍬 Bengala Doce 1 ajuda (cesto protegido 7s) ·
@@ -1177,7 +1173,6 @@ function startGiftEffect(item) {
       game.hooked.attracted = 0;
       game.hooked = null;
       game.tension = 0;
-      els.puxa.classList.add('escondido');
     }
     setFisherExpression('surpresa', 2200); // a vara virou arco!
     sparkle(L.fisherman.x + 60 * (L.fisherman.flip || 1), L.fisherman.feetY - 130, 24, '#ffd98a');
@@ -1405,7 +1400,6 @@ function summonHurricane(from) {
     game.hooked = null;
     game.hookedDifficulty = null;
     game.tension = 0;
-    els.puxa.classList.add('escondido');
   }
   for (const fish of fishes) splash(fish.x, fish.y, 10, '#e8fbff');
   fishes = []; // levou TODOS os peixes do rio
@@ -1444,7 +1438,7 @@ function updateHurricane(dt) {
       vy: rand(-160, -70), sway: rand(0, 6.28), r: rand(4, 8) });
   }
   // nenhum peixe fica no rio enquanto o furacão dura
-  if (fishes.length) { game.hooked = null; fishes = []; els.puxa.classList.add('escondido'); }
+  if (fishes.length) { game.hooked = null; fishes = []; }
 }
 
 // ------------------------------------------------------------------ nave do corgi
@@ -1614,7 +1608,6 @@ function summonCorgiUfo(from) {
     game.hooked = null;
     game.hookedDifficulty = null;
     game.tension = 0;
-    els.puxa.classList.add('escondido');
   }
   game.biteCooldownUntil = now + 20400;
   game.timeLeft = Math.max(0, game.timeLeft - UFO_TIME_PENALTY); // -5s do contador
@@ -1654,7 +1647,6 @@ function updateCorgiUfo(dt) {
     }
     fishes = [];
     game.hooked = null;
-    els.puxa.classList.add('escondido');
   }
   if (t >= UFO_T.beamStart && !ufo.beamSound) { ufo.beamSound = true; sfx.ufoBeam(); padRumble(0.7, 0.9, 700); }
   if (t >= 7.1) settleCorgiBasket(); // feixe fechou: cesto levado
@@ -1858,7 +1850,6 @@ function summonMiniDino(from) {
     game.hookedDifficulty = null;
     game.tension = 0;
     game.biteCooldownUntil = now + 5000;
-    els.puxa.classList.add('escondido');
   }
   for (const fish of fishes) {
     fish.attracted = 0;
@@ -1975,6 +1966,9 @@ canvas.addEventListener('pointerdown', (e) => {
   // Tocou no macaco da rosa? Espanta e recupera parte do roubo!
   const m = monkeys.find((mm) => !mm.scared && dist(p.x, p.y, mm.x, mm.y) < 76);
   if (m && scareMonkey(m)) return;
+  // Fisgou? Toque em qualquer lugar da tela puxa (sem botão na tela).
+  // Não arrasta a isca nesse toque: cada toque é uma puxada.
+  if (game.playing && game.hooked && !bowActive()) { pull(); return; }
   dragging = true;
   moveLure(p); // com arco: arrasta pra mirar…
   canvas.setPointerCapture(e.pointerId);
@@ -2002,7 +1996,7 @@ function moveLure(p) {
 // ------------------------------------------------------------------ controle Bluetooth (gamepad)
 // Dá pra pescar sem tocar na tela, junto com o toque/mouse:
 //   analógico esquerdo ou D-pad  -> move a isca pelo rio
-//   A / X (botão 0)              -> PUXA! / atirar flecha / iniciar rodada
+//   A / X (botão 0)              -> puxar o peixe / atirar flecha / iniciar rodada
 //   B / Círculo (botão 1)        -> fecha o painel de teste
 //   Quadrado rosa (botão 2)      -> abre/fecha o painel de teste
 //   LT / RT (gatilhos 6/7)       -> isca desce / sobe (profundidade)
@@ -2029,7 +2023,6 @@ function padConnected() {
 window.addEventListener('gamepadconnected', (e) => {
   padIndex = e.gamepad.index;
   padPrevButtons = [];
-  els.puxa.classList.add('escondido'); // controle conectado: sem botão PUXA na tela
   // sem guia/aviso de controle na tela (pedido do Tahw): só vibra pra confirmar
   padRumble(0.4, 0.2, 140);
 });
@@ -2037,8 +2030,7 @@ window.addEventListener('gamepaddisconnected', (e) => {
   if (e.gamepad.index !== padIndex) return;
   padIndex = null;
   padPrevButtons = [];
-  // Controle caiu no meio da fisgada: o botão PUXA volta pra tela.
-  if (game.hooked) els.puxa.classList.remove('escondido');
+  // Sem botão na tela: se o controle cair, é só tocar na tela pra puxar.
 });
 
 function padAxis(v) {
@@ -3350,13 +3342,14 @@ function drawFish(fish, now, scaleMul) {
   // profundidade: peixe mais fundo no rio parece menor e mais azulado
   const depth = clamp((fish.y - L.fishMinY) / Math.max(1, L.fishMaxY - L.fishMinY), 0, 1);
   const s = fish.size * (scaleMul || 1) * (0.82 + depth * 0.3);
-  const wig = Math.sin(fish.phase * 2.2) * 0.16;
+  const hooked = game.hooked === fish; // fisgado se debate forte: sinal claro sem botão
+  const wig = Math.sin(fish.phase * (hooked ? 5.2 : 2.2)) * (hooked ? 0.42 : 0.16);
   // coqueiro: na água turva o peixe fica esmaecido (a névoa por cima
   // completa o efeito; a isca é desenhada depois e segue bem visível)
   const murkAlpha = 1 - game.murkiness * 0.38;
   ctx.save();
   ctx.globalAlpha = murkAlpha;
-  ctx.translate(fish.x, fish.y);
+  ctx.translate(fish.x + (hooked ? Math.sin(now / 55) * 3.2 : 0), fish.y + (hooked ? Math.cos(now / 68) * 2.4 : 0));
   ctx.scale(fish.dir * s, s);
   ctx.rotate(wig * 0.35);
   // sombra na água (mais suave e distante quanto mais fundo)
@@ -5135,7 +5128,7 @@ function drawRodAndLure(now, hand, rodTip, bowPose) {
   }
 
   // linha: frouxa sem peixe, esticada e tremendo com tensão alta
-  const tensionShake = game.hooked && game.tension > 68 ? Math.sin(now / 24) * 2.2 : 0;
+  const tensionShake = game.hooked ? Math.sin(now / 24) * (1.1 + game.tension / 100 * 2.4) : 0;
   const sag = game.hooked ? 6 : 42;
   ctx.strokeStyle = game.hooked && game.tension > 68
     ? 'rgba(255,120,90,.95)' : 'rgba(255,255,255,.85)';
@@ -5182,7 +5175,8 @@ function drawRodAndLure(now, hand, rodTip, bowPose) {
     ctx.fillStyle = '#ffe3ae';
     ctx.font = '800 12px system-ui, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(game.tension > 68 ? 'LINHA ESTICADA!' : 'Tensão da linha', bx, by - 9);
+    ctx.fillText((game.tension > 68 ? 'CALMA… LINHA ESTICADA!' : 'FISGOU! Toque na tela') +
+      ' · ' + game.pullsDone + '/' + game.pullsNeeded, bx, by - 9);
     ctx.fillStyle = 'rgba(255,255,255,.22)';
     rr(bx, by, bw, 10, 5); ctx.fill();
     const tg = ctx.createLinearGradient(bx, 0, bx + bw, 0);

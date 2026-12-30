@@ -52,13 +52,45 @@ async function main() {
     const js = await fetch(BASE + '/game.js');
     const jsText = await js.text();
     check('GET /game.js responde 200', js.status === 200);
+    check('cesto guarda o valor exato de cada peixe pescado',
+      jsText.includes('basketFish: []') && jsText.includes('game.basketFish.push(points)'));
     check('macaco do Menino rouba exatamente 2 peixes',
       jsText.includes('Math.min(game.basket, 2)'));
+    check('macaco desconta o valor exato dos peixes roubados e mostra na tela',
+      jsText.includes('monkey.stolenFish = game.basketFish.splice(-steal)') &&
+      jsText.includes('monkey.stolenPoints = monkey.stolenFish.reduce') &&
+      jsText.includes('game.score -= monkey.stolenPoints') &&
+      jsText.includes("'-' + monkey.stolenPoints + ' pontos!'"));
+    check('espantar o macaco devolve os pontos exatos dos peixes recuperados',
+      jsText.includes('const recoveredFish = monkey.stolenFish.splice(0, recovered)') &&
+      jsText.includes('const pointsBack = recoveredFish.reduce') &&
+      jsText.includes('game.basketFish.push(...recoveredFish)') &&
+      jsText.includes('game.score += pointsBack') &&
+      jsText.includes("'+' + pointsBack + ' pontos!'"));
     check('onça do chapéu de bigode come todos os peixes do cesto',
       jsText.includes('summonJaguar') && jsText.includes('jaguar.ate = game.basket') &&
-      jsText.includes('game.basket = 0') && jsText.includes('game.score = 0'));
+      jsText.includes('game.basketFish = []') && jsText.includes('game.basket = 0'));
+    check('onça desconta exatamente o valor dos peixes comidos e mostra na tela',
+      jsText.includes('jaguar.atePoints = game.basketFish.reduce') &&
+      jsText.includes('game.score -= jaguar.atePoints') &&
+      !jsText.includes('game.score = 0;\n    addFloater') &&
+      jsText.includes("'-' + jaguar.atePoints + ' pontos!'"));
     check('donut deixa o rio sem peixes por 8 segundos',
       jsText.includes('DONUT_VANISH_MS = 8000'));
+    check('galáxia é sabotagem: noite escura de 10 segundos',
+      jsText.includes('GALAXY_NIGHT_MS = 10000') &&
+      jsText.includes('game.galaxyUntil = Math.max(game.galaxyUntil, now + GALAXY_NIGHT_MS)') &&
+      jsText.includes("galaxy: 'Noite escura por 10s: só a isca brilha!'") &&
+      jsText.includes("'Noite da galáxia '"));
+    check('galáxia escurece a tela e só a isca brilha com halo',
+      jsText.includes('function drawGalaxyDarkness(now)') &&
+      jsText.includes('drawGalaxyDarkness(now);') &&
+      jsText.includes('halo pulsante: só a isca brilha no escuro') &&
+      jsText.includes('céu estrelado de galáxia por cima da escuridão'));
+    check('efeito antigo de ajuda da galáxia foi removido',
+      !jsText.includes('goldenRodUntil') &&
+      !jsText.includes('Vara dourada') &&
+      !jsText.includes('Chuva de peixe dourado'));
 
     const notFound = await fetch(BASE + '/nao-existe.txt');
     check('arquivo inexistente responde 404', notFound.status === 404);

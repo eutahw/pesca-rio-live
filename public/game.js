@@ -49,7 +49,7 @@ function computeLayout(landscape, aspect) {
     // Pescador bem pro lado direito da margem, virado pro rio (flip -1):
     // placar, caos, lista de presentes e efeitos ficam na esquerda e
     // não cobrem mais o indígena nem o cesto (que fica ao lado dele).
-    L.fisherman = { x: 398, feetY: 512 * k, scale: 1.02 * clamp(k, 0.82, 1.05), flip: -1 };
+    L.fisherman = { x: 424, feetY: 512 * k, scale: 1.02 * clamp(k, 0.82, 1.05), flip: -1 };
     L.basket = L.basket || {}; L.basket.x = 306; L.basket.y = 488 * k;
     L.ocas = [[150, 462 * k, 0.92], [278, 470 * k, 0.62], [58, 468 * k, 0.54]];
     L.palms = [[518, 490 * k, 0.72, -1], [38, 478 * k, 0.72, 1]];
@@ -74,8 +74,8 @@ function computeLayout(landscape, aspect) {
     // Na paisagem os textos ocupam a esquerda (caos/efeitos) e a direita
     // (lista de presentes): o pescador fica na faixa livre logo depois
     // dos painéis da esquerda, com o cesto ao lado, sem letra por cima.
-    L.fisherman = { x: Math.min(430, W * 0.42), feetY: 306, scale: 0.86, flip: 1 };
-    L.basket = L.basket || {}; L.basket.x = L.fisherman.x + 98; L.basket.y = 284;
+    L.fisherman = { x: clamp(W * 0.42, 340, 430), feetY: 306, scale: 0.86, flip: 1 };
+    L.basket = L.basket || {}; L.basket.x = L.fisherman.x + 118; L.basket.y = 292;
     L.ocas = [[W * 0.60, 272, 0.72], [W * 0.78, 278, 0.54], [W * 0.93, 274, 0.62]];
     L.palms = [[W - 52, 288, 0.72, -1], [42, 284, 0.58, 1]];
     L.ambientFish = 11;                  // rio largo: mais peixe visível
@@ -192,6 +192,12 @@ corgiNaveImg.onload = () => {
   corgiNaveCanvas = c;
 };
 corgiNaveImg.src = 'img/corgi_nave.jpg';
+// Arte nova do personagem principal (menino de cocar azul/vermelho,
+// colares de sementes, saia de palha e vara na mão), fundo recortado.
+// A boia fixa da arte foi removida: a linha sai da ponta da vara dele
+// até a isca do jogo.
+const pescadorImg = new Image();
+pescadorImg.src = 'img/pescador.png';
 let chaosAnimals = []; // bando da invasão do Caos do Rio
 let arrows = [];     // flechas voando (presente do arco)
 let ripples = [];
@@ -783,7 +789,7 @@ function shootArrow() {
   if (!game.playing || !bowActive() || now < game.bowCooldownUntil) return;
   game.bowCooldownUntil = now + 850; // uma flechada por vez, sem metralhar
   const origin = {
-    x: L.fisherman.x + 58 * L.fisherman.scale * (L.fisherman.flip || 1),
+    x: L.fisherman.x + 40 * L.fisherman.scale * (L.fisherman.flip || 1),
     y: L.fisherman.feetY - 118 * L.fisherman.scale
   };
   const dx = game.lure.x - origin.x, dy = game.lure.y - origin.y;
@@ -4110,9 +4116,10 @@ function drawLowWater(now) {
   ctx.restore();
 }
 
-// Pescador Pataxó: cocar azul escuro detalhado, pintura com grafismos,
-// colar de sementes de pau-brasil (vermelhas) e tento (pretas).
-function drawFisherman(now) {
+// Pescador desenhado (reserva enquanto a arte nova carrega): cocar azul
+// escuro detalhado, pintura com grafismos, colar de sementes de
+// pau-brasil (vermelhas) e tento (pretas), olhos seguindo a isca.
+function drawFishermanDesenhado(now) {
   // ABDUÇÃO DO CORGI: o pescador é levado junto — sobe girando no
   // feixe, vai embora com a nave e no fim é devolvido SOZINHO pra margem.
   const pose = ufoFisherPose();
@@ -4524,7 +4531,164 @@ function drawFisherman(now) {
   ctx.restore(); // cabeça
   ctx.restore(); // corpo
 
-  return { hand: { x: x + 38 * L.fisherman.scale * flip, y: feetY - 96 * L.fisherman.scale } };
+  return { hand: { x: x + 38 * L.fisherman.scale * flip, y: feetY - 96 * L.fisherman.scale }, rodTip: null };
+}
+
+// Personagem principal: arte do Tahw (img/pescador.png). A âncora é o
+// centro do corpo nos pés; no retrato ele é espelhado pra pescar pro
+// rio (esquerda) e na paisagem fica virado pra direita. As expressões
+// são efeitos sobre a arte (exclamação, suor, veia, corações, tremidinha
+// e escala), porque redesenhar pupila/boca por cima não casaria com o
+// rosto da arte; o corpinho inclina na direção da isca.
+const PESCADOR_ARTE = {
+  anchorX: 0.354,      // centro do corpo na largura da arte
+  handDX: 0.167,       // mão da frente, em fração da largura
+  handDY: 0.404,       // mão da frente, em fração da altura acima dos pés
+  rodTipDX: 0.633,     // ponta da vara dele
+  rodTipDY: 0.632,
+  headDX: 0.021,       // centro da cabeça
+  headDY: 0.699
+};
+function drawFishermanArte(now) {
+  const pose = ufoFisherPose();
+  const lift = pose ? pose.lift : 0;
+  const react = lift > 0.04 ? 'panico'
+    : (game.react && now < game.react.until ? game.react.kind : null);
+  const flip = L.fisherman.flip || 1;
+  const poseScale = pose ? pose.scaleMul : 1;
+  const height = 292 * L.fisherman.scale * poseScale;
+  const width = height * (pescadorImg.naturalWidth / pescadorImg.naturalHeight);
+  // balanço, pulinho de festa, tremidinha de raiva/pânico, susto que pula
+  const bounce = react === 'festa' ? Math.abs(Math.sin(now / 170)) * 10
+    : react === 'panico' ? Math.abs(Math.sin(now / 90)) * 3
+    : react === 'susto' ? 7
+    : Math.sin(now / 900) * 1.6;
+  const trembleX = react === 'raiva' ? Math.sin(now / 45) * 2.4
+    : react === 'panico' ? Math.sin(now / 60) * 2
+    : 0;
+  const x = (pose ? pose.x : L.fisherman.x) + trembleX;
+  const feetY = pose && lift > 0
+    ? pose.feetY + Math.sin(now / 320) * 7 * lift
+    : L.fisherman.feetY - bounce;
+  // olhar/corpo na direção da isca (na abdução, pra nave), suavizado
+  const lookTarget = lift > 0.04 ? ufoShipPos() : game.lure;
+  const headWorldX = x + PESCADOR_ARTE.headDX * width * flip;
+  const headWorldY = feetY - PESCADOR_ARTE.headDY * height;
+  const lookGoalX = clamp((lookTarget.x - headWorldX) * flip / 95, -2.7, 2.7);
+  const lookGoalY = clamp((lookTarget.y - headWorldY) / 120, -2.0, 2.6);
+  fisherLook.x += (lookGoalX - fisherLook.x) * 0.18;
+  fisherLook.y += (lookGoalY - fisherLook.y) * 0.18;
+  // arremesso: o corpo gira pra trás e lança pra frente junto com a vara
+  const castT = (now - game.castAt) / 720;
+  let castSwing = 0;
+  if (castT >= 0 && castT < 1 && !bowActive()) {
+    castSwing = castT < 0.38 ? -0.10 * (castT / 0.38)
+      : -0.10 + 0.16 * ((castT - 0.38) / 0.62);
+  }
+  const lean = (react === 'triste' || react === 'frustrado') ? 0.06
+    : react === 'susto' ? -0.05
+    : react === 'raiva' ? 0.05
+    : react === 'panico' ? Math.sin(now / 110) * 0.09
+    : game.hooked ? -0.045 - game.tension / 100 * 0.05 // puxando o peixe, corpo pra trás
+    : fisherLook.x * 0.012; // inclina de leve pra onde está a isca
+  const angle = (lean + castSwing) * flip
+    + (pose ? pose.spin : 0) * Math.sin(now / 420) * 0.16; // girando no feixe
+  const pop = react === 'festa' ? 1 + Math.abs(Math.sin(now / 170)) * 0.045
+    : react === 'susto' || react === 'surpresa' ? 1.05
+    : 1;
+  // sombra (some conforme ele sobe no feixe)
+  ctx.fillStyle = 'rgba(30,16,4,' + (0.35 * (1 - lift)).toFixed(3) + ')';
+  ellipse(L.fisherman.x + 6 * flip, L.fisherman.feetY + 4, 54 * (1 - lift * 0.5), 9); ctx.fill();
+
+  ctx.save();
+  if (pose) ctx.globalAlpha = pose.alpha;
+  ctx.translate(x, feetY);
+  ctx.rotate(angle);
+  ctx.scale(flip * pop, pop);
+  ctx.drawImage(pescadorImg, -PESCADOR_ARTE.anchorX * width, -height, width, height);
+  ctx.restore();
+
+  // ponto da arte (mão/ponta da vara/cabeça) no mundo, com a mesma
+  // rotação/espelho — a linha e o arco nascem no lugar certo
+  const point = (dxFrac, dyFrac) => {
+    const lx = dxFrac * width * flip * pop;
+    const ly = -dyFrac * height * pop;
+    const cos = Math.cos(angle), sin = Math.sin(angle);
+    return { x: x + lx * cos - ly * sin, y: feetY + lx * sin + ly * cos };
+  };
+  const hand = point(PESCADOR_ARTE.handDX, PESCADOR_ARTE.handDY);
+  const rodTip = point(PESCADOR_ARTE.rodTipDX, PESCADOR_ARTE.rodTipDY);
+  const head = point(PESCADOR_ARTE.headDX, PESCADOR_ARTE.headDY);
+  drawFisherExpressionFx(now, react, head, flip, height);
+  return { hand, rodTip };
+}
+// Expressões como efeitos sobre a arte, ao lado do rosto (pro lado do rio)
+function drawFisherExpressionFx(now, react, head, flip, height) {
+  const s = height / 292;
+  const fx = head.x + flip * 58 * s;
+  const fy = head.y - 34 * s;
+  ctx.save();
+  ctx.textAlign = 'center';
+  if (react === 'surpresa' || react === 'susto' || react === 'panico') {
+    const pulse = 1 + Math.sin(now / 90) * 0.16;
+    ctx.font = '900 ' + Math.round(44 * s * pulse) + 'px system-ui, sans-serif';
+    ctx.lineWidth = 6 * s; ctx.strokeStyle = 'rgba(90,20,8,.9)';
+    ctx.strokeText('!', fx, fy);
+    ctx.fillStyle = react === 'panico' ? '#ff4d2e' : '#ffc93c';
+    ctx.fillText('!', fx, fy);
+  }
+  if (react === 'feliz' || react === 'festa' || react === 'aliviado') {
+    ctx.font = Math.round(26 * s) + 'px system-ui, sans-serif';
+    for (let i = 0; i < 3; i++) {
+      const rise = ((now / 14 + i * 22) % 52) * s;
+      ctx.globalAlpha = 1 - rise / (58 * s);
+      ctx.fillText(react === 'aliviado' ? '✨' : '💖',
+        fx + flip * (i - 1) * 20 * s, fy - rise);
+    }
+    ctx.globalAlpha = 1;
+  }
+  if (react === 'panico' || react === 'frustrado' || react === 'triste') {
+    ctx.fillStyle = 'rgba(150,220,255,.95)';
+    for (const side of [-1, 1]) {
+      const dy = ((now / 9 + (side > 0 ? 14 : 0)) % 30) * s;
+      ctx.beginPath();
+      ctx.ellipse(head.x + side * 40 * s, head.y - 16 * s + dy,
+        4 * s, 6 * s, side * 0.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  if (react === 'raiva') {
+    // veiazinha pulsando na testa + fumacinha
+    const pulse = 1 + Math.sin(now / 80) * 0.2;
+    ctx.strokeStyle = '#c1272d'; ctx.lineWidth = 3.4 * s; ctx.lineCap = 'round';
+    const vx = head.x + flip * 26 * s, vy = head.y - 40 * s;
+    ctx.beginPath();
+    ctx.moveTo(vx - 7 * s * pulse, vy - 8 * s); ctx.lineTo(vx, vy);
+    ctx.lineTo(vx - 7 * s * pulse, vy + 8 * s);
+    ctx.moveTo(vx + 7 * s * pulse, vy - 8 * s); ctx.lineTo(vx, vy);
+    ctx.lineTo(vx + 7 * s * pulse, vy + 8 * s);
+    ctx.stroke();
+    ctx.font = Math.round(24 * s) + 'px system-ui, sans-serif';
+    ctx.fillText('💢', fx, fy - 8 * s);
+  }
+  if (!react && game.hooked) {
+    // concentração puxando o peixe: risquinhos de esforço
+    ctx.strokeStyle = 'rgba(255,227,174,.9)';
+    ctx.lineWidth = 3 * s; ctx.lineCap = 'round';
+    for (let i = 0; i < 3; i++) {
+      const a = -0.7 + i * 0.55 + Math.sin(now / 120) * 0.05;
+      ctx.beginPath();
+      ctx.moveTo(fx + Math.cos(a) * 10 * s, fy + Math.sin(a) * 10 * s);
+      ctx.lineTo(fx + Math.cos(a) * 24 * s, fy + Math.sin(a) * 24 * s);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+function drawFisherman(now) {
+  // arte nova é o personagem; o desenhado só aparece enquanto ela carrega
+  if (pescadorImg.complete && pescadorImg.naturalWidth > 0) return drawFishermanArte(now);
+  return drawFishermanDesenhado(now);
 }
 
 function drawBowAndArrows(now, hand) {
@@ -4620,7 +4784,7 @@ function drawArrowShape(x, y, angle, len) {
   }
   ctx.restore();
 }
-function drawRodAndLure(now, hand) {
+function drawRodAndLure(now, hand, rodTip) {
   if (bowActive()) { drawBowAndArrows(now, hand); return; }
   // animação de arremesso: a vara gira pra trás e lança pra frente
   const castT = (now - game.castAt) / 720;
@@ -4639,7 +4803,9 @@ function drawRodAndLure(now, hand) {
     : clamp(baseAngle, -0.5, 0.75) - 0.42 + castSwing * 0.55;
   const rodLen = L.rodLen;
   const bend = game.hooked ? 0.24 + game.tension / 100 * 0.5 : game.rodBend * 0.3;
-  const tip = {
+  // com a arte nova, a vara é a que ele já segura: a linha nasce na
+  // ponta dela (rodTip) e não se desenha uma segunda vara por cima
+  const tip = rodTip || {
     x: hand.x + Math.cos(angle) * rodLen,
     y: hand.y + Math.sin(angle) * rodLen + bend * 46
   };
@@ -4647,7 +4813,8 @@ function drawRodAndLure(now, hand) {
     x: hand.x + Math.cos(angle - bend * 0.35) * rodLen * 0.55,
     y: hand.y + Math.sin(angle - bend * 0.35) * rodLen * 0.55
   };
-  // vara
+  if (!rodTip) {
+  // vara (só no pescador desenhado de reserva)
   ctx.strokeStyle = '#6e4a2a';
   ctx.lineWidth = 5;
   ctx.lineCap = 'round';
@@ -4661,6 +4828,7 @@ function drawRodAndLure(now, hand) {
   ctx.moveTo(hand.x, hand.y - 2);
   ctx.quadraticCurveTo(mid.x, mid.y - 2, tip.x, tip.y - 1);
   ctx.stroke();
+  }
 
   // linha: frouxa sem peixe, esticada e tremendo com tensão alta
   const tensionShake = game.hooked && game.tension > 68 ? Math.sin(now / 24) * 2.2 : 0;
@@ -5036,8 +5204,8 @@ function draw(now) {
   }
 
   drawBasket(now);
-  const { hand } = drawFisherman(now);
-  if (!fisherAbducted()) drawRodAndLure(now, hand); // abduzido: sem vara
+  const { hand, rodTip } = drawFisherman(now);
+  if (!fisherAbducted()) drawRodAndLure(now, hand, rodTip); // abduzido: sem vara
   drawBirds(now);
   drawMonkeys(now);
   drawBasketShield(now); // escudo da bengala doce por cima dos ladrões

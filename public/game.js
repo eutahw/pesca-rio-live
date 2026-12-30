@@ -121,7 +121,7 @@ const game = {
   waterLevel: 0,         // 0 normal .. 1 água pela metade (animado)
   chaos: 0,              // medidor do Caos do Rio 0..100
   chaosInvasionUntil: 0, // invasão em bando ativa até aqui
-  chaosCount: 0,         // quantas invasões já vieram nesta rodada
+  chaosCount: 0,         // quantas invasões já vieram (não zera entre rodadas)
   chaosBeast: null,      // bicho da invasão atual (jacaré/onça/jiboia)
   night: 0,              // 0 dia .. 1 noite da galáxia
   rodBend: 0,
@@ -378,31 +378,18 @@ function startRound() {
   game.basketFish = [];
   game.timeLeft = ROUND_SECONDS;
   game.hooked = null;
-  game.galaxyUntil = 0;
-  game.night = 0;
-  game.scareUntil = 0;
-  game.strongUntil = 0;
-  game.bowUntil = 0;
-  game.bowCooldownUntil = 0;
-  game.fastUntil = 0;
-  game.piranhasUntil = 0;
-  game.murkyUntil = 0;
-  game.murkiness = 0;
-  game.waterDropUntil = 0;
-  game.waterLevel = 0;
-  game.chaos = 0;
-  game.chaosInvasionUntil = 0;
-  game.chaosCount = 0;
-  game.chaosBeast = null;
-  activeEffects = [];
-  giftQueue = [];
-  birds = [];
-  chaosAnimals = [];
-  arrows = [];
-  fishes = fishes.filter((f) => !f.piranha && !f.manatee);
-  miniDino = null;
-  capybara = null;
-  donutAnim = null;
+  game.hookedDifficulty = null;
+  game.tension = 0;
+  els.puxa.classList.add('escondido');
+  // PRESENTE NÃO ACABA COM A RODADA (pedido do Tahw): efeitos ativos, fila
+  // de presentes e o medidor do Caos do Rio NÃO zeram ao reiniciar — o
+  // efeito segue contando o tempo que falta e a fila dispara normalmente
+  // na rodada nova. Por isso aqui NÃO mexemos em activeEffects, giftQueue,
+  // game.chaos/chaosInvasionUntil/chaosCount/chaosBeast nem nos prazos dos
+  // efeitos (galaxyUntil, scareUntil, strongUntil, bowUntil, fastUntil,
+  // piranhasUntil, murkyUntil, waterDropUntil) e nas criaturas em cena
+  // (birds, miniDino, capybara, donutAnim, chaosAnimals, arrows, piranhas
+  // e peixe-boi no rio): tudo continua de onde parou.
   els.inicio.classList.add('escondido');
   els.fim.classList.add('escondido');
   els.painelTeste.classList.add('fechado');
@@ -422,7 +409,10 @@ function endRound() {
   els.fimResumo.textContent =
     'Você pescou ' + game.basket + (game.basket === 1 ? ' peixe' : ' peixes') +
     ' e fez ' + game.score + ' pontos.' +
-    (isRecord ? ' Melhor pescaria até agora!' : ' Recorde: ' + game.record.score + ' pontos.');
+    (isRecord ? ' Melhor pescaria até agora!' : ' Recorde: ' + game.record.score + ' pontos.') +
+    ((activeEffects.length || giftQueue.length || game.chaos > 0)
+      ? ' Os presentes não acabaram: efeitos, fila e Caos do Rio continuam na próxima rodada!'
+      : '');
   els.fim.classList.remove('escondido');
   updateHud();
 }
@@ -634,9 +624,9 @@ const CHAOS_INVASION_MS = 10000;
 const CHAOS_PER_GIFT = 3; // todo presente = +3% de caos (combo até ×5 = +15%)
 const PERFUME_TIME_BONUS = 5; // perfume: +5 segundos no relógio da rodada
 const GIFT_DEFS = {
-  rose:            { label: 'uma ROSA', icon: '🌹', coins: 1, durationMs: 8000,
+  rose:            { label: 'uma ROSA', icon: '🌹', img: 'img/rose.png', coins: 1, durationMs: 8000,
                      effect: 'Peixes atraídos pra isca', sub: 'Os peixes vêm nadando pra perto da isca!' },
-  gg:              { label: 'um GG', icon: '✨', coins: 1, durationMs: 3000,
+  gg:              { label: 'um GG', icon: '✨', img: 'img/gg.png', coins: 1, durationMs: 3000,
                      effect: 'Peixe extra no cesto', sub: 'Um peixe extra caiu direto no cesto!' },
   love_you:        { label: 'um AMO VOCÊ', icon: '💖', coins: 1, durationMs: 5000,
                      effect: 'Peixes mais rápidos', sub: 'Os peixes ficaram mais RÁPIDOS por 5s: difícil de pescar!' },
@@ -645,12 +635,12 @@ const GIFT_DEFS = {
   heart_hands:     { label: 'MÃOS FAZENDO CORAÇÃO', icon: '🫰', coins: 5, durationMs: 4000,
                      effect: 'Pássaros comendo do cesto', sub: 'Pássaros invadiram e comem peixes do cesto por 4s!' },
   mini_dino:       { label: 'um MINI DINO', icon: '🦖', img: 'img/mini_dino.png', coins: 10, durationMs: 5000,
-                     effect: 'Peixes assustados', sub: 'O mini dino rugiu: os peixes fugiram assustados!' },
+                     effect: 'Peixes assustados', sub: 'O mini dino apareceu e rugiu: TODOS os peixes fugiram de medo por 5s!' },
   perfume:         { label: 'um PERFUME', icon: '🧴', coins: 20, durationMs: 3000,
                      effect: '+5s no relógio', sub: 'Perfume no ar: +5 segundos no relógio da rodada!' },
-  capybara:        { label: 'uma CAPIVARA', icon: '🦫', coins: 30, durationMs: 6000,
+  capybara:        { label: 'uma CAPIVARA', icon: '🦫', img: 'img/capybara.png', coins: 30, durationMs: 6000,
                      effect: 'Capivara trazendo lendário', sub: 'Ela pula no rio trazendo um PEIXE LENDÁRIO!' },
-  donut:           { label: 'um DONUT', icon: '🍩', coins: 30, durationMs: 10000,
+  donut:           { label: 'um DONUT', icon: '🍩', img: 'img/donut.png', coins: 30, durationMs: 10000,
                      effect: 'Água pela metade', sub: 'A água caiu pela metade: menos peixes por 10s!' },
   mustache:        { label: 'um CHAPÉU E BIGODE', icon: '🎩', img: 'img/mustache.png', coins: 99, durationMs: 15000,
                      effect: 'Peixes mais fortes', sub: 'Peixes de bigode: mais fortes e difíceis de capturar!' },
@@ -658,7 +648,7 @@ const GIFT_DEFS = {
                      effect: 'Arco e flecha', sub: 'A vara virou ARCO E FLECHA por 20s: mire e atire nos peixes!' },
   coconut_tree:    { label: 'um COQUEIRO', icon: '🌴', img: 'img/coconut_tree.png', coins: 199, durationMs: 30000,
                      effect: 'Água turva, chuva e lama', sub: 'Chuva forte e lama: água TURVA por 30s, difícil enxergar os peixes!' },
-  piranhas:        { label: 'um CORGI', icon: '🐶', coins: 299, durationMs: 15000,
+  piranhas:        { label: 'um CORGI', icon: '🐶', img: 'img/corgi.png', coins: 299, durationMs: 15000,
                      effect: 'Piranhas no rio', sub: 'Piranhas misturadas aos peixes por 15s: pescar uma tira 5s!' },
   galaxy:          { label: 'uma GALÁXIA', icon: '🌌', img: 'img/galaxy.png', coins: 1000, durationMs: GALAXY_NIGHT_MS,
                      effect: 'Noite escura', sub: 'Noite escura por 10s: só a isca brilha!' },
@@ -685,11 +675,16 @@ function applyGift(ev) {
     from: ev.from || 'Alguém',
     repeat: Math.max(1, ev.repeatCount || 1)
   };
-  if (activeEffects.length >= MAX_ACTIVE_EFFECTS) {
+  if (!game.playing || activeEffects.length >= MAX_ACTIVE_EFFECTS) {
+    // Fora da rodada (tela inicial/fim) o presente também não se perde:
+    // entra na fila e dispara na próxima rodada. Com 3 efeitos ativos,
+    // espera abrir vaga, como sempre.
     giftQueue.push(item);
     const def = GIFT_DEFS[key];
     showBanner((def.img ? '' : def.icon + ' ') + item.from + ' mandou ' + def.label + '!',
-      'Já tem 3 efeitos ativos: entrou na fila (' + giftQueue.length + 'º) e dispara quando abrir vaga!', 3200, def.img);
+      !game.playing
+        ? 'Guardado! Dispara na próxima rodada (' + giftQueue.length + 'º da fila).'
+        : 'Já tem 3 efeitos ativos: entrou na fila (' + giftQueue.length + 'º) e dispara quando abrir vaga!', 3200, def.img);
     sfx.gift();
     renderEffectsPanel();
     return;
@@ -813,7 +808,9 @@ function updateGiftEffects(now) {
   for (let i = activeEffects.length - 1; i >= 0; i--) {
     if (now >= activeEffects[i].endsAt) { activeEffects.splice(i, 1); changed = true; }
   }
-  while (activeEffects.length < MAX_ACTIVE_EFFECTS && giftQueue.length > 0) {
+  // A fila só dispara com a rodada valendo: presente guardado no fim da
+  // rodada entra em cena na próxima, sem se perder na tela de fim.
+  while (game.playing && activeEffects.length < MAX_ACTIVE_EFFECTS && giftQueue.length > 0) {
     startGiftEffect(giftQueue.shift());
     changed = true;
   }
@@ -1037,15 +1034,23 @@ function updateBirds(dt) {
 // ------------------------------------------------------------------ mini dino
 function summonMiniDino(from) {
   const now = performance.now();
+  // O dinossauro APARECE no cenário: entra correndo pela margem, para e
+  // ruge (drawMiniDino) — e TODOS os peixes fogem de medo por 5 segundos,
+  // inclusive o que estiver fisgado, que se solta e foge junto.
   miniDino = { x: -80, y: L.dinoY, phase: 'enter', t: 0, from: from || '' };
   game.scareUntil = Math.max(game.scareUntil, now + 5000);
+  if (game.hooked) {
+    game.hooked = null;
+    game.hookedDifficulty = null;
+    game.tension = 0;
+    game.biteCooldownUntil = now + 5000;
+    els.puxa.classList.add('escondido');
+  }
   for (const fish of fishes) {
-    if (game.hooked !== fish) {
-      fish.attracted = 0;
-      fish.fleeUntil = now + 5000;
-      fish.dir = fish.x < W * 0.4 ? 1 : -1;
-      addFloater(clamp(fish.x, 60, W - 110), fish.y - 34, '!', '#ffe27a');
-    }
+    fish.attracted = 0;
+    fish.fleeUntil = now + 5000;
+    fish.dir = fish.x >= 168 ? 1 : -1; // foge pra longe do dino, na margem esquerda
+    addFloater(clamp(fish.x, 60, W - 110), fish.y - 34, '!', '#ffe27a');
   }
   game.react = { kind: 'susto', until: now + 2800 };
   sfx.dino();
@@ -1077,8 +1082,8 @@ function updateCapybara(dt) {
   if (!capybara.delivered && capybara.x > W * 0.45) {
     capybara.delivered = true;
     addFishToBasket('lendario', 'PEIXE LENDÁRIO!');
-    showBanner('🦫 A capivara trouxe um PEIXE LENDÁRIO!',
-      '+' + FISH_TYPES.lendario.points + ' pontos direto no cesto!', 3400);
+    showBanner('A capivara trouxe um PEIXE LENDÁRIO!',
+      '+' + FISH_TYPES.lendario.points + ' pontos direto no cesto!', 3400, 'img/capybara.png');
     game.react = { kind: 'festa', until: performance.now() + 2200 };
     sfx.catch();
   }
@@ -1373,7 +1378,7 @@ function update(now) {
       const sp = fish.speed * (scared || now < (fish.fleeUntil || 0) ? 2.6 : fastFish ? 2.3 : 1);
       fish.x += fish.dir * sp * dt;
       fish.y += Math.sin(fish.phase * 0.7) * 9 * dt;
-      if (scared && miniDino) fish.dir = fish.x < miniDino.x + 60 ? 1 : -1;
+      if (scared && miniDino) fish.dir = fish.x >= miniDino.x ? 1 : -1; // longe do dino
       else if (scared && chaosAnimals.length) fish.dir = fish.x < W / 2 ? -1 : 1;
     }
     fish.y = clamp(fish.y, effectiveFishClampMinY(), L.fishClampMaxY);

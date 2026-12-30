@@ -110,9 +110,9 @@ const game = {
   biteCooldownUntil: 0,
   galaxyUntil: 0,
   scareUntil: 0,
-  strongUntil: 0,        // chapéu e bigode: peixes mais fortes
+  hurricaneUntil: 0,     // chapéu e bigode: FURACÃO leva os peixes por 20s
   bowUntil: 0,           // Super GG: arco e flecha por 20s (mirar e atirar)
-  fastUntil: 0,          // Amo você: peixes mais rápidos por 5s
+  fastUntil: 0,          // Amo você: peixes mais rápidos por 10s
   bowCooldownUntil: 0,   // intervalo entre flechadas
   piranhasUntil: 0,      // corgi: piranhas misturadas por 15s
   murkyUntil: 0,         // coqueiro: água turva por 30s
@@ -147,37 +147,49 @@ let birds = [];      // pássaros das mãos fazendo coração
 let miniDino = null; // mini dino que espanta os peixes
 let capybara = null;
 let donutAnim = null; // donut gigante caindo / boiando no rio
+let monkeys = [];     // macacos da rosa, roubando peixes do cesto
+let otter = null;     // lontra do Heart Me trazendo peixe raro
+let hurricane = null; // furacão do chapéu e bigode atravessando o rio
 let chaosAnimals = []; // bando da invasão do Caos do Rio
 let arrows = [];     // flechas voando (presente do arco)
 let ripples = [];
 
 const FISH_TYPES = {
-  lambari:  { name: 'Lambari',  points: 10,  size: 0.62, pulls: 1, body: '#b8d4d8', belly: '#eef6f2', fin: '#7fb3b0', stripe: '#5e8f96' },
-  piau:     { name: 'Piau',     points: 20,  size: 0.85, pulls: 1, body: '#9db8a4', belly: '#e8eed2', fin: '#6d8f6a', stripe: '#49684e' },
-  tucunare: { name: 'Tucunaré', points: 40,  size: 1.15, pulls: 2, body: '#7fae56', belly: '#e9e3a8', fin: '#c96a2e', stripe: '#33512e' },
-  dourado:  { name: 'Dourado',  points: 100, size: 1.05, pulls: 4, body: '#f2b63c', belly: '#ffe9a8', fin: '#d97c1e', stripe: '#b35c12' },
-  raro:     { name: 'Peixe Raro', points: 60, size: 1.0, pulls: 3, body: '#37b8a6', belly: '#c9f2e4', fin: '#f2c879', stripe: '#14665a' },
+  lambari:  { name: 'Lambari',  points: 10,  size: 0.62, pulls: 3, body: '#b8d4d8', belly: '#eef6f2', fin: '#7fb3b0', stripe: '#5e8f96' },
+  piau:     { name: 'Piau',     points: 20,  size: 0.85, pulls: 3, body: '#9db8a4', belly: '#e8eed2', fin: '#6d8f6a', stripe: '#49684e' },
+  tucunare: { name: 'Tucunaré', points: 40,  size: 1.15, pulls: 4, body: '#7fae56', belly: '#e9e3a8', fin: '#c96a2e', stripe: '#33512e' },
+  raro:     { name: 'Peixe Raro', points: 60, size: 1.0, pulls: 4, body: '#37b8a6', belly: '#c9f2e4', fin: '#f2c879', stripe: '#14665a' },
+  dourado:  { name: 'Dourado',  points: 100, size: 1.05, pulls: 5, body: '#f2b63c', belly: '#ffe9a8', fin: '#d97c1e', stripe: '#b35c12' },
   lendario: { name: 'Peixe Lendário', points: 250, size: 1.32, pulls: 5, body: '#b678e8', belly: '#f3d9ff', fin: '#ffd98a', stripe: '#6b2ea6' },
-  piranha:  { name: 'Piranha', points: 0, size: 0.74, pulls: 1, body: '#7d8b8f', belly: '#e5482e', fin: '#b02a1a', stripe: '#3d4a4d' },
-  peixe_boi:{ name: 'Peixe-Boi', points: 100, size: 1.5, pulls: 4, body: '#8b98a0', belly: '#c3ced2', fin: '#6d7c84', stripe: '#5d6d74' }
+  piranha:  { name: 'Piranha', points: 0, size: 0.74, pulls: 3, body: '#7d8b8f', belly: '#e5482e', fin: '#b02a1a', stripe: '#3d4a4d' },
+  // Peixes raros de nome real que a lontra do Heart Me traz pro cesto:
+  tambaqui:     { name: 'Tambaqui',     points: 120, size: 1.22, pulls: 5, body: '#6d7a52', belly: '#d8c690', fin: '#4c5638', stripe: '#39412a' },
+  tucunare_acu: { name: 'Tucunaré-açu', points: 130, size: 1.28, pulls: 5, body: '#5f9e4e', belly: '#f0d98a', fin: '#d96a2e', stripe: '#223d22' },
+  surubim:      { name: 'Surubim',      points: 140, size: 1.34, pulls: 5, body: '#8a8f7a', belly: '#eef0dc', fin: '#5d6250', stripe: '#3a3e30' },
+  pirarara:     { name: 'Pirarara',     points: 150, size: 1.3,  pulls: 5, body: '#7a6a58', belly: '#e8dcc4', fin: '#c23b2a', stripe: '#4a3a2a' },
+  jau:          { name: 'Jaú',          points: 160, size: 1.42, pulls: 5, body: '#6e6250', belly: '#d9cdb2', fin: '#4a4034', stripe: '#33291e' },
+  pirarucu:     { name: 'Pirarucu',     points: 180, size: 1.5,  pulls: 5, body: '#8a5a48', belly: '#e0b490', fin: '#b03a2a', stripe: '#5d3428' }
 };
+// Raros que a lontra pode trazer (nome real + muitos pontos):
+const OTTER_RARE_FISH = ['tambaqui', 'tucunare_acu', 'surubim', 'pirarara', 'jau', 'pirarucu'];
 
-// Dificuldade de puxar escala pelos PONTOS do peixe: quanto mais vale,
-// mais puxadas, mais tensão por puxada/tranco, tensão baixando mais
-// devagar e janela menor antes de escapar. Lambari (10) é moleza;
-// peixe-boi e dourado (100) brigam de verdade; lendário (250) é o topo.
+// Dificuldade de puxar escala pelos PONTOS do peixe (pedido do Tahw):
+// peixe de menos pontos = umas 3 puxadas; peixe de mais pontos = umas 5
+// puxadas RÁPIDAS (janela curta, tem que puxar no ritmo sem estourar a
+// tensão). Lambari/piau 3, tucunaré/raro 4, dourado/raro da lontra/
+// lendário 5.
 function fishDifficulty(fish) {
   const points = fish.points || 0;
   const level = clamp((points - 10) / 240, 0, 1); // 0 lambari .. 1 lendário
   return {
     level,
-    pulls: points >= 200 ? 5 : points >= 100 ? 4 : points >= 50 ? 3 : points >= 30 ? 2 : 1,
-    tensionPerPull: 20 + level * 24 + fish.size * 5,
-    tensionDecay: 30 - level * 10,              // por segundo
-    struggleTension: 8 + level * 16,            // base do tranco (× tamanho)
-    struggleEvery: 1 - level * 0.35,            // trancos mais frequentes
-    escapeWindowMs: 3400 - level * 1100,        // janela inicial menor
-    pullWindowMs: 2600 - level * 900            // folga após cada puxada
+    pulls: points >= 100 ? 5 : points >= 40 ? 4 : 3,
+    tensionPerPull: 13 + level * 7 + fish.size * 2,
+    tensionDecay: 42 - level * 10,              // por segundo (puxada rápida)
+    struggleTension: 6 + level * 10,            // base do tranco (× tamanho)
+    struggleEvery: 1 - level * 0.3,             // trancos mais frequentes
+    escapeWindowMs: 3000 - level * 700,         // janela inicial menor
+    pullWindowMs: 1800 - level * 500            // folga curta: puxa rápido!
   };
 }
 
@@ -206,7 +218,6 @@ function spawnFish(type, opts) {
     attracted: opts.attracted || 0, // segundos nadando rumo à isca
     golden: type === 'dourado' || type === 'lendario',
     piranha: type === 'piranha',
-    manatee: type === 'peixe_boi',
     expiresAt: opts.expiresAt || 0
   };
   fishes.push(fish);
@@ -252,6 +263,9 @@ function remapEntities(oldW, oldH) {
   if (miniDino) { miniDino.x *= sx; miniDino.y = L.dinoY; }
   if (capybara) { capybara.x *= sx; capybara.y = L.capybaraY; }
   if (donutAnim) { move(donutAnim); donutAnim.ty *= sy; }
+  for (const m of monkeys) move(m);
+  if (otter) move(otter);
+  if (hurricane) hurricane.x *= sx;
 }
 function fitCanvas() {
   const r = canvas.getBoundingClientRect();
@@ -270,7 +284,7 @@ function fitCanvas() {
   if (W !== oldW || H !== oldH) remapEntities(oldW, oldH);
   if (landscape && !wasLand) {
     // rio largo pede mais peixe na água
-    const ambient = fishes.filter((f) => !f.golden && f.type !== 'raro' && f.type !== 'piranha' && f.type !== 'peixe_boi').length;
+    const ambient = fishes.filter((f) => !f.golden && f.type !== 'raro' && f.type !== 'piranha').length;
     {
       for (let i = ambient; i < ambientTarget(); i++) {
         const f = spawnFish(['lambari', 'lambari', 'piau', 'piau', 'tucunare'][i % 5]);
@@ -315,7 +329,10 @@ const sfx = {
   galaxy: () => { beep(880, 0.55, 'sine', 0.055, 220); setTimeout(() => beep(1320, 0.7, 'triangle', 0.04, 330), 160); },
   escape: () => beep(500, 0.3, 'sine', 0.06, 220),
   bow: () => beep(1400, 0.18, 'sawtooth', 0.045, 500),
-  piranha: () => { beep(300, 0.16, 'square', 0.07, 140); setTimeout(() => beep(240, 0.2, 'square', 0.06, 110), 120); }
+  piranha: () => { beep(300, 0.16, 'square', 0.07, 140); setTimeout(() => beep(240, 0.2, 'square', 0.06, 110), 120); },
+  monkey: () => { beep(900, 0.09, 'square', 0.05, 1400); setTimeout(() => beep(1200, 0.09, 'square', 0.05, 800), 100); setTimeout(() => beep(1000, 0.12, 'square', 0.05, 1500), 200); },
+  otter: () => { beep(620, 0.14, 'sine', 0.06, 940); setTimeout(() => beep(940, 0.18, 'sine', 0.06, 1240), 130); },
+  hurricane: () => { beep(90, 0.9, 'sawtooth', 0.09, 240); setTimeout(() => beep(140, 0.8, 'sawtooth', 0.07, 60), 350); }
 };
 
 // ------------------------------------------------------------------ banner
@@ -387,10 +404,10 @@ function startRound() {
   // efeito segue contando o tempo que falta e a fila dispara normalmente
   // na rodada nova. Por isso aqui NÃO mexemos em activeEffects, giftQueue,
   // game.chaos/chaosInvasionUntil/chaosCount/chaosBeast nem nos prazos dos
-  // efeitos (galaxyUntil, scareUntil, strongUntil, bowUntil, fastUntil,
-  // piranhasUntil, murkyUntil, waterDropUntil) e nas criaturas em cena
-  // (birds, miniDino, capybara, donutAnim, chaosAnimals, arrows, piranhas
-  // e peixe-boi no rio): tudo continua de onde parou.
+  // efeitos (galaxyUntil, scareUntil, hurricaneUntil, bowUntil, fastUntil,
+  // piranhasUntil, murkyUntil, waterDropUntil, hurricaneUntil) e nas
+  // criaturas em cena (birds, miniDino, capybara, donutAnim, monkeys,
+  // otter, hurricane, chaosAnimals, arrows e piranhas): tudo continua.
   els.inicio.classList.add('escondido');
   els.fim.classList.add('escondido');
   els.painelTeste.classList.add('fechado');
@@ -433,17 +450,15 @@ function updateHud() {
 
 // ------------------------------------------------------------------ pesca
 function bite(fish) {
-  const strong = performance.now() < game.strongUntil;
-  const diff = fishDifficulty(fish); // mais pontos = mais difícil de puxar
+  const diff = fishDifficulty(fish); // mais pontos = mais puxadas rápidas
   game.hooked = fish;
   game.hookedDifficulty = diff;
-  // Chapéu e Bigode: peixe mais forte pede uma puxada a mais.
-  game.pullsNeeded = diff.pulls + (strong ? 1 : 0);
+  game.pullsNeeded = diff.pulls; // 3 puxadas (barato) a 5 rápidas (valioso)
   game.pullsDone = 0;
   game.tension = 18;
   game.struggleAt = performance.now() + rand(700, 1300) * diff.struggleEvery;
   // Janela menor quanto mais o peixe vale. Demorou, escapou.
-  game.escapeAt = performance.now() + diff.escapeWindowMs * (strong ? 0.72 : 1);
+  game.escapeAt = performance.now() + diff.escapeWindowMs;
   els.puxa.classList.remove('escondido');
   els.puxa.textContent = game.pullsNeeded > 1
     ? 'PUXA! · ' + game.pullsNeeded + ' puxadas' : 'PUXA!';
@@ -459,7 +474,7 @@ function pull() {
   // Puxar com força demais estica a linha: se a tensão estourar, arrebenta.
   // O truque é puxar, esperar a tensão baixar um pouco e puxar de novo.
   // Peixe que vale mais pontos estica bem mais a linha a cada puxada.
-  game.tension += diff.tensionPerPull * (performance.now() < game.strongUntil ? 1.45 : 1);
+  game.tension += diff.tensionPerPull;
   game.rodBend = 1;
   splash(game.lure.x, game.lure.y, 10);
   beep(420 + game.pullsDone * 160, 0.12, 'triangle', 0.08, 700);
@@ -473,7 +488,7 @@ function pull() {
     els.puxa.textContent = (game.tension > 68 ? 'CALMA... PUXA!' : 'PUXA DE NOVO!') +
       ' (' + game.pullsDone + '/' + game.pullsNeeded + ')';
     game.escapeAt = Math.max(game.escapeAt,
-      performance.now() + diff.pullWindowMs * (performance.now() < game.strongUntil ? 0.72 : 1));
+      performance.now() + diff.pullWindowMs);
     return;
   }
   catchFish(fish);
@@ -609,12 +624,16 @@ els.puxa.addEventListener('pointerdown', (e) => { e.preventDefault(); pull(); })
 
 // ------------------------------------------------------------------ presentes
 // Sistema oficial de presentes (definido pelo Tahw):
-//   🌹 Rosa 1 ajuda · ✨ GG 1 ajuda · 🫶 Heart Me 1 ajuda (peixe-boi) ·
+//   ✨ GG 1 ajuda · 🫶 Heart Me 1 ajuda (lontra traz peixe raro) ·
 //   🧴 Perfume 20 ajuda (+5s) · 🦫 Capivara 30 ajuda
-//   💖 Amo você 1 · 🫰 Mãos coração 5 · 🦖 Mini Dino 10 · 🍩 Donut 30 ·
-//   🎩 Chapéu e Bigode 99 · 🏹 Super GG 100 (arco e flecha) ·
+//   🌹 Rosa 1 (macaco rouba 2 peixes) · 💖 Amo você 1 ·
+//   🫰 Mãos coração 5 · 🦖 Mini Dino 10 · 🍩 Donut 30 ·
+//   🎩 Chapéu e Bigode 99 (FURACÃO) · 🏹 Super GG 100 (arco e flecha) ·
 //   🌴 Coqueiro 199 (água turva) · 🐶 Corgi 299 (piranhas) ·
 //   🌌 Galáxia 1.000 atrapalham
+// COMBO: 3 presentes do mesmo NÃO viram um só — cada presente do combo
+// conta separado e as contagens se ENFILEIRAM: cada uma começa depois
+// que a outra acabar (presente do mesmo tipo não roda junto consigo).
 // LIMITE OBRIGATÓRIO: no máximo 3 efeitos ativos ao mesmo tempo. Se
 // chegar outro presente com 3 ativos, ele aguarda na FILA (visível na
 // tela) e dispara quando abrir vaga.
@@ -623,17 +642,17 @@ els.puxa.addEventListener('pointerdown', (e) => { e.preventDefault(); pull(); })
 // rápido. A 100% vem a invasão em bando por 10s e depois o contador zera.
 const MAX_ACTIVE_EFFECTS = 3;
 const CHAOS_INVASION_MS = 10000;
-const CHAOS_PER_GIFT = 3; // todo presente = +3% de caos (combo até ×5 = +15%)
+const CHAOS_PER_GIFT = 3; // todo presente = +3% de caos (cada um do combo conta)
 const PERFUME_TIME_BONUS = 5; // perfume: +5 segundos no relógio da rodada
 const GIFT_DEFS = {
-  rose:            { label: 'uma ROSA', icon: '🌹', img: 'img/rose.png', coins: 1, side: 'ajuda', rank: 10, durationMs: 8000,
-                     effect: 'Peixes atraídos pra isca', sub: 'Os peixes vêm nadando pra perto da isca!' },
+  rose:            { label: 'uma ROSA', icon: '🌹', img: 'img/rose.png', coins: 1, side: 'atrapalha', rank: 10, durationMs: 6000,
+                     effect: 'Macaco roubando peixes', sub: 'Um MACACO desceu e vai roubar 2 peixes do cesto! Toque nele pra espantar!' },
   gg:              { label: 'um GG', icon: '✨', img: 'img/gg.png', coins: 1, side: 'ajuda', rank: 10, durationMs: 3000,
                      effect: 'Peixe extra no cesto', sub: 'Um peixe extra caiu direto no cesto!' },
-  love_you:        { label: 'um AMO VOCÊ', icon: '💖', coins: 1, side: 'atrapalha', rank: 10, durationMs: 5000,
-                     effect: 'Peixes mais rápidos', sub: 'Os peixes ficaram mais RÁPIDOS por 5s: difícil de pescar!' },
-  heart_me:        { label: 'um HEART ME', icon: '🫶', img: 'img/heart_me.png', coins: 1, side: 'ajuda', rank: 50, durationMs: 20000,
-                     effect: 'Peixe-boi de 100 pontos', sub: 'Um PEIXE-BOI apareceu no rio valendo 100 pontos!' },
+  love_you:        { label: 'um AMO VOCÊ', icon: '💖', coins: 1, side: 'atrapalha', rank: 10, durationMs: 10000,
+                     effect: 'Peixes mais rápidos', sub: 'Os peixes ficaram mais RÁPIDOS por 10s: difícil de pescar!' },
+  heart_me:        { label: 'um HEART ME', icon: '🫶', img: 'img/heart_me.png', coins: 1, side: 'ajuda', rank: 50, durationMs: 7000,
+                     effect: 'Lontra trazendo peixe raro', sub: 'Uma LONTRA apareceu trazendo um peixe raro pro cesto!' },
   heart_hands:     { label: 'MÃOS FAZENDO CORAÇÃO', icon: '🫰', coins: 5, side: 'atrapalha', rank: 25, durationMs: 4000,
                      effect: 'Pássaros comendo do cesto', sub: 'Pássaros invadiram e comem peixes do cesto por 4s!' },
   mini_dino:       { label: 'um MINI DINO', icon: '🦖', img: 'img/mini_dino.png', coins: 10, side: 'atrapalha', rank: 20, durationMs: 5000,
@@ -644,8 +663,8 @@ const GIFT_DEFS = {
                      effect: 'Capivara trazendo lendário', sub: 'Ela pula no rio trazendo um PEIXE LENDÁRIO!' },
   donut:           { label: 'um DONUT', icon: '🍩', img: 'img/donut.png', coins: 30, side: 'atrapalha', rank: 30, durationMs: 10000,
                      effect: 'Água pela metade', sub: 'A água caiu pela metade: menos peixes por 10s!' },
-  mustache:        { label: 'um CHAPÉU E BIGODE', icon: '🎩', img: 'img/mustache.png', coins: 99, side: 'atrapalha', rank: 50, durationMs: 15000,
-                     effect: 'Peixes mais fortes', sub: 'Peixes de bigode: mais fortes e difíceis de capturar!' },
+  mustache:        { label: 'um CHAPÉU E BIGODE', icon: '🎩', img: 'img/mustache.png', coins: 99, side: 'atrapalha', rank: 50, durationMs: 20000,
+                     effect: 'Furacão no rio', sub: 'EVENTO CLIMÁTICO: um FURACÃO passa pelo rio levando TODOS os peixes por 20s!' },
   super_gg:        { label: 'um SUPER GG', icon: '🏹', coins: 100, side: 'atrapalha', rank: 60, durationMs: 20000,
                      effect: 'Arco e flecha', sub: 'A vara virou ARCO E FLECHA por 20s: mire e atire nos peixes!' },
   coconut_tree:    { label: 'um COQUEIRO', icon: '🌴', img: 'img/coconut_tree.png', coins: 199, side: 'atrapalha', rank: 70, durationMs: 30000,
@@ -670,10 +689,11 @@ function giftIconHTML(def) {
 // ------------------------------------------------------------------ herói x vilão
 // Ranking da rodada: quem mais AJUDOU (herói) e quem mais ATRAPALHOU
 // (vilão), mostrado na tela de fim com nome + fotinha redonda do TikTok.
-// Pontuação: cada presente vale um peso pelo efeito (def.rank: rosa/GG 10,
-// perfume 20, heart me 50, capivara 60 × ajuda; amo você 10, mini dino 20,
-// mãos coração 25, donut 30, chapéu 50, super GG 60, coqueiro 70, corgi 80,
-// galáxia 100 × atrapalha), multiplicado pelo combo (teto ×10). Conta
+// Pontuação: cada presente vale um peso pelo efeito (def.rank: GG 10,
+// perfume 20, heart me 50, capivara 60 × ajuda; rosa 10, amo você 10,
+// mini dino 20, mãos coração 25, donut 30, chapéu 50, super GG 60,
+// coqueiro 70, corgi 80, galáxia 100 × atrapalha). Cada presente do
+// combo conta separado, um de cada vez. Conta
 // quando o efeito DISPARA na rodada — presente na fila que continua pra
 // próxima rodada pontua na rodada em que entrar em cena. A fotinha vem do
 // servidor (profilePictureUrl do evento); sem foto (teste), vai a inicial
@@ -712,9 +732,9 @@ function rankGift(item) {
   }
   p.name = item.from || p.name;
   if (item.avatar) p.avatar = item.avatar;
-  const pts = def.rank * Math.min(item.repeat || 1, 10);
-  if (def.side === 'ajuda') { p.help += pts; p.helpGifts += item.repeat || 1; }
-  else { p.harm += pts; p.harmGifts += item.repeat || 1; }
+  const pts = def.rank; // cada presente do combo pontua sozinho, em sequência
+  if (def.side === 'ajuda') { p.help += pts; p.helpGifts += 1; }
+  else { p.harm += pts; p.harmGifts += 1; }
 }
 function rankingSide(field) {
   return [...roundRanking.values()]
@@ -763,30 +783,58 @@ let activeEffects = []; // {key, from, repeat, endsAt}
 let giftQueue = [];     // presentes aguardando vaga (máx. 3 ativos)
 const BASKET_POS = L.basket; // posição do cesto conforme a orientação
 
+const MAX_COMBO_EXPAND = 100; // teto de segurança pra fila não explodir
 function applyGift(ev) {
   const key = GIFT_DEFS[ev.giftKey] ? ev.giftKey : 'other';
-  const item = {
+  // CORREÇÃO DE COMBO (pedido do Tahw): 3 presentes do mesmo NÃO contam
+  // como um só. O combo vira N presentes individuais enfileirados: cada
+  // contagem começa depois que a outra acabar (mesmo tipo não roda junto
+  // consigo), respeitando o limite de 3 efeitos ativos.
+  const count = Math.min(MAX_COMBO_EXPAND, Math.max(1, ev.repeatCount || 1));
+  const base = {
     key,
     from: ev.from || 'Alguém',
     avatar: safeAvatar(ev.avatar),
     uniqueId: typeof ev.uniqueId === 'string' ? ev.uniqueId.slice(0, 40) : null,
-    repeat: Math.max(1, ev.repeatCount || 1)
+    repeat: 1
   };
-  if (!game.playing || activeEffects.length >= MAX_ACTIVE_EFFECTS) {
-    // Fora da rodada (tela inicial/fim) o presente também não se perde:
-    // entra na fila e dispara na próxima rodada. Com 3 efeitos ativos,
-    // espera abrir vaga, como sempre.
-    giftQueue.push(item);
+  for (let i = 0; i < count; i++) giftQueue.push({ ...base });
+  const started = processGiftQueue();
+  if (started < count) {
     const def = GIFT_DEFS[key];
-    showBanner((def.img ? '' : def.icon + ' ') + item.from + ' mandou ' + def.label + '!',
+    const waiting = count - started;
+    showBanner((def.img ? '' : def.icon + ' ') + base.from + ' mandou ' + def.label +
+      (count > 1 ? ' ×' + count : '') + '!',
       !game.playing
-        ? 'Guardado! Dispara na próxima rodada (' + giftQueue.length + 'º da fila).'
-        : 'Já tem 3 efeitos ativos: entrou na fila (' + giftQueue.length + 'º) e dispara quando abrir vaga!', 3200, def.img);
+        ? 'Guardado! Dispara na próxima rodada, um de cada vez (' + giftQueue.length + ' na fila).'
+        : (waiting > 1
+          ? waiting + ' aguardam na fila e disparam um depois do outro, quando o anterior acabar!'
+          : 'Entrou na fila (' + giftQueue.length + 'º) e dispara quando abrir vaga!'),
+      3200, def.img);
     sfx.gift();
-    renderEffectsPanel();
-    return;
   }
-  startGiftEffect(item);
+  renderEffectsPanel();
+}
+
+// Dispara da fila o que couber: no máximo 3 efeitos ativos e nunca dois
+// do MESMO presente ao mesmo tempo — cada contagem do combo começa só
+// depois que a anterior acabar. Presente de outro tipo pode passar na
+// frente de um que está esperando o seu gêmeo terminar.
+function processGiftQueue() {
+  if (!game.playing) return 0;
+  let started = 0;
+  let progressed = true;
+  while (progressed && activeEffects.length < MAX_ACTIVE_EFFECTS) {
+    progressed = false;
+    for (let i = 0; i < giftQueue.length; i++) {
+      if (activeEffects.some((e) => e.key === giftQueue[i].key)) continue;
+      startGiftEffect(giftQueue.splice(i, 1)[0]);
+      started += 1;
+      progressed = true;
+      break;
+    }
+  }
+  return started;
 }
 
 function startGiftEffect(item) {
@@ -794,30 +842,26 @@ function startGiftEffect(item) {
   const def = GIFT_DEFS[item.key];
   activeEffects.push({ ...item, endsAt: now + def.durationMs });
   rankGift(item); // herói/vilão: pontua na rodada em que o efeito dispara
-  showBanner((def.img ? '' : def.icon + ' ') + item.from + ' mandou ' + def.label +
-    (item.repeat > 1 ? ' ×' + item.repeat : '') + '!', def.sub, undefined, def.img);
+  showBanner((def.img ? '' : def.icon + ' ') + item.from + ' mandou ' + def.label + '!',
+    def.sub, undefined, def.img);
   sfx.gift();
-  addChaos(CHAOS_PER_GIFT * Math.min(item.repeat, 5)); // 3% por presente, combo com teto de +15%
+  addChaos(CHAOS_PER_GIFT); // 3% por presente — cada um do combo enche o seu
 
   if (item.key === 'rose') {
-    for (let i = 0; i < 24; i++) {
+    // Rosa agora ATRAPALHA: um macaco desce pela margem e rouba 2 peixes
+    // do cesto (desconta os pontos exatos). Tocar nele (ou B no controle)
+    // espanta e recupera parte do roubo.
+    for (let i = 0; i < 16; i++) {
       petals.push({ x: rand(20, W - 60), y: rand(-160, -10), vy: rand(38, 78), sway: rand(0, 6.28), r: rand(5, 9) });
     }
-    // Rosa: atrai os peixes do rio pra perto do pescador/isca.
-    for (const fish of fishes) {
-      if (game.hooked !== fish) fish.attracted = Math.max(fish.attracted, 8);
-    }
-    spawnSchool('lambari', 3, 8);
-    sparkle(game.lure.x, game.lure.y, 22, '#ff9ec4');
+    summonMonkey(item.from);
   } else if (item.key === 'gg') {
-    // GG: peixe extra direto no cesto, com os pontos dele.
-    const count = Math.min(item.repeat, 5);
-    for (let i = 0; i < count; i++) {
-      const type = ['lambari', 'piau', 'piau', 'tucunare'][Math.floor(Math.random() * 4)];
-      addFishToBasket(type, 'GG!');
-    }
+    // GG: um peixe extra direto no cesto, com os pontos dele.
+    // (Combo de GG: cada um entra em sequência, um peixe por vez.)
+    const type = ['lambari', 'piau', 'piau', 'tucunare'][Math.floor(Math.random() * 4)];
+    addFishToBasket(type, 'GG!');
   } else if (item.key === 'love_you') {
-    // Amo você: peixes mais rápidos por 5s, difícil de pescar.
+    // Amo você: peixes mais rápidos por 10s, difícil de pescar.
     game.fastUntil = Math.max(game.fastUntil, now + def.durationMs);
     for (let i = 0; i < 18; i++) {
       petals.push({ x: rand(20, W - 60), y: rand(-140, -10), vy: rand(46, 92), sway: rand(0, 6.28), r: rand(5, 9) });
@@ -825,14 +869,14 @@ function startGiftEffect(item) {
     sparkle(game.lure.x, game.lure.y, 22, '#ff9ec4');
     game.react = { kind: 'susto', until: now + 1800 };
   } else if (item.key === 'heart_me') {
-    summonManatee(item.from);
+    summonOtter(item.from);
   } else if (item.key === 'heart_hands') {
     summonBirds(item.from);
   } else if (item.key === 'mini_dino') {
     summonMiniDino(item.from);
   } else if (item.key === 'perfume') {
-    // Perfume: +5 segundos no relógio por presente do combo, com aviso.
-    const bonus = PERFUME_TIME_BONUS * item.repeat;
+    // Perfume: +5 segundos no relógio (combo enfileira: +5s de cada vez).
+    const bonus = PERFUME_TIME_BONUS;
     game.timeLeft += bonus;
     addFloater(W / 2, L.waterTop + 54, '🧴 PERFUME! +' + bonus + 's', '#ffd9f2');
     sparkle(W / 2, L.waterTop + 42, 26, '#ff9ec4');
@@ -842,12 +886,11 @@ function startGiftEffect(item) {
   } else if (item.key === 'capybara') {
     if (!capybara) capybara = { x: -90, y: L.capybaraY, phase: 'swim', t: 0, delivered: false, from: item.from };
   } else if (item.key === 'donut') {
-    summonDonut(item.from, item.repeat);
+    summonDonut(item.from);
   } else if (item.key === 'mustache') {
-    game.strongUntil = Math.max(game.strongUntil, now + def.durationMs);
-    if (game.hooked) game.pullsNeeded += 1; // o fisgado também fica mais forte
-    game.react = { kind: 'susto', until: now + 2200 };
-    sparkle(game.lure.x, game.lure.y - 20, 18, '#ffe3ae');
+    // Chapéu e Bigode: evento climático — FURACÃO treme a tela toda,
+    // passa pelo rio e leva TODOS os peixes por 20 segundos.
+    summonHurricane(item.from);
   } else if (item.key === 'coconut_tree') {
     // Coqueiro: água turva por 30s com CHUVA FORTE e lama — névoa e
     // manchas de lama sobre o rio, peixes esmaecidos, chuva caindo e
@@ -900,7 +943,8 @@ function addFishToBasket(type, floaterText) {
   updateHud();
 }
 
-// Expira efeitos, abre vaga e dispara o próximo da fila.
+// Expira efeitos, abre vaga e dispara o próximo da fila (um de cada vez
+// por tipo: a próxima contagem do combo só começa quando a anterior acaba).
 function updateGiftEffects(now) {
   let changed = false;
   for (let i = activeEffects.length - 1; i >= 0; i--) {
@@ -908,10 +952,7 @@ function updateGiftEffects(now) {
   }
   // A fila só dispara com a rodada valendo: presente guardado no fim da
   // rodada entra em cena na próxima, sem se perder na tela de fim.
-  while (game.playing && activeEffects.length < MAX_ACTIVE_EFFECTS && giftQueue.length > 0) {
-    startGiftEffect(giftQueue.shift());
-    changed = true;
-  }
+  if (processGiftQueue() > 0) changed = true;
   if (changed) renderEffectsPanel();
 }
 
@@ -932,8 +973,16 @@ function renderEffectsPanel() {
   html += lines.length ? '<ul>' + lines.join('') + '</ul>'
     : '<ul><li>Nenhum efeito agora — manda um presente!</li></ul>';
   if (giftQueue.length > 0) {
-    html += '<div class="fila">⏳ Na fila: ' + giftQueue.map((q) =>
-      giftIconHTML(GIFT_DEFS[q.key]) + ' ' + GIFT_DEFS[q.key].effect).join(' · ') + '</div>';
+    // Exibição agrupada (×N), mas por dentro cada presente é um item só,
+    // disparando um depois do outro quando o anterior acabar.
+    const grouped = [];
+    for (const q of giftQueue) {
+      const g = grouped.find((x) => x.key === q.key);
+      if (g) g.n += 1; else grouped.push({ key: q.key, n: 1 });
+    }
+    html += '<div class="fila">⏳ Na fila: ' + grouped.map((g) =>
+      giftIconHTML(GIFT_DEFS[g.key]) + ' ' + GIFT_DEFS[g.key].effect +
+      (g.n > 1 ? ' ×' + g.n : '')).join(' · ') + '</div>';
   }
   if (html !== renderEffectsPanel._html) {
     renderEffectsPanel._html = html;
@@ -941,23 +990,165 @@ function renderEffectsPanel() {
   }
 }
 
-// Heart Me: um peixe-boi aparece no rio valendo 100 pontos. Fica nadando
-// devagar por 20s (tempo do efeito); pescar ele (vara ou flecha) rende os
-// 100 pontos pro cesto, com o valor exato guardado como os outros peixes.
-function summonManatee(from) {
-  const now = performance.now();
-  const f = spawnFish('peixe_boi', {
-    x: rand(W * 0.3, W * 0.75),
-    y: rand(effectiveFishMinY() + 34, L.fishMaxY - 16),
-    speed: rand(20, 30),
-    expiresAt: now + 20000
+// ------------------------------------------------------------------ macaco
+// Rosa (1) agora atrapalha: o macaco desce de cipó até o cesto e rouba
+// 2 peixes, descontando exatamente os pontos deles. Tocar nele (ou
+// apertar B/Círculo no controle) espanta: antes do roubo, ele foge sem
+// levar nada; depois do roubo, ele solta 1 peixe de volta (parte do
+// roubo) e foge com o outro.
+function summonMonkey(from) {
+  monkeys.push({
+    x: clamp(BASKET_POS.x + rand(-70, 70), 60, W - 60), y: -70,
+    phase: 'descend', t: 0, stolen: [], scared: false, from: from || ''
   });
-  splash(f.x, f.y, 26, '#c9f2ff');
-  addFloater(f.x, f.y - 64, '🫶 PEIXE-BOI · 100 pts!', '#ffe3f1');
-  sparkle(f.x, f.y - 10, 26, '#ff9ec4');
-  game.react = { kind: 'feliz', until: now + 2000 };
-  sfx.gift();
+  game.react = { kind: 'susto', until: performance.now() + 2600 };
+  sfx.monkey();
   if (navigator.vibrate) navigator.vibrate([50, 40, 90]);
+}
+function scareMonkey(m) {
+  if (!m || m.scared) return false; // dá pra espantar até fugindo com o roubo
+  m.scared = true;
+  m.phase = 'leave';
+  m.t = 0;
+  if (m.stolen.length > 0) {
+    // Recupera parte do roubo: 1 peixe volta pro cesto com os pontos dele.
+    const back = m.stolen.pop();
+    game.basket += 1;
+    game.basketFish.push(back);
+    game.score += back;
+    addFloater(BASKET_POS.x, BASKET_POS.y - 104,
+      '🐵 Espantou! Recuperou 1 peixe (+' + back + ' pts)', '#a8f0c0');
+    sparkle(BASKET_POS.x, BASKET_POS.y - 44, 16, '#a8f0c0');
+  } else {
+    addFloater(m.x, Math.max(70, m.y - 44), '🐵 Macaco espantado!', '#a8f0c0');
+  }
+  sfx.monkey();
+  if (navigator.vibrate) navigator.vibrate(60);
+  padRumble(0.5, 0.4, 140);
+  updateHud();
+  return true;
+}
+function updateMonkeys(dt) {
+  for (const m of monkeys) {
+    m.t += dt;
+    if (m.phase === 'descend') {
+      const tx = BASKET_POS.x, ty = BASKET_POS.y - 58;
+      m.x += (tx - m.x) * Math.min(1, dt * 3.4);
+      m.y += (ty - m.y) * Math.min(1, dt * 3.4) + Math.sin(performance.now() / 160 + m.x) * 0.8;
+      if (Math.abs(m.y - ty) < 14 && Math.abs(m.x - tx) < 18) {
+        m.phase = 'grab'; m.t = 0;
+        if (game.playing && game.basket > 0) {
+          const take = Math.min(2, game.basket);
+          m.stolen = game.basketFish.splice(-take);
+          const stolenPoints = m.stolen.reduce((sum, v) => sum + v, 0);
+          game.basket -= take;
+          game.score -= stolenPoints;
+          addFloater(BASKET_POS.x, BASKET_POS.y - 104,
+            '🐵 O macaco roubou ' + take + (take === 1 ? ' peixe' : ' peixes') +
+            ' (-' + stolenPoints + ' pts)!', '#ffb59a');
+          sparkle(BASKET_POS.x, BASKET_POS.y - 40, 12, '#ffd98a');
+          sfx.monkey();
+          updateHud();
+        } else {
+          addFloater(BASKET_POS.x, BASKET_POS.y - 104, '🐵 Cesto vazio… o macaco ficou sem nada!', '#ffe3ae');
+        }
+      }
+    } else if (m.phase === 'grab') {
+      m.y = BASKET_POS.y - 58 + Math.abs(Math.sin(performance.now() / 140)) * -6;
+      if (m.t > 0.8) { m.phase = 'leave'; m.t = 0; }
+    } else { // leave: sobe pelo cipó e some (com o que sobrou do roubo)
+      m.y -= dt * 240;
+      m.x += Math.sin(performance.now() / 200 + m.y) * 30 * dt;
+    }
+  }
+  for (let i = monkeys.length - 1; i >= 0; i--) {
+    if (monkeys[i].phase === 'leave' && monkeys[i].y < -90) monkeys.splice(i, 1);
+  }
+}
+
+// ------------------------------------------------------------------ lontra
+// Heart Me: uma LONTRA aparece nadando e traz um peixe raro de NOME REAL
+// (pirarucu, jaú, pirarara, surubim, tucunaré-açu, tambaqui) direto pro
+// cesto, valendo muitos pontos — o nome aparece na tela.
+function summonOtter(from) {
+  const type = OTTER_RARE_FISH[Math.floor(Math.random() * OTTER_RARE_FISH.length)];
+  otter = { x: -90, y: clamp(L.fishMinY + 70, L.fishClampMinY + 30, L.fishMaxY - 30),
+    phase: 'swim', t: 0, delivered: false, fishType: type, from: from || '' };
+  game.react = { kind: 'feliz', until: performance.now() + 2200 };
+  sfx.otter();
+  if (navigator.vibrate) navigator.vibrate([50, 40, 90]);
+}
+function updateOtter(dt) {
+  if (!otter) return;
+  const o = otter;
+  o.t += dt;
+  o.x += 118 * dt;
+  o.y += Math.sin(o.t * 3.2) * 16 * dt;
+  if (Math.random() < dt * 7) splash(o.x - 40, o.y + 14, 4);
+  if (!o.delivered && o.x > W * 0.42) {
+    o.delivered = true;
+    const t = FISH_TYPES[o.fishType];
+    addFishToBasket(o.fishType, t.name.toUpperCase() + '!');
+    showBanner('🦦 A lontra trouxe um ' + t.name.toUpperCase() + '!',
+      'Peixe raro de verdade: +' + t.points + ' pontos direto no cesto!', 3600, 'img/heart_me.png');
+    game.react = { kind: 'festa', until: performance.now() + 2400 };
+    sfx.catch();
+  }
+  if (o.x > W + 120) otter = null;
+}
+
+// ------------------------------------------------------------------ furacão
+// Chapéu e Bigode (99): evento climático — o FURACÃO treme a tela toda,
+// passa pelo rio e leva TODOS os peixes por 20 segundos. Depois ele vai
+// embora e os peixes voltam aos poucos.
+function hurricaneActive() { return performance.now() < game.hurricaneUntil; }
+function summonHurricane(from) {
+  const now = performance.now();
+  game.hurricaneUntil = Math.max(game.hurricaneUntil, now + 20000);
+  hurricane = { x: -80, dir: 1, t: 0, from: from || '' };
+  if (game.hooked) { // o furacão arranca até o fisgado da linha
+    game.hooked = null;
+    game.hookedDifficulty = null;
+    game.tension = 0;
+    els.puxa.classList.add('escondido');
+  }
+  for (const fish of fishes) splash(fish.x, fish.y, 10, '#e8fbff');
+  fishes = []; // levou TODOS os peixes do rio
+  game.biteCooldownUntil = now + 20000;
+  addFloater(W / 2, L.waterTop + 60, '🌪️ O FURACÃO LEVOU OS PEIXES!', '#cfe8ff');
+  game.react = { kind: 'susto', until: now + 3200 };
+  sfx.hurricane();
+  if (navigator.vibrate) navigator.vibrate([90, 60, 140, 60, 140]);
+  padRumble(1, 0.8, 500);
+}
+function updateHurricane(dt) {
+  const now = performance.now();
+  if (hurricane && !hurricaneActive()) {
+    // Passou: os peixes voltam pro rio.
+    hurricane = null;
+    game.biteCooldownUntil = Math.min(game.biteCooldownUntil, now + 400);
+    spawnSchool('lambari', 4, 5);
+    spawnSchool('piau', 2, 5);
+    showBanner('🌪️ O furacão passou!', 'Os peixes voltaram pro rio. Bora pescar!', 3000);
+    renderEffectsPanel();
+    return;
+  }
+  if (!hurricane) return;
+  hurricane.t += dt;
+  hurricane.x += hurricane.dir * 150 * dt; // atravessa o rio de um lado pro outro
+  if (hurricane.x > W + 60) hurricane.dir = -1;
+  if (hurricane.x < -60) hurricane.dir = 1;
+  // vento arrancando respingos e folhas do rio
+  if (Math.random() < dt * 22) {
+    splash(clamp(hurricane.x + rand(-90, 90), 16, W - 16),
+      rand(L.waterTop + 24, L.fishMaxY), 5, '#e8fbff');
+  }
+  if (Math.random() < dt * 10) {
+    petals.push({ x: hurricane.x + rand(-60, 60), y: rand(L.waterTop, L.fishMaxY),
+      vy: rand(-160, -70), sway: rand(0, 6.28), r: rand(4, 8) });
+  }
+  // nenhum peixe fica no rio enquanto o furacão dura
+  if (fishes.length) { game.hooked = null; fishes = []; els.puxa.classList.add('escondido'); }
 }
 
 // Corgi: piranhas aparecem misturadas entre os peixes normais por 15s,
@@ -1191,7 +1382,7 @@ function updateCapybara(dt) {
 // ------------------------------------------------------------------ donut
 // Donut: cai gigante no rio e o nível da água cai pela metade por 10s —
 // os peixes só nadam na metade de baixo e aparecem menos peixes.
-function summonDonut(from, repeat) {
+function summonDonut(from) {
   const now = performance.now();
   donutAnim = {
     x: clamp(game.lure.x + rand(-40, 40), 130, W - 130),
@@ -1214,7 +1405,7 @@ function donutSplash() {
     ripples.push({ x: d.x, y: d.ty, r: 18 + i * 26, alpha: 0.9 - i * 0.14 });
   }
   // Metade dos peixes ambientes vai embora: rio raso tem menos peixe.
-  let ambient = fishes.filter((f) => !f.golden && f.type !== 'raro' && f.type !== 'piranha' && f.type !== 'peixe_boi' && game.hooked !== f);
+  let ambient = fishes.filter((f) => !f.golden && f.type !== 'raro' && f.type !== 'piranha' && game.hooked !== f);
   const excess = ambient.length - ambientTarget();
   for (let i = 0; i < excess; i++) {
     const fish = ambient[i];
@@ -1257,8 +1448,12 @@ function pointerToGame(e) {
 }
 let dragging = false;
 canvas.addEventListener('pointerdown', (e) => {
+  const p = pointerToGame(e);
+  // Tocou no macaco da rosa? Espanta e recupera parte do roubo!
+  const m = monkeys.find((mm) => !mm.scared && dist(p.x, p.y, mm.x, mm.y) < 76);
+  if (m && scareMonkey(m)) return;
   dragging = true;
-  moveLure(pointerToGame(e)); // com arco: arrasta pra mirar…
+  moveLure(p); // com arco: arrasta pra mirar…
   canvas.setPointerCapture(e.pointerId);
 });
 canvas.addEventListener('pointermove', (e) => { if (dragging) moveLure(pointerToGame(e)); });
@@ -1295,7 +1490,7 @@ let padIndex = null;
 let padPrevButtons = [];
 const PAD_DEADZONE = 0.18;
 const PAD_GUIDE = '🎮 <strong>Analógico/D-pad</strong> move a isca/mira o arco · <strong>A/X</strong> puxa/atira · ' +
-  '<strong>Quadrado rosa</strong> abre/fecha o teste · <strong>B/Círculo</strong> fecha o teste · <strong>LT/RT</strong> profundidade · <strong>LB/RB</strong> velocidade';
+  '<strong>Quadrado rosa</strong> abre/fecha o teste · <strong>B/Círculo</strong> espanta o macaco/fecha o teste · <strong>LT/RT</strong> profundidade · <strong>LB/RB</strong> velocidade';
 
 function padCleanName(id) {
   // O navegador entrega algo como "Xbox Wireless Controller (Vendor: 045e Product: 02fd)".
@@ -1402,8 +1597,9 @@ function pollGamepad(dt) {
     else if (game.hooked) pull();
     else splash(game.lure.x, game.lure.y, 8); // mexe a isca pra chamar atenção
   }
-  if (padPressed(pad, 1)) {           // B / Círculo: cancelar / fechar painel de teste
-    els.painelTeste.classList.add('fechado');
+  if (padPressed(pad, 1)) {           // B / Círculo: espanta o macaco / fecha o teste
+    const m = monkeys.find((mm) => !mm.scared);
+    if (!m || !scareMonkey(m)) els.painelTeste.classList.add('fechado');
   }
   if (padPressed(pad, 2)) {           // Quadrado rosa: abre/fecha o painel de teste
     els.painelTeste.classList.toggle('fechado');
@@ -1455,7 +1651,7 @@ function update(now) {
 
   // peixes
   const scared = now < game.scareUntil;
-  const fastFish = now < game.fastUntil; // Amo você: peixes mais rápidos por 5s
+  const fastFish = now < game.fastUntil; // Amo você: peixes mais rápidos por 10s
   for (const fish of fishes) {
     fish.phase += dt * (fastFish ? 11 : 6);
     if (game.hooked === fish) {
@@ -1483,17 +1679,18 @@ function update(now) {
     if (fish.x < -90) { fish.x = W + 80; fish.y = rand(effectiveFishMinY(), L.fishMaxY); }
     if (fish.x > W + 90) { fish.x = -80; fish.y = rand(effectiveFishMinY(), L.fishMaxY); }
   }
-  // piranhas (15s) e peixe-boi (20s) vão embora quando o tempo acaba
+  // piranhas (15s) vão embora quando o tempo acaba
   for (let i = fishes.length - 1; i >= 0; i--) {
-    if ((fishes[i].piranha || fishes[i].manatee) && fishes[i].expiresAt && now >= fishes[i].expiresAt) {
+    if (fishes[i].piranha && fishes[i].expiresAt && now >= fishes[i].expiresAt) {
       splash(fishes[i].x, fishes[i].y, 10, '#ffb59a');
       fishes.splice(i, 1);
     }
   }
   // mantém o rio povoado (com a água baixa do donut, metade dos peixes)
   let ambient = 0;
-  for (const f of fishes) if (!f.golden && f.type !== 'raro' && f.type !== 'piranha' && f.type !== 'peixe_boi') ambient++;
-  if (ambient < ambientTarget() && Math.random() < dt * 0.8) {
+  for (const f of fishes) if (!f.golden && f.type !== 'raro' && f.type !== 'piranha') ambient++;
+  // durante o furacão o rio fica sem peixe nenhum (20s)
+  if (!hurricaneActive() && ambient < ambientTarget() && Math.random() < dt * 0.8) {
     spawnFish(['lambari', 'lambari', 'piau', 'piau', 'tucunare'][Math.floor(Math.random() * 5)]);
   }
 
@@ -1517,7 +1714,7 @@ function update(now) {
     if (now > game.struggleAt) {
       game.struggleAt = now + rand(650, 1250) * diff.struggleEvery;
       game.tension += rand(diff.struggleTension, diff.struggleTension * 1.7) * game.hooked.size *
-        (now < game.strongUntil ? 1.5 : 1) * (now < game.chaosInvasionUntil ? 1.35 : 1);
+        (now < game.chaosInvasionUntil ? 1.35 : 1);
       splash(game.lure.x, game.lure.y, 8);
       if (game.tension >= 100) {
         addFloater(game.lure.x, game.lure.y - 52, 'A linha arrebentou!', '#ff9a7a');
@@ -1551,6 +1748,9 @@ function update(now) {
   for (let i = flyingFish.length - 1; i >= 0; i--) if (flyingFish[i].t >= 1) flyingFish.splice(i, 1);
 
   updateBirds(dt);
+  updateMonkeys(dt);
+  updateOtter(dt);
+  updateHurricane(dt);
   updateMiniDino(dt);
   updateCapybara(dt);
   updateDonut(dt);
@@ -2205,65 +2405,249 @@ function drawRiverLife(now) {
   ctx.stroke();
 }
 
-// Peixe-boi do Heart Me: corpão cinzento redondo, focinho com bigodinhos,
-// nadadeiras em remo e rabo redondo de leque — bem diferente dos peixes.
-function drawManateeBody(fish, now) {
-  const paddle = Math.sin(fish.phase * 2.2) * 0.4;
-  // rabo redondo
-  ctx.fillStyle = fish.fin;
-  ctx.beginPath();
-  ctx.ellipse(-40, 0, 17, 15 + Math.sin(fish.phase * 2.2) * 2, 0.2, 0, Math.PI * 2);
-  ctx.fill();
-  // corpo
-  const g = ctx.createLinearGradient(0, -20, 0, 20);
-  g.addColorStop(0, fish.body);
-  g.addColorStop(1, fish.belly);
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, 42, 20, 0, 0, Math.PI * 2);
-  ctx.fill();
-  // manchinhas / textura
-  ctx.fillStyle = 'rgba(90,110,118,.35)';
-  for (const [mx, my, mr] of [[-22, -8, 5], [-6, 6, 6], [12, -10, 4.4], [24, 5, 5]]) {
-    ellipse(mx, my, mr, mr * 0.62); ctx.fill();
-  }
-  // focinho redondo
-  ctx.fillStyle = '#a7b6bc';
-  ctx.beginPath();
-  ctx.ellipse(38, 3, 13, 11, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#54666e';
-  ellipse(46, -1, 2.2, 3); ctx.fill();
-  ellipse(46, 6, 2.2, 3); ctx.fill();
-  // bigodinhos
-  ctx.strokeStyle = 'rgba(70,88,96,.8)';
-  ctx.lineWidth = 1.2; ctx.lineCap = 'round';
-  for (let i = 0; i < 4; i++) {
+// Macaco da rosa: desce de cipó até o cesto, rouba 2 peixes e foge
+// segurando o roubo. Tocar nele espanta e recupera parte.
+function drawMonkeys(now) {
+  for (const m of monkeys) {
+    ctx.save();
+    ctx.translate(m.x, m.y);
+    const sway = Math.sin(now / 240 + m.x) * 0.08;
+    ctx.rotate(sway);
+    // cipó até o topo da tela
+    ctx.strokeStyle = '#3f6b35';
+    ctx.lineWidth = 5; ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(47, 1 + i * 2.4);
-    ctx.lineTo(56, -3 + i * 3.4);
+    ctx.moveTo(0, -34);
+    ctx.quadraticCurveTo(Math.sin(now / 300 + m.x) * 16, -m.y / 2 - 30, -m.x * 0.12, -m.y - 40);
+    ctx.stroke();
+    ctx.fillStyle = '#4e8f42';
+    for (let i = 1; i <= 3; i++) {
+      ellipse(Math.sin(now / 300 + m.x + i) * 10, -m.y * i / 4 - 26, 9, 4.6);
+      ctx.fill();
+    }
+    // rabo enrolado
+    ctx.strokeStyle = '#6e4a2a';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(-20, 16);
+    ctx.quadraticCurveTo(-46, 26, -42, 2);
+    ctx.quadraticCurveTo(-39, -12, -28, -8);
+    ctx.stroke();
+    // corpo
+    const fur = ctx.createLinearGradient(0, -30, 0, 34);
+    fur.addColorStop(0, '#8a5f38');
+    fur.addColorStop(1, '#5d3d20');
+    ctx.fillStyle = fur;
+    ctx.beginPath(); ctx.ellipse(0, 6, 27, 31, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e8c9a0';
+    ctx.beginPath(); ctx.ellipse(0, 14, 17, 20, 0, 0, Math.PI * 2); ctx.fill();
+    // braços: um segurando o cipó, outro alcançando o cesto/roubo
+    ctx.strokeStyle = '#6e4a2a';
+    ctx.lineWidth = 10;
+    ctx.beginPath(); ctx.moveTo(-14, -12); ctx.quadraticCurveTo(-24, -30, -6, -38); ctx.stroke();
+    const reach = m.phase === 'grab' ? Math.sin(now / 90) * 5 : 0;
+    ctx.beginPath(); ctx.moveTo(16, -6); ctx.quadraticCurveTo(34, 8 + reach, 30, 26 + reach); ctx.stroke();
+    // pernas
+    ctx.lineWidth = 11;
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(s * 13, 30);
+      ctx.quadraticCurveTo(s * 26, 42, s * 20, 52 + Math.sin(now / 180 + s) * 3);
+      ctx.stroke();
+    }
+    // orelhas grandes
+    ctx.fillStyle = '#8a5f38';
+    ellipse(-27, -26, 11, 11); ctx.fill();
+    ellipse(27, -26, 11, 11); ctx.fill();
+    ctx.fillStyle = '#e8a9a0';
+    ellipse(-27, -26, 6, 6); ctx.fill();
+    ellipse(27, -26, 6, 6); ctx.fill();
+    // cabeça e focinho
+    ctx.fillStyle = '#7a5230';
+    ctx.beginPath(); ctx.ellipse(0, -26, 24, 22, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f0d3ac';
+    ctx.beginPath(); ctx.ellipse(0, -20, 16, 13, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, -12, 11, 7.5, 0, 0, Math.PI * 2); ctx.fill();
+    // olhos espertos e sorriso de ladrão
+    ctx.fillStyle = '#fff';
+    ellipse(-8, -27, 5, 5.6); ctx.fill();
+    ellipse(8, -27, 5, 5.6); ctx.fill();
+    ctx.fillStyle = '#17202a';
+    ellipse(-7, -26, 2.6, 3); ctx.fill();
+    ellipse(9, -26, 2.6, 3); ctx.fill();
+    ctx.strokeStyle = '#4a2f18';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.arc(0, -14, 7, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
+    // peixes roubados na mão
+    if (m.stolen.length > 0) {
+      for (let i = 0; i < m.stolen.length; i++) {
+        ctx.save();
+        ctx.translate(30, 30 + i * 13);
+        ctx.rotate(0.7 + Math.sin(now / 120 + i * 2) * 0.24);
+        ctx.fillStyle = i ? '#7fae56' : '#b8d4d8';
+        ctx.beginPath(); ctx.ellipse(0, 0, 15, 6, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(-13, 0); ctx.lineTo(-23, -7); ctx.lineTo(-23, 7);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#17202a';
+        ellipse(9, -1.6, 1.8, 1.8); ctx.fill();
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+}
+
+// Lontra do Heart Me: nadando e trazendo o peixe raro nas patinhas.
+function drawOtter(now) {
+  if (!otter) return;
+  const o = otter;
+  const bob = Math.sin(now / 240) * 3;
+  ctx.save();
+  ctx.translate(o.x, o.y + bob);
+  // rastro na água
+  ctx.strokeStyle = 'rgba(230,255,250,.6)';
+  ctx.lineWidth = 3;
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.ellipse(-56 - i * 22, 16, 20 + i * 9, 5 + i * 2, 0, Math.PI * 0.15, Math.PI * 0.85);
     ctx.stroke();
   }
-  // nadadeira em remo
-  ctx.save();
-  ctx.translate(14, 12);
-  ctx.rotate(0.7 + paddle);
-  ctx.fillStyle = fish.fin;
+  // rabo comprido remando
+  ctx.strokeStyle = '#4a3421';
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 13;
   ctx.beginPath();
-  ctx.ellipse(0, 9, 6.5, 13, 0.25, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-  // olho fofo e coraçãozinho brilhando (vale 100!)
+  ctx.moveTo(-42, 6);
+  ctx.quadraticCurveTo(-76, 12 + Math.sin(now / 200) * 7, -98, 2 + Math.sin(now / 200 + 1) * 9);
+  ctx.stroke();
+  // corpo esguio
+  const fur = ctx.createLinearGradient(0, -22, 0, 22);
+  fur.addColorStop(0, '#7a5636');
+  fur.addColorStop(1, '#4a3421');
+  ctx.fillStyle = fur;
+  ctx.beginPath(); ctx.ellipse(0, 0, 52, 23, -0.06, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#c9a877';
+  ctx.beginPath(); ctx.ellipse(6, 9, 36, 12, -0.04, 0, Math.PI * 2); ctx.fill();
+  // patinhas remando
+  ctx.strokeStyle = '#4a3421';
+  ctx.lineWidth = 9;
+  for (const [px, ph] of [[-24, 0], [24, Math.PI]]) {
+    ctx.beginPath();
+    ctx.moveTo(px, 14);
+    ctx.quadraticCurveTo(px + Math.sin(now / 170 + ph) * 10, 28, px + Math.sin(now / 170 + ph) * 14, 34);
+    ctx.stroke();
+  }
+  // cabeça redonda, focinho e bigodes
+  ctx.fillStyle = '#6b4a2e';
+  ctx.beginPath(); ctx.ellipse(48, -12, 21, 17, 0.1, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#e6cda6';
+  ctx.beginPath(); ctx.ellipse(58, -6, 12, 9, 0.1, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#2a1c10';
+  ellipse(67, -9, 4.4, 3.6); ctx.fill(); // nariz
+  ctx.strokeStyle = 'rgba(240,230,210,.85)';
+  ctx.lineWidth = 1.3;
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath(); ctx.moveTo(64, -5 + i * 2.6); ctx.lineTo(80, -9 + i * 4); ctx.stroke();
+  }
   ctx.fillStyle = '#fff';
-  ellipse(30, -7, 4.6, 4.6); ctx.fill();
+  ellipse(50, -17, 4.6, 4.6); ctx.fill();
   ctx.fillStyle = '#17202a';
-  ellipse(31.4, -7, 2.5, 2.5); ctx.fill();
+  ellipse(51.6, -17, 2.5, 2.5); ctx.fill();
   ctx.fillStyle = '#fff';
-  ellipse(32.3, -8.2, 1, 1); ctx.fill();
-  ctx.fillStyle = 'rgba(255,158,196,' + (0.65 + 0.35 * Math.sin(now / 200 + fish.phase)) + ')';
-  ctx.font = 'bold 15px system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('♥', -2, -24);
+  ellipse(52.4, -18.2, 1, 1); ctx.fill();
+  // orelhinha
+  ctx.fillStyle = '#4a3421';
+  ellipse(36, -26, 6, 5); ctx.fill();
+  // peixe raro segurado (antes de entregar no cesto)
+  if (!o.delivered) {
+    const t = FISH_TYPES[o.fishType];
+    ctx.save();
+    ctx.translate(38, 22);
+    ctx.rotate(0.32 + Math.sin(now / 130) * 0.16);
+    ctx.fillStyle = t.body;
+    ctx.beginPath(); ctx.ellipse(0, 0, 26, 10, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = t.fin;
+    ctx.beginPath();
+    ctx.moveTo(-23, 0); ctx.lineTo(-38, -10); ctx.lineTo(-38, 10);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,233,168,' + (0.6 + 0.4 * Math.sin(now / 160)) + ')';
+    ellipse(2, -8, 3.2, 3.2); ctx.fill();
+    ctx.fillStyle = '#17202a';
+    ellipse(17, -2, 2.2, 2.2); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = 'rgba(255,158,196,' + (0.65 + 0.35 * Math.sin(now / 200)) + ')';
+    ctx.font = 'bold 16px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('♥', 30, -38);
+  }
+  ctx.restore();
+}
+
+// Furacão do chapéu e bigode: funil girando atravessando o rio, com
+// respingos, folhas e detritos voando em volta. A tela treme junto
+// (ver draw()).
+function drawHurricane(now) {
+  if (!hurricane || !hurricaneActive()) return;
+  const hx = hurricane.x;
+  const topY = Math.max(30, L.waterTop - 190);
+  const botY = L.fishMaxY + 26;
+  ctx.save();
+  // céu de temporal por cima do rio
+  ctx.fillStyle = 'rgba(38,52,66,.28)';
+  ctx.fillRect(0, 0, W, L.waterTop + 30);
+  // funil: faixas elípticas girando, largas no topo e finas na água
+  const bands = 15;
+  for (let i = 0; i < bands; i++) {
+    const k = i / (bands - 1); // 0 topo .. 1 base
+    const y = topY + (botY - topY) * k;
+    const rx = 118 - k * 88 + Math.sin(now / 130 + i * 1.7) * 7;
+    const ry = 15 - k * 7;
+    const sway = Math.sin(now / 260 + k * 4.2) * (10 + k * 22);
+    ctx.fillStyle = i % 2
+      ? 'rgba(210,228,240,.5)'
+      : 'rgba(140,168,190,.55)';
+    ctx.beginPath();
+    ctx.ellipse(hx + sway, y, Math.max(16, rx), Math.max(5, ry), 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // núcleo mais claro girando
+  ctx.strokeStyle = 'rgba(245,252,255,.75)';
+  ctx.lineWidth = 5; ctx.lineCap = 'round';
+  for (let i = 0; i < 5; i++) {
+    const k = i / 4;
+    const y = topY + 26 + (botY - topY - 40) * k;
+    const rx = 92 - k * 66;
+    const a0 = now / 90 + i * 1.9;
+    ctx.beginPath();
+    ctx.ellipse(hx + Math.sin(now / 260 + k * 4.2) * (10 + k * 22), y,
+      Math.max(14, rx), 10 - k * 4, 0, a0, a0 + Math.PI * 1.15);
+    ctx.stroke();
+  }
+  // detritos voando em volta do funil
+  const rnd = seeded(777);
+  for (let i = 0; i < 22; i++) {
+    const ang = now / (190 + rnd() * 160) + rnd() * Math.PI * 2;
+    const rad = 46 + rnd() * 105;
+    const dx = hx + Math.cos(ang) * rad;
+    const dy = topY + 30 + rnd() * (botY - topY - 40) + Math.sin(now / 200 + i) * 8;
+    ctx.save();
+    ctx.translate(dx, dy);
+    ctx.rotate(ang * 2.4);
+    ctx.fillStyle = ['#4e8f42', '#c9a877', '#e8fbff', '#8a5f38'][i % 4];
+    ctx.fillRect(-6, -2.4, 12, 4.8);
+    ctx.restore();
+  }
+  // espuma violenta na base, onde o funil toca o rio
+  ctx.strokeStyle = 'rgba(240,255,250,.8)';
+  ctx.lineWidth = 4;
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.ellipse(hx, botY - 8 + i * 7, 54 + i * 30 + Math.sin(now / 110 + i) * 8,
+      9 + i * 4, 0, Math.PI * 0.08, Math.PI * 0.92);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function drawFish(fish, now, scaleMul) {
@@ -2284,7 +2668,6 @@ function drawFish(fish, now, scaleMul) {
   ellipse(2, 17 + depth * 9, 40 + depth * 8, 8 + depth * 3); ctx.fill();
   // véu azulado da água por cima do corpo
   ctx.globalAlpha = (0.92 - (1 - depth) * 0.13) * murkAlpha;
-  if (fish.manatee) { drawManateeBody(fish, now); ctx.restore(); return; }
   // cauda
   ctx.fillStyle = fish.fin;
   ctx.beginPath();
@@ -2361,21 +2744,6 @@ function drawFish(fish, now, scaleMul) {
     ctx.moveTo(-34, -8 + i * 5.4);
     ctx.lineTo(-52, -16 + i * 10 + Math.sin(fish.phase * 2.2) * 6);
     ctx.stroke();
-  }
-  // chapéu e bigode: peixe forte ganha bigodão e sobrancelha brava
-  if (performance.now() < game.strongUntil) {
-    ctx.strokeStyle = '#241611';
-    ctx.lineWidth = 4.6; ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(40, 6);
-    ctx.quadraticCurveTo(28, 13, 14, 10);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(40, 6);
-    ctx.quadraticCurveTo(34, 15, 24, 16);
-    ctx.stroke();
-    ctx.lineWidth = 3.4;
-    ctx.beginPath(); ctx.moveTo(20, -14); ctx.lineTo(34, -9); ctx.stroke();
   }
   // olho e boca
   ctx.fillStyle = '#fff';
@@ -3828,9 +4196,15 @@ function draw(now) {
   const scaleX = canvas.width / W;
   const scaleY = canvas.height / H;
   ensureBackground(now);
+  // FURACÃO: a tela toda treme enquanto ele passa pelo rio.
+  const shake = hurricaneActive() ? 1 : 0;
+  const shakeX = shake ? (Math.random() - 0.5) * 13 : 0;
+  const shakeY = shake ? (Math.random() - 0.5) * 10 : 0;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.drawImage(bgCanvas, 0, 0);
+  ctx.drawImage(bgCanvas, shakeX * scaleX - 10, shakeY * scaleY - 10,
+    canvas.width + 20, canvas.height + 20);
   ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+  ctx.translate(shakeX, shakeY);
 
   // camada viva por cima do cache
   drawSky(now, 'dynamic');
@@ -3852,8 +4226,10 @@ function draw(now) {
   for (const fish of fishes) drawFish(fish, now);
   drawChaosAnimals(now);
   drawCapybara(now);
+  drawOtter(now);
   drawDonut(now);
   drawMiniDino(now);
+  drawHurricane(now);
   drawMurkyWater(now); // coqueiro: névoa turva sobre os peixes (isca vem depois)
 
   // peixe voando pro cesto
@@ -3869,6 +4245,7 @@ function draw(now) {
   const { hand } = drawFisherman(now);
   drawRodAndLure(now, hand);
   drawBirds(now);
+  drawMonkeys(now);
   drawRainAndMud(now); // coqueiro: chuva forte + lama nas bordas (30s)
 
   // pétalas de rosa

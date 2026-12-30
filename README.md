@@ -49,15 +49,19 @@ do celular.
     lama**: névoa esverdeada e manchas de lama sobre o rio, peixes
     esmaecidos, chuva caindo e respingando e lama nas bordas da tela;
     a isca continua visível por cima da névoa.
-  - **Corgi** (299) — **CUTSCENE** especial e misteriosa de 20s: a tela
-    fica **toda escura** (estrelas, lua e neblina), a **NAVE ESPACIAL
-    pilotada pelo corgi** cruza o céu **em primeiro plano**, paira acima
-    do rio, acende o feixe e **abduz todos os peixes do rio, os peixes
-    do cesto e o pescador**, tirando **5 segundos** do contador da
-    rodada. A nave **vai embora levando todos** e, quando o tempo acaba,
-    **devolve só o pescador, sem os peixes do cesto** (cesto vazio, com
-    os pontos exatos deles descontados).
+  - **Corgi** (299) — sem cutscene: a **NAVE ESPACIAL pilotada pelo
+    corgi** só **desce sobre o rio**, acende o feixe e **abduz todos os
+    peixes do rio, os peixes do cesto e o pescador** por 20s, tirando
+    **5 segundos** do contador da rodada. A nave **vai embora levando
+    todos** e depois **volta só com o pescador, sem os peixes do cesto**
+    (cesto vazio, com os pontos exatos deles descontados).
   - **Galáxia** (1.000) — noite escura por 10s, só a isca brilha.
+- **Pescador vivo**: ele **acompanha a isca com os olhos** (pupilas e
+  cabecinha seguem o anzol, com piscadinha) e faz **expressões** conforme
+  o que acontece — surpresa quando fisga, festa com peixe no cesto,
+  frustração quando escapa, raiva do macaco/pássaros roubando, alegria
+  com presente que ajuda, susto com o que atrapalha, pânico na abdução e
+  cara de fim de rodada conforme o resultado.
 - **Fim de rodada — Herói x Vilão**: a tela de fim mostra quem mais
   **ajudou** (herói) e quem mais **atrapalhou** (vilão) na rodada, com nome
   e **fotinha redonda** do TikTok, mais um mini ranking (top 5 de cada lado,
@@ -140,7 +144,7 @@ Variáveis de ambiente (opcionais):
    cada presente, chuva/vento/nave em loop, contagem final e fanfarra do
    herói x vilão — tudo gerado no navegador, sem arquivo de áudio. O botão
    **Som: sim/não** liga e desliga (a escolha fica salva). Quem assiste vê o rio, os
-   presentes caindo, macaco no cesto, lontra, furacão, a cutscene da nave do corgi, arco e flecha e as
+   presentes caindo, macaco no cesto, lontra, furacão, a nave do corgi abduzindo tudo, arco e flecha e as
    invasões em bando do Caos do Rio.
 
 ## Limitações reais

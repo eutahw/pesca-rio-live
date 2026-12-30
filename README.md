@@ -49,11 +49,14 @@ do celular.
     lama**: névoa esverdeada e manchas de lama sobre o rio, peixes
     esmaecidos, chuva caindo e respingando e lama nas bordas da tela;
     a isca continua visível por cima da névoa.
-  - **Corgi** (299) — evento especial e misterioso: uma **NAVE ESPACIAL
-    pilotada pelo corgi** desce na neblina, acende o feixe de abdução e
-    **abduz todos os peixes do rio e o pescador por 10s**, tirando
-    **5 segundos** do contador da rodada; depois devolve todo mundo pro
-    lugar e some.
+  - **Corgi** (299) — **CUTSCENE** especial e misteriosa de 30s: a tela
+    fica **toda escura** (estrelas, lua e neblina), a **NAVE ESPACIAL
+    pilotada pelo corgi** cruza o céu **em primeiro plano**, paira acima
+    do rio, acende o feixe e **abduz todos os peixes do rio, os peixes
+    do cesto e o pescador**, tirando **5 segundos** do contador da
+    rodada. A nave **vai embora levando todos** e, quando o tempo acaba,
+    **devolve só o pescador, sem os peixes do cesto** (cesto vazio, com
+    os pontos exatos deles descontados).
   - **Galáxia** (1.000) — noite escura por 10s, só a isca brilha.
 - **Fim de rodada — Herói x Vilão**: a tela de fim mostra quem mais
   **ajudou** (herói) e quem mais **atrapalhou** (vilão) na rodada, com nome
@@ -137,7 +140,7 @@ Variáveis de ambiente (opcionais):
    cada presente, chuva/vento/nave em loop, contagem final e fanfarra do
    herói x vilão — tudo gerado no navegador, sem arquivo de áudio. O botão
    **Som: sim/não** liga e desliga (a escolha fica salva). Quem assiste vê o rio, os
-   presentes caindo, macaco no cesto, lontra, furacão, a nave do corgi abduzindo todo mundo, arco e flecha e as
+   presentes caindo, macaco no cesto, lontra, furacão, a cutscene da nave do corgi, arco e flecha e as
    invasões em bando do Caos do Rio.
 
 ## Limitações reais

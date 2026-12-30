@@ -11,7 +11,11 @@ do celular.
   biblioteca `tiktok-live-connector` — sem login e sem senha, só o `@` da conta.
 - Sistema oficial de presentes (cada um vira um efeito, com o nome de quem
   mandou na tela). **No máximo 3 efeitos ativos ao mesmo tempo** — se chegar
-  outro presente, ele aguarda numa **fila visível** e dispara quando abrir vaga:
+  outro presente, ele aguarda numa **fila visível** e dispara quando abrir vaga.
+  **Presente não acaba com a rodada**: efeitos ativos, fila e o medidor do
+  Caos do Rio continuam na próxima rodada (o efeito segue contando o tempo
+  que falta; presente que chega na tela de fim fica guardado na fila e
+  dispara na rodada nova):
   - **Rosa** (1) — atrai os peixes pra perto da isca (8s).
   - **GG** (1) — adiciona um peixe extra direto no cesto, com os pontos dele.
   - **Amo você** (1) — os peixes ficam mais **rápidos por 5s**, difícil de pescar.
@@ -19,7 +23,8 @@ do celular.
     (fica nadando por 20s; pescar ele rende os 100 pontos pro cesto).
   - **Mãos fazendo coração** (5) — pássaros comem peixes do cesto por 4s,
     descontando exatamente os pontos de cada peixe comido.
-  - **Mini Dino** (10) — espanta os peixes por 5s.
+  - **Mini Dino** (10) — o dinossauro aparece na margem e **todos os
+    peixes fogem de medo por 5s** (inclusive o fisgado, que se solta).
   - **Perfume** (20) — aumenta **5 segundos** no relógio da rodada, com aviso
     na tela.
   - **Capivara** (30) — pula no rio e traz um **peixe lendário** (250 pontos)
@@ -43,7 +48,7 @@ do celular.
   presente, sem valor diferente por tipo; combo multiplica até ×5, teto de
   +15% por disparo), pra não encher tão rápido. A **100%** vem uma **INVASÃO EM BANDO**
   por 10s — peixes fogem e a pescaria fica bem mais difícil; quando
-  termina, o contador volta a zero. Cada invasão na mesma rodada traz um
+  termina, o contador volta a zero. Cada invasão traz um
   bicho diferente, nesta ordem: **1ª jacarés 🐊, 2ª onças pintadas 🐆,
   3ª jiboias 🐍**, depois alterna de novo.
 - Pescaria: arraste o dedo para mover a isca, quando fisgar toque em **PUXA!**

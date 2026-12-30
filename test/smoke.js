@@ -477,6 +477,21 @@ async function main() {
       jsText.includes('rankGift(item)') &&
       jsText.includes('roundRanking = new Map()') &&
       jsText.includes('function avatarHTML(person, cls)'));
+    check('sons WebAudio em tudo: destrava no gesto, um som por presente e ambientes em loop',
+      jsText.includes('function ensureAudio()') &&
+      jsText.includes('createDynamicsCompressor') &&
+      jsText.includes("window.addEventListener(ev, () => ensureAudio()") &&
+      jsText.includes('function giftSound(key)') &&
+      ['rose','gg','candy_cane','love_you','heart_me','heart_hands','mini_dino','perfume',
+       'capybara','donut','mustache','super_gg','coconut_tree','piranhas','galaxy']
+        .every((k) => jsText.includes("key === '" + k + "'")) &&
+      jsText.includes('giftSound(item.key)') &&
+      jsText.includes('sfx.bite()') && jsText.includes('sfx.pull(game.pullsDone, game.pullsNeeded)') &&
+      jsText.includes('sfx.catch(points)') && jsText.includes('sfx.escape()') &&
+      jsText.includes('sfx.gator(beast.key)') && jsText.includes('sfx.tick(after === 0)') &&
+      jsText.includes('sfx.endRound(isRecord)') && jsText.includes('sfx.click()') &&
+      jsText.includes('function updateAmbient(now)') &&
+      jsText.includes("localStorage.getItem('pescaRioSom')"));
     const cssText = fs.readFileSync(path.join(__dirname, '..', 'public', 'style.css'), 'utf8');
     check('fotinha redonda (border-radius 50%) no herói/vilão e no ranking',
       cssText.includes('.avatar-redondo') && cssText.includes('border-radius: 50%') &&

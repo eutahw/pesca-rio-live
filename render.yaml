@@ -1,0 +1,21 @@
+# Blueprint do Render (plano gratuito) — Pesca no Rio da Aldeia
+# No Render: New > Blueprint > conectar o repositório com esta pasta.
+# Ou crie um Web Service manual com os mesmos comandos abaixo.
+services:
+  - type: web
+    name: pesca-no-rio-da-aldeia
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: false
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: TIKTOK_USERNAME
+        value: eutahw
+      # Opcional: chave gratuita da Euler Stream, se um dia a conexão
+      # pedir assinatura. Sem ela, o servidor usa as rotas públicas.
+      - key: SIGN_API_KEY
+        sync: false

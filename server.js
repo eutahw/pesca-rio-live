@@ -1,0 +1,327 @@
+'use strict';
+/*
+ * Pesca no Rio da Aldeia — servidor da live
+ * -----------------------------------------
+ * Serve o jogo (public/) e escuta os eventos da live do TikTok
+ * (presentes, chat, curtidas) com tiktok-live-connector, repassando
+ * tudo em tempo real para a página do jogo via WebSocket.
+ *
+ * Sem login e sem senha: a conexão lê os mesmos eventos públicos que
+ * qualquer espectador da live recebe. A conta acompanhada pode ser
+ * trocada na tela do jogo (padrão @eutahw, teste na @Cortes_ptx13).
+ *
+ * Variáveis de ambiente:
+ *   PORT                    porta (o Render define sozinho)
+ *   TIKTOK_USERNAME         conta inicial (padrão: eutahw)
+ *   SIGN_API_KEY            opcional, chave da Euler Stream
+ *   DISABLE_TIKTOK_CONNECT  "1" desliga a conexão real (usado nos testes)
+ */
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { WebSocketServer } = require('ws');
+
+const PORT = Number(process.env.PORT || 3000);
+const HOST = process.env.HOST || '0.0.0.0';
+const DISABLE_CONNECT = process.env.DISABLE_TIKTOK_CONNECT === '1';
+const publicDir = path.join(__dirname, 'public');
+const startedAt = Date.now();
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon'
+};
+
+// ---------------------------------------------------------------- presentes
+// Cada presente conhecido vira uma "chave" que o jogo sabe transformar
+// em efeito. Nomes em inglês (como o TikTok entrega) e em português.
+const GIFT_KEYS = [
+  { key: 'rose',     names: ['rose', 'rosa'] },
+  { key: 'palm',     names: ['palm tree', 'coqueiro', 'palmeira', 'coconut'] },
+  { key: 'island',   names: ['island', 'ilha'] },
+  { key: 'galaxy',   names: ['galaxy', 'galaxia'] },
+  { key: 'heart',    names: ['heart', 'coracao', 'heart me'] },
+  { key: 'capybara', names: ['capybara', 'capivara'] },
+  { key: 'donut',    names: ['donut', 'doughnut', 'rosquinha'] },
+  { key: 'mustache', names: ['mustache', 'moustache', 'bigode', 'mustache hat', 'chapeu de bigode'] }
+];
+const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+function giftKeyOf(name) {
+  const n = norm(name);
+  // "mustache hat" precisa ganhar de qualquer "hat" genérico: testa os
+  // nomes mais longos primeiro.
+  const all = GIFT_KEYS.flatMap((g) => g.names.map((name2) => ({ key: g.key, name: norm(name2) })))
+    .sort((a, b) => b.name.length - a.name.length);
+  const hit = all.find((a) => n === a.name || n.includes(a.name));
+  return hit ? hit.key : 'other';
+}
+
+// ---------------------------------------------------------------- estado
+let username = cleanUsername(process.env.TIKTOK_USERNAME || 'eutahw') || 'eutahw';
+let liveStatus = { state: 'aguardando', username, message: 'Procurando a live do @' + username + '...' };
+
+function cleanUsername(raw) {
+  const u = String(raw || '').trim().replace(/^@/, '');
+  return /^[A-Za-z0-9._]{2,24}$/.test(u) ? u : null;
+}
+
+const server = http.createServer((req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  const clean = decodeURIComponent(url.pathname);
+
+  // Saúde / acordar o Render (plano free dorme quando fica parado).
+  if (clean === '/health' || clean === '/api/status') {
+    return sendJson(res, 200, {
+      ok: true,
+      app: 'pesca-no-rio-da-aldeia',
+      username,
+      status: liveStatus,
+      clients: wss ? wss.clients.size : 0,
+      uptimeSeconds: Math.round((Date.now() - startedAt) / 1000)
+    });
+  }
+
+  // Disparo manual de presente (reserva / teste): POST /api/demo
+  // Corpo: {"gift":"galaxy","from":"Yara"}
+  if (clean === '/api/demo' && req.method === 'POST') {
+    let body = '';
+    req.on('data', (chunk) => { body += chunk; if (body.length > 4096) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const data = JSON.parse(body || '{}');
+        const ev = demoGiftEvent(data.gift, data.from);
+        broadcast(ev);
+        sendJson(res, 200, { ok: true, event: ev });
+      } catch (e) {
+        sendJson(res, 400, { ok: false, error: 'JSON inválido' });
+      }
+    });
+    return;
+  }
+
+  const file = clean === '/' ? 'index.html' : clean.replace(/^\//, '');
+  const full = path.join(publicDir, file);
+  if (!full.startsWith(publicDir) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    return res.end('Não encontrado');
+  }
+  res.writeHead(200, {
+    'Content-Type': MIME[path.extname(full)] || 'application/octet-stream',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff'
+  });
+  fs.createReadStream(full).pipe(res);
+});
+
+function sendJson(res, code, obj) {
+  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(obj));
+}
+
+// ---------------------------------------------------------------- websocket
+const wss = new WebSocketServer({ server });
+function broadcast(obj) {
+  const msg = JSON.stringify(obj);
+  for (const client of wss.clients) if (client.readyState === 1) client.send(msg);
+}
+function setStatus(state, message) {
+  liveStatus = { state, username, message };
+  console.log('[status]', message);
+  broadcast({ type: 'status', ...liveStatus });
+}
+
+const DEMO_NAMES = {
+  rose: 'Rosa', palm: 'Coqueiro', island: 'Ilha', galaxy: 'Galáxia',
+  heart: 'Coração', capybara: 'Capivara', donut: 'Donut', mustache: 'Chapéu de Bigode', other: 'Presente'
+};
+function demoGiftEvent(gift, from) {
+  const key = DEMO_NAMES[gift] ? gift : giftKeyOf(gift);
+  return {
+    type: 'gift',
+    demo: true,
+    giftKey: key,
+    giftName: DEMO_NAMES[key] || 'Presente',
+    from: String(from || 'Teste').slice(0, 40),
+    repeatCount: 1,
+    diamonds: 1
+  };
+}
+
+wss.on('connection', (ws) => {
+  ws.send(JSON.stringify({ type: 'status', ...liveStatus }));
+  ws.on('message', (raw) => {
+    let data;
+    try { data = JSON.parse(raw); } catch (e) { return; }
+    if (data.type === 'demo') {
+      broadcast(demoGiftEvent(data.gift, data.from));
+    } else if (data.type === 'setUsername') {
+      const next = cleanUsername(data.username);
+      if (!next) {
+        ws.send(JSON.stringify({ type: 'status', ...liveStatus, error: 'Nome de conta inválido' }));
+        return;
+      }
+      if (next !== username) switchUsername(next);
+      else ws.send(JSON.stringify({ type: 'status', ...liveStatus }));
+    } else if (data.type === 'ping') {
+      ws.send(JSON.stringify({ type: 'pong', at: Date.now() }));
+    }
+  });
+});
+
+// ---------------------------------------------------------------- tiktok
+let TikTokLiveConnection = null;
+let WebcastEvent = null;
+try {
+  const lib = require('tiktok-live-connector');
+  TikTokLiveConnection = lib.TikTokLiveConnection;
+  WebcastEvent = lib.WebcastEvent;
+  // Sem chave paga da Euler Stream: usa só as rotas públicas do TikTok.
+  if (lib.IsLiveRouteConfig) lib.IsLiveRouteConfig.skipFetchRoomIdFromEulerRoute = true;
+  if (lib.RoomIdRouteConfig) lib.RoomIdRouteConfig.skipFetchRoomIdFromEulerRoute = true;
+} catch (err) {
+  console.error('[tiktok] biblioteca não carregou:', err && err.message);
+}
+
+let connection = null;
+let connecting = false;
+let retryTimer = null;
+let generation = 0; // invalida callbacks de conexões antigas ao trocar de @
+
+function userNameOf(data) {
+  const u = (data && data.user) || data || {};
+  return u.nickname || u.uniqueId || u.displayId || 'Visitante';
+}
+function giftOf(data) {
+  const info = data.extendedGiftInfo || data.gift || {};
+  return {
+    name: info.name || data.giftName || (data.gift && data.gift.name) || 'Presente',
+    diamonds: Number(info.diamond_count || info.diamondCount || data.diamondCount || 1),
+    repeatCount: Math.max(1, Number(data.repeatCount || 1)),
+    repeatEnd: data.repeatEnd !== false
+  };
+}
+
+function scheduleRetry() {
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(connectTikTok, 30000);
+}
+
+function disconnectCurrent() {
+  generation += 1;
+  clearTimeout(retryTimer);
+  connecting = false;
+  if (connection) {
+    try { connection.disconnect(); } catch (e) { /* já caiu */ }
+    connection = null;
+  }
+}
+
+function switchUsername(next) {
+  username = next;
+  disconnectCurrent();
+  setStatus('conectando', 'Trocando para a live do @' + username + '...');
+  connectTikTok();
+}
+
+async function connectTikTok() {
+  const gen = generation;
+  if (DISABLE_CONNECT) {
+    setStatus('offline', 'Modo teste: conexão com a live desligada neste servidor. Conta: @' + username + '.');
+    return;
+  }
+  if (!TikTokLiveConnection) {
+    setStatus('offline', 'Biblioteca do TikTok não carregou. Os botões de demonstração continuam funcionando.');
+    return;
+  }
+  if (connecting || (connection && connection.isConnected)) return;
+  connecting = true;
+  setStatus('conectando', 'Conectando na live do @' + username + '...');
+
+  const options = { enableExtendedGiftInfo: true, processInitialData: false };
+  if (process.env.SIGN_API_KEY) options.apiKey = process.env.SIGN_API_KEY;
+  connection = new TikTokLiveConnection(username, options);
+  const mine = () => gen === generation;
+
+  connection.on(WebcastEvent.GIFT, (data) => {
+    if (!mine()) return;
+    const gift = giftOf(data);
+    if (!gift.repeatEnd) return; // combo: só dispara no fim, com a contagem total
+    broadcast({
+      type: 'gift',
+      demo: false,
+      giftKey: giftKeyOf(gift.name),
+      giftName: gift.name,
+      from: userNameOf(data),
+      repeatCount: gift.repeatCount,
+      diamonds: gift.diamonds
+    });
+  });
+  connection.on(WebcastEvent.CHAT, (data) => {
+    if (!mine()) return;
+    broadcast({ type: 'chat', from: userNameOf(data), comment: String(data.comment || '').slice(0, 200) });
+  });
+  connection.on(WebcastEvent.LIKE, (data) => {
+    if (!mine()) return;
+    broadcast({ type: 'like', from: userNameOf(data), count: Number(data.likeCount || 1) });
+  });
+  connection.on(WebcastEvent.FOLLOW, (data) => {
+    if (mine()) broadcast({ type: 'follow', from: userNameOf(data) });
+  });
+  connection.on(WebcastEvent.SHARE, (data) => {
+    if (mine()) broadcast({ type: 'share', from: userNameOf(data) });
+  });
+  connection.on(WebcastEvent.ROOM_USER, (data) => {
+    if (mine()) broadcast({ type: 'viewers', count: Number(data.viewerCount || data.total || 0) });
+  });
+  connection.on(WebcastEvent.STREAM_END, () => {
+    if (!mine()) return;
+    setStatus('offline', 'A live do @' + username + ' terminou. Esperando a próxima...');
+    scheduleRetry();
+  });
+  connection.on('error', (err) => console.error('[tiktok]', (err && err.message) || err));
+  connection.on('disconnected', () => {
+    if (mine() && liveStatus.state === 'online') {
+      setStatus('offline', 'Conexão com a live caiu. Tentando de novo...');
+      scheduleRetry();
+    }
+  });
+
+  const withTimeout = (p, ms) => Promise.race([
+    p, new Promise((_, rej) => setTimeout(() => rej(new Error('tempo esgotado')), ms))
+  ]);
+  try {
+    const isLive = await withTimeout(connection.fetchIsLive(), 20000);
+    if (!mine()) return;
+    if (!isLive) {
+      setStatus('offline', 'O @' + username + ' ainda não está ao vivo. O jogo tenta de novo sozinho a cada 30s.');
+      scheduleRetry();
+      return;
+    }
+    const state = await withTimeout(connection.connect(), 30000);
+    if (!mine()) return;
+    setStatus('online', 'AO VIVO conectado no @' + username + ' (sala ' + state.roomId + ')');
+  } catch (err) {
+    if (!mine()) return;
+    const msg = String((err && err.message) || err);
+    setStatus('offline', /offline|not.*live|UserOffline/i.test(msg)
+      ? 'O @' + username + ' ainda não está ao vivo. O jogo tenta de novo sozinho a cada 30s.'
+      : 'Não consegui conectar agora (' + msg + '). Tentando de novo em 30s.');
+    scheduleRetry();
+  } finally {
+    if (mine()) connecting = false;
+  }
+}
+
+server.listen(PORT, HOST, () => {
+  console.log('\nPesca no Rio da Aldeia rodando em http://localhost:' + PORT);
+  console.log('Conta da live: @' + username + (DISABLE_CONNECT ? ' (conexão desligada: modo teste)' : '') + '\n');
+  connectTikTok();
+});
+
+process.on('SIGTERM', () => { disconnectCurrent(); server.close(() => process.exit(0)); });

@@ -49,7 +49,7 @@ do celular.
     lama**: névoa esverdeada e manchas de lama sobre o rio, peixes
     esmaecidos, chuva caindo e respingando e lama nas bordas da tela;
     a isca continua visível por cima da névoa.
-  - **Corgi** (299) — **CUTSCENE** especial e misteriosa de 30s: a tela
+  - **Corgi** (299) — **CUTSCENE** especial e misteriosa de 20s: a tela
     fica **toda escura** (estrelas, lua e neblina), a **NAVE ESPACIAL
     pilotada pelo corgi** cruza o céu **em primeiro plano**, paira acima
     do rio, acende o feixe e **abduz todos os peixes do rio, os peixes

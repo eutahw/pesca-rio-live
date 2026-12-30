@@ -474,7 +474,14 @@ function applyGift(ev) {
     for (let i = 0; i < 34; i++) {
       petals.push({ x: rand(20, W - 60), y: rand(-160, -10), vy: rand(38, 78), sway: rand(0, 6.28), r: rand(5, 9) });
     }
-    spawnSchool('lambari', 5, 8);
+    // Rosa: chama um Dourado (100 pontos) nadando rumo à isca.
+    const golden = spawnFish('dourado', { attracted: 14, allowReturn: true });
+    if (golden) {
+      golden.x = clamp(game.lure.x + (Math.random() < 0.5 ? -260 : 260), 30, W - 30);
+      golden.y = clamp(game.lure.y + rand(-40, 60), L.fishClampMinY + 5, L.fishClampMaxY - 8);
+      golden.dir = golden.x < game.lure.x ? 1 : -1;
+      sparkle(golden.x, golden.y, 26, '#ffd98a');
+    }
   } else if (key === 'palm') {
     coconuts.push({ x: L.palms[0][0] - 24, y: L.palms[0][1] - 150 * L.palms[0][2], tx: clamp(game.lure.x + rand(-70, 70), L.lureBounds.x1, L.lureBounds.x2), ty: clamp(game.lure.y + rand(-30, 50), L.fishMinY, L.fishMaxY), t: 0 });
     spawnSchool('piau', 4, 9);
@@ -515,7 +522,7 @@ function applyGift(ev) {
 }
 function giftSubtitle(key) {
   return {
-    rose: 'Pétalas viraram isca: cardume chegando!',
+    rose: 'A rosa chamou um DOURADO de 100 pontos!',
     palm: 'Coco caiu na água: peixe curioso vindo!',
     island: 'Ponto dourado no rio: peixe raro vale ×5!',
     galaxy: 'Noite escura por 10s: só a isca brilha!',

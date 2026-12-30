@@ -49,10 +49,12 @@ const GIFT_KEYS = [
   { key: 'gg',              names: ['gg'] },
   { key: 'heart_hands',     names: ['heart hands', 'heart hand', 'maos fazendo coracao', 'maos de coracao', 'finger heart'] },
   { key: 'mini_dino',       names: ['mini dino', 'mini dinosaur', 'mini dinossauro', 'dinossauro', 'dino'] },
+  { key: 'perfume',         names: ['perfume'] },
   { key: 'capybara',        names: ['capybara', 'capivara'] },
   { key: 'donut',           names: ['donut', 'doughnut', 'rosquinha'] },
   { key: 'mustache',        names: ['hat and mustache', 'mustache hat', 'chapeu e bigode', 'chapeu de bigode', 'mustache', 'moustache', 'bigode'] },
-  { key: 'piranhas',        names: ['piranhas', 'piranha', 'shark', 'tubarao', 'great white shark'] },
+  { key: 'coconut_tree',    names: ['palm tree', 'coconut tree', 'coqueiro', 'palmeira', 'coconut', 'coco'] },
+  { key: 'piranhas',        names: ['corgi', 'corgiu', 'piranhas', 'piranha'] },
   { key: 'galaxy',          names: ['galaxy', 'galaxia'] }
 ];
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
@@ -150,13 +152,15 @@ function setStatus(state, message) {
 const DEMO_NAMES = {
   rose: 'Rosa', gg: 'GG', heart_hands: 'Mãos fazendo coração',
   mini_dino: 'Mini Dino', capybara: 'Capivara', donut: 'Donut',
-  mustache: 'Chapéu e Bigode', piranhas: 'Tubarão (piranhas)', super_gg: 'Super GG (arco e flecha)',
+  mustache: 'Chapéu e Bigode', coconut_tree: 'Coqueiro', piranhas: 'Corgi (piranhas)',
+  super_gg: 'Super GG (arco e flecha)', perfume: 'Perfume',
   love_you: 'Amo você', heart_me: 'Heart Me',
   galaxy: 'Galáxia', other: 'Presente'
 };
 const DEMO_COINS = {
   rose: 1, gg: 1, heart_hands: 5, mini_dino: 10, capybara: 30,
-  donut: 30, mustache: 99, piranhas: 500, super_gg: 100, galaxy: 1000,
+  donut: 30, mustache: 99, coconut_tree: 199, piranhas: 299,
+  super_gg: 100, galaxy: 1000, perfume: 20,
   love_you: 1, heart_me: 1, other: 1
 };
 function demoGiftEvent(gift, from) {

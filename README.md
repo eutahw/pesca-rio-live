@@ -20,18 +20,23 @@ do celular.
   - **Mãos fazendo coração** (5) — pássaros comem peixes do cesto por 4s,
     descontando exatamente os pontos de cada peixe comido.
   - **Mini Dino** (10) — espanta os peixes por 5s.
+  - **Perfume** (20) — aumenta **5 segundos** no relógio da rodada, com aviso
+    na tela.
   - **Capivara** (30) — pula no rio e traz um **peixe lendário** (250 pontos)
     direto pro cesto.
   - **Donut** (30) — o nível da água cai pela metade e aparecem menos
     peixes por 10s.
   - **Chapéu e Bigode** (99) — peixes mais fortes e difíceis de capturar
     por 15s (uma puxada a mais, linha estica mais rápido).
-  - **Tubarão** (500) — **piranhas** se misturam aos peixes normais por 15s
-    (poucas, de barriga vermelha e dentes); pescar uma tira **5 segundos**
-    da rodada.
   - **Super GG** (100) — a vara vira **arco e flecha** por 20s: tem que
     mirar e atirar nos peixes (toque: arrasta pra mirar, solta pra atirar;
     controle Bluetooth: analógico mira, X azul atira).
+  - **Coqueiro** (199) — a água fica **turva por 30s**: névoa esverdeada
+    sobre o rio e peixes esmaecidos, difíceis de enxergar; a isca continua
+    visível por cima da névoa.
+  - **Corgi** (299) — **piranhas** se misturam aos peixes normais por 15s
+    (poucas, de barriga vermelha e dentes); pescar uma tira **5 segundos**
+    da rodada.
   - **Galáxia** (1.000) — noite escura por 10s, só a isca brilha.
 - **Caos do Rio**: **todo presente enche o medidor de 3% em 3%** (+3% por
   presente, sem valor diferente por tipo; combo multiplica até ×5, teto de

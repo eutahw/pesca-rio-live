@@ -15,7 +15,8 @@ const els = {
   banner: $('banner'), efeitos: $('efeitos-ativos'), puxa: $('puxa'),
   inicio: $('inicio'), fim: $('fim'), fimTitulo: $('fim-titulo'), fimResumo: $('fim-resumo'),
   inicioStatus: $('inicio-status'), contaInput: $('conta-input'),
-  painelTeste: $('painel-teste'), nomeTeste: $('nome-teste'), btnSom: $('btn-som')
+  painelTeste: $('painel-teste'), nomeTeste: $('nome-teste'), btnSom: $('btn-som'),
+  controleGuia: $('controle-guia'), controleDica: $('controle-dica')
 };
 
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -334,7 +335,9 @@ function startRound() {
   els.fim.classList.add('escondido');
   els.painelTeste.classList.add('fechado');
   game.castAt = performance.now();
-  showBanner('Valendo! Encha o cesto!', 'Arraste o dedo pra mover a isca. Puxa com calma: linha esticada arrebenta!', 3000);
+  showBanner('Valendo! Encha o cesto!', padIndex !== null
+    ? 'Analógico move a isca, A/X puxa. Puxa com calma: linha esticada arrebenta!'
+    : 'Arraste o dedo pra mover a isca. Puxa com calma: linha esticada arrebenta!', 3000);
   updateHud();
 }
 function endRound() {
@@ -384,6 +387,7 @@ function bite(fish) {
   splash(game.lure.x, game.lure.y, 18);
   sfx.bite();
   if (navigator.vibrate) navigator.vibrate(60);
+  padRumble(0.7, 0.4, 160); // controle vibra na fisgada
 }
 function pull() {
   if (!game.playing || !game.hooked) return;
@@ -430,6 +434,7 @@ function catchFish(fish) {
   sparkle(game.lure.x, game.lure.y - 10, fish.golden ? 30 : 14);
   sfx.catch();
   if (navigator.vibrate) navigator.vibrate([40, 40, 80]);
+  padRumble(0.5, 0.8, 220); // e comemora na captura
   updateHud();
 }
 function escapeFish(snapped) {
@@ -830,12 +835,144 @@ function moveLure(p) {
   game.lure.ty = clamp(p.y, L.lureBounds.y1, L.lureBounds.y2);
 }
 
+// ------------------------------------------------------------------ controle Bluetooth (gamepad)
+// Dá pra pescar sem tocar na tela, junto com o toque/mouse:
+//   analógico esquerdo ou D-pad  -> move a isca pelo rio
+//   A / X (botão 0)              -> PUXA! / confirmar / iniciar rodada
+//   B (botão 1)                  -> espanta o macaco (ou fecha o painel de teste)
+//   LT / RT (gatilhos 6/7)       -> isca desce / sobe (profundidade)
+//   LB / RB (botões 4/5)         -> isca devagar (precisão) / rápida
+//   Start (botão 9)              -> iniciar rodada    Y (botão 3) -> painel de teste
+let padIndex = null;
+let padPrevButtons = [];
+const PAD_DEADZONE = 0.18;
+const PAD_GUIDE = '🎮 <strong>Analógico/D-pad</strong> move a isca · <strong>A/X</strong> puxa · ' +
+  '<strong>B</strong> espanta o macaco · <strong>LT/RT</strong> profundidade · <strong>LB/RB</strong> velocidade';
+
+function padCleanName(id) {
+  // O navegador entrega algo como "Xbox Wireless Controller (Vendor: 045e Product: 02fd)".
+  const name = String(id || 'Controle').replace(/\s*\([^)]*\)\s*$/, '').trim();
+  return name.length > 42 ? name.slice(0, 42) + '…' : (name || 'Controle');
+}
+function padShowGuide(name) {
+  if (!els.controleGuia) return;
+  els.controleGuia.innerHTML = '🎮 Controle conectado: <strong>' + name + '</strong><br>' + PAD_GUIDE.slice(3);
+  els.controleGuia.classList.remove('escondido');
+  if (els.controleDica) {
+    els.controleDica.innerHTML = '🎮 Controle conectado: <strong>' + name + '</strong> — aperte <strong>A/X</strong> pra pescar!';
+  }
+}
+function padHideGuide() {
+  if (els.controleGuia) els.controleGuia.classList.add('escondido');
+}
+function padRumble(strong, weak, ms) {
+  const pad = padIndex !== null && navigator.getGamepads ? navigator.getGamepads()[padIndex] : null;
+  if (pad && pad.vibrationActuator && pad.vibrationActuator.playEffect) {
+    pad.vibrationActuator.playEffect('dual-rumble', {
+      duration: ms || 120, strongMagnitude: strong || 0.5, weakMagnitude: weak || 0.3
+    }).catch(() => {});
+  }
+}
+window.addEventListener('gamepadconnected', (e) => {
+  padIndex = e.gamepad.index;
+  padPrevButtons = [];
+  padShowGuide(padCleanName(e.gamepad.id));
+  showBanner('🎮 Controle conectado: ' + padCleanName(e.gamepad.id),
+    'Analógico move a isca, A/X puxa, B espanta o macaco!', 3600);
+  padRumble(0.4, 0.2, 140);
+});
+window.addEventListener('gamepaddisconnected', (e) => {
+  if (e.gamepad.index !== padIndex) return;
+  padIndex = null;
+  padPrevButtons = [];
+  padHideGuide();
+  showBanner('🎮 Controle desconectou', 'O toque na tela continua funcionando.', 2800);
+});
+
+function padAxis(v) {
+  if (!v || Math.abs(v) < PAD_DEADZONE) return 0;
+  // Reescala depois da zona morta: movimento fino no começo, cheio no fim.
+  return Math.sign(v) * (Math.abs(v) - PAD_DEADZONE) / (1 - PAD_DEADZONE);
+}
+function padPressed(pad, i) {
+  const now = !!(pad.buttons[i] && pad.buttons[i].pressed);
+  const was = !!padPrevButtons[i];
+  padPrevButtons[i] = now;
+  return now && !was; // só no instante em que aperta (sem repetir segurando)
+}
+function pollGamepad(dt) {
+  if (!navigator.getGamepads) return;
+  const pads = navigator.getGamepads();
+  let pad = padIndex !== null ? pads[padIndex] : null;
+  if (!pad || !pad.connected) {
+    // Reserva: alguns navegadores só expõem o controle depois de apertar
+    // um botão, sem disparar o evento — procura qualquer um conectado.
+    pad = null;
+    for (const p of pads) { if (p && p.connected) { pad = p; break; } }
+    if (!pad) { if (padIndex !== null) { padIndex = null; padHideGuide(); } return; }
+    if (pad.index !== padIndex) {
+      padIndex = pad.index;
+      padPrevButtons = [];
+      padShowGuide(padCleanName(pad.id));
+    }
+  }
+
+  // --- movimento da isca (analógico esquerdo + D-pad) ---
+  let mx = padAxis(pad.axes[0]);
+  let my = padAxis(pad.axes[1]);
+  const dpad = (i) => (pad.buttons[i] && pad.buttons[i].pressed ? 1 : 0);
+  mx += dpad(15) - dpad(14); // direita - esquerda
+  my += dpad(13) - dpad(12); // baixo - cima
+  const len = Math.hypot(mx, my);
+  if (len > 1) { mx /= len; my /= len; }
+
+  // LB devagar pra mirar, RB rápido pra atravessar o rio.
+  let speed = 470;
+  if (dpad(4)) speed *= 0.42;
+  if (dpad(5)) speed *= 1.85;
+
+  // Gatilhos analógicos: LT afunda a isca, RT levanta.
+  const lt = pad.buttons[6] ? pad.buttons[6].value : 0;
+  const rt = pad.buttons[7] ? pad.buttons[7].value : 0;
+  const depth = (lt > 0.12 ? lt : 0) - (rt > 0.12 ? rt : 0);
+
+  if (!dragging && (mx !== 0 || my !== 0 || depth !== 0)) {
+    moveLure({
+      x: game.lure.tx + mx * speed * dt,
+      y: game.lure.ty + (my * speed + depth * speed * 0.85) * dt
+    });
+  }
+
+  // --- botões (só no aperto, sem repetir) ---
+  if (padPressed(pad, 0)) {           // A / X: confirmar
+    if (!game.playing) { enterFullscreen(); startRound(); }
+    else if (game.hooked) pull();
+    else splash(game.lure.x, game.lure.y, 8); // mexe a isca pra chamar atenção
+  }
+  if (padPressed(pad, 1)) {           // B: espantar macaco / cancelar
+    if (monkey && monkey.phase !== 'flee') scareMonkey();
+    else els.painelTeste.classList.add('fechado');
+  }
+  if (padPressed(pad, 3)) {           // Y: painel de teste abre/fecha
+    els.painelTeste.classList.toggle('fechado');
+  }
+  if (padPressed(pad, 9) && !game.playing) { // Start: iniciar rodada
+    enterFullscreen();
+    startRound();
+  }
+  // Mantém o estado dos demais botões em dia pra não disparar atrasado.
+  for (let i = 0; i < pad.buttons.length; i++) {
+    if (i !== 0 && i !== 1 && i !== 3 && i !== 9) padPrevButtons[i] = pad.buttons[i].pressed;
+  }
+}
+
 // ------------------------------------------------------------------ atualização
 let lastFrame = performance.now();
 let hudTick = 0;
 function update(now) {
   const dt = Math.min(0.05, (now - lastFrame) / 1000);
   lastFrame = now;
+  pollGamepad(dt); // controle Bluetooth, junto com toque/mouse
 
   if (game.playing) {
     game.timeLeft -= dt;

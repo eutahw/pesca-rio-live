@@ -183,9 +183,13 @@ try {
   const lib = require('tiktok-live-connector');
   TikTokLiveConnection = lib.TikTokLiveConnection;
   WebcastEvent = lib.WebcastEvent;
-  // Sem chave paga da Euler Stream: usa só as rotas públicas do TikTok.
-  if (lib.IsLiveRouteConfig) lib.IsLiveRouteConfig.skipFetchRoomIdFromEulerRoute = true;
-  if (lib.RoomIdRouteConfig) lib.RoomIdRouteConfig.skipFetchRoomIdFromEulerRoute = true;
+  // A rota Euler de roomId exige plano Business; sem chave, desliga para
+  // não poluir o erro. A assinatura do WebSocket continua pela Euler
+  // (anônima ou com a chave gratuita SIGN_API_KEY, se definida).
+  if (!process.env.SIGN_API_KEY) {
+    if (lib.IsLiveRouteConfig) lib.IsLiveRouteConfig.skipFetchRoomIdFromEulerRoute = true;
+    if (lib.RoomIdRouteConfig) lib.RoomIdRouteConfig.skipFetchRoomIdFromEulerRoute = true;
+  }
 } catch (err) {
   console.error('[tiktok] biblioteca não carregou:', err && err.message);
 }
@@ -298,22 +302,29 @@ async function connectTikTok() {
     p, new Promise((_, rej) => setTimeout(() => rej(new Error('tempo esgotado')), ms))
   ]);
   try {
-    const isLive = await withTimeout(connection.fetchIsLive(), 20000);
-    if (!mine()) return;
-    if (!isLive) {
-      setStatus('offline', 'O @' + username + ' ainda não está ao vivo. O jogo tenta de novo sozinho a cada 30s.');
-      scheduleRetry();
-      return;
-    }
-    const state = await withTimeout(connection.connect(), 30000);
+    // Conecta direto, sem fetchIsLive() antes: a checagem prévia usa as
+    // mesmas rotas (HTML/API) que o TikTok bloqueia em IP de servidor, e
+    // falhava mesmo com a live no ar. O connect() resolve a sala sozinho
+    // e lança UserOfflineError quando a conta não está ao vivo.
+    const state = await withTimeout(connection.connect(), 45000);
     if (!mine()) return;
     setStatus('online', 'AO VIVO conectado no @' + username + ' (sala ' + state.roomId + ')');
   } catch (err) {
     if (!mine()) return;
     const msg = String((err && err.message) || err);
-    setStatus('offline', /offline|not.*live|UserOffline/i.test(msg)
-      ? 'O @' + username + ' ainda não está ao vivo. O jogo tenta de novo sozinho a cada 30s.'
-      : 'Não consegui conectar agora (' + msg + '). Tentando de novo em 30s.');
+    console.error('[tiktok] connect falhou:', msg);
+    if (/offline|not.*live|UserOffline/i.test(msg)) {
+      setStatus('offline', 'O @' + username + ' ainda não está ao vivo. O jogo tenta de novo sozinho a cada 30s.');
+    } else if (/401|api key|Anonymous access/i.test(msg)) {
+      setStatus('offline', 'O TikTok pediu uma chave gratuita de assinatura (Euler Stream). Os botões de teste funcionam; tentando de novo em 30s.');
+    } else if (/blocked|SIGI_STATE|Invalid response/i.test(msg)) {
+      setStatus('offline', 'O TikTok bloqueou a busca da live neste servidor agora. Tentando de novo em 15s...');
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(connectTikTok, 15000);
+      return;
+    } else {
+      setStatus('offline', 'Não consegui conectar agora. Tentando de novo em 30s.');
+    }
     scheduleRetry();
   } finally {
     if (mine()) connecting = false;

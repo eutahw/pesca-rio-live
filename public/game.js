@@ -1017,6 +1017,59 @@ function drawSky(now) {
   }
 }
 
+// Atmosfera pintada: raios de luz, névoa sobre o rio e pólen dourado
+// flutuando (some na noite da galáxia, quando viram vagalumes).
+function drawAtmosphere(now, front) {
+  const n = game.night;
+  if (!front) {
+    // raios de sol atravessando a mata
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 4; i++) {
+      const x = 120 + i * 118 + Math.sin(now / 5200 + i * 2) * 10;
+      const grad = ctx.createLinearGradient(x, 60, x - 90, 520);
+      grad.addColorStop(0, 'rgba(255,226,160,' + (0.13 * (1 - n)).toFixed(3) + ')');
+      grad.addColorStop(1, 'rgba(255,226,160,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(x, 40); ctx.lineTo(x + 44, 40);
+      ctx.lineTo(x - 46, 530); ctx.lineTo(x - 118, 530);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+    // névoa em faixas suaves sobre a margem e o rio
+    for (let i = 0; i < 5; i++) {
+      const y = 468 + i * 52;
+      const drift = Math.sin(now / (7000 + i * 1300) + i * 1.9) * 46;
+      const mist = ctx.createRadialGradient(270 + drift, y, 10, 270 + drift, y, 330);
+      mist.addColorStop(0, 'rgba(240,252,246,' + ((0.16 - i * 0.018) * (1 - n * 0.45)).toFixed(3) + ')');
+      mist.addColorStop(1, 'rgba(240,252,246,0)');
+      ctx.fillStyle = mist;
+      ctx.save();
+      ctx.translate(270 + drift, y); ctx.scale(1, 0.16); ctx.translate(-270 - drift, -y);
+      ctx.beginPath(); ctx.arc(270 + drift, y, 330, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+  }
+  // pólen dourado / vagalumes
+  const rnd = seeded(front ? 31337 : 2718);
+  const count = front ? 26 : 44;
+  for (let i = 0; i < count; i++) {
+    const bx = rnd() * W, by = 90 + rnd() * 780;
+    const x = bx + Math.sin(now / (1600 + rnd() * 1400) + i * 2.4) * 16;
+    const y = by + Math.cos(now / (2100 + rnd() * 1200) + i * 1.7) * 11;
+    const tw = 0.35 + 0.65 * Math.abs(Math.sin(now / 900 + i * 2.9));
+    const r = (front ? 1.9 : 1.4) + rnd() * 1.6;
+    const glow = ctx.createRadialGradient(x, y, 0, x, y, r * 4.2);
+    glow.addColorStop(0, 'rgba(255,232,160,' + (0.75 * tw * (front ? 0.9 : 0.65)).toFixed(3) + ')');
+    glow.addColorStop(1, 'rgba(255,232,160,0)');
+    ctx.fillStyle = glow;
+    ellipse(x, y, r * 4.2, r * 4.2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,248,214,' + (0.9 * tw).toFixed(3) + ')';
+    ellipse(x, y, r * 0.55, r * 0.55); ctx.fill();
+  }
+}
+
 function drawForest(now) {
   const n = game.night;
   const layers = [
@@ -1039,6 +1092,35 @@ function drawForest(now) {
         : 'rgba(0,0,0,0.13)';
       ellipse(x, y, 2 + rnd() * 4, 1.4 + rnd() * 2.6, rnd() * 3); ctx.fill();
     }
+    // troncos e copas com luz no topo (profundidade da mata)
+    ctx.strokeStyle = 'rgba(46,30,16,' + (0.5 - n * 0.25) + ')';
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 9; i++) {
+      const tx = rnd() * W, tw = 5 + rnd() * 7;
+      ctx.lineWidth = tw;
+      ctx.beginPath();
+      ctx.moveTo(tx, layer.y + layer.r * 0.62);
+      ctx.quadraticCurveTo(tx + (rnd() - 0.5) * 22, layer.y, tx + (rnd() - 0.5) * 34, layer.y - layer.r * 0.42);
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(255,238,180,' + (0.14 * (1 - n * 0.75)) + ')';
+    for (let i = 0; i < 26; i++) {
+      const x = rnd() * W, y = layer.y - layer.r * (0.34 + rnd() * 0.3);
+      ellipse(x, y, 9 + rnd() * 20, 4 + rnd() * 7, -0.25); ctx.fill();
+    }
+  }
+  // passarinhos distantes
+  ctx.strokeStyle = 'rgba(30,44,54,' + (0.65 * (1 - n)) + ')';
+  ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+  for (let i = 0; i < 5; i++) {
+    const bx = ((now / 46 + i * 137) % (W + 120)) - 60;
+    const by = 118 + i * 27 + Math.sin(now / 700 + i * 2) * 6;
+    const flap = Math.sin(now / 150 + i * 1.8) * 4.5;
+    ctx.beginPath();
+    ctx.moveTo(bx - 11, by - flap);
+    ctx.quadraticCurveTo(bx - 4, by + 3, bx, by);
+    ctx.quadraticCurveTo(bx + 4, by + 3, bx + 11, by - flap);
+    ctx.stroke();
   }
 }
 
@@ -1046,6 +1128,15 @@ function drawOca(x, y, s, now) {
   const n = game.night;
   ctx.save();
   ctx.translate(x, y); ctx.scale(s, s);
+  // sombra no chão + fumaça subindo do telhado
+  ctx.fillStyle = 'rgba(30,16,4,.30)';
+  ellipse(4, 4, 76, 10); ctx.fill();
+  for (let i = 0; i < 4; i++) {
+    const t = ((now / 2600 + i * 0.27 + x * 0.001) % 1);
+    ctx.fillStyle = 'rgba(245,248,250,' + (0.20 * (1 - t) * (1 - n * 0.4)).toFixed(3) + ')';
+    ellipse(16 + Math.sin(now / 900 + i * 2 + t * 5) * 9 + t * 22, -132 - t * 58, 7 + t * 17, 5 + t * 11);
+    ctx.fill();
+  }
   // parede
   const wall = ctx.createLinearGradient(0, -58, 0, 0);
   wall.addColorStop(0, lerpColor('#c99a63', '#5d4630', n));
@@ -1196,6 +1287,43 @@ function drawBankAndRiver(now) {
   ctx.lineTo(W, H); ctx.lineTo(0, H);
   ctx.closePath(); ctx.fill();
 
+  // profundidade: fundo do rio com pedras, plantas e sombra das margens
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, 528, W, H - 528); ctx.clip();
+  const deep = ctx.createLinearGradient(0, 700, 0, H);
+  deep.addColorStop(0, 'rgba(4,44,58,0)');
+  deep.addColorStop(1, 'rgba(3,32,48,.42)');
+  ctx.fillStyle = deep;
+  ctx.fillRect(0, 690, W, H - 690);
+  const rndD = seeded(60606);
+  for (let i = 0; i < 34; i++) {
+    const x = rndD() * W, y = 566 + rndD() * 380, r = 9 + rndD() * 30;
+    ctx.fillStyle = 'rgba(6,58,66,' + (0.16 + rndD() * 0.16) + ')';
+    ellipse(x, y, r, r * 0.42); ctx.fill();
+    ctx.fillStyle = 'rgba(190,255,238,.10)';
+    ellipse(x - r * 0.28, y - r * 0.2, r * 0.44, r * 0.16); ctx.fill();
+  }
+  // plantas aquáticas balançando
+  ctx.strokeStyle = 'rgba(24,110,84,.5)';
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 30; i++) {
+    const x = rndD() * W, baseY = 640 + rndD() * 310, h = 34 + rndD() * 62;
+    ctx.lineWidth = 3 + rndD() * 3;
+    const sway = Math.sin(now / 1100 + i * 1.9) * 9;
+    ctx.beginPath();
+    ctx.moveTo(x, baseY);
+    ctx.quadraticCurveTo(x + sway * 0.4, baseY - h * 0.6, x + sway, baseY - h);
+    ctx.stroke();
+  }
+  // brilhos dançando na superfície
+  for (let i = 0; i < 60; i++) {
+    const x = rndD() * W, y = 540 + rndD() * 400;
+    const tw = Math.max(0, Math.sin(now / 520 + i * 2.7));
+    ctx.fillStyle = 'rgba(255,250,220,' + (0.34 * tw * tw * (1 - n * 0.55)).toFixed(3) + ')';
+    ellipse(x, y, 3 + rndD() * 8, 1.1 + rndD() * 1.4); ctx.fill();
+  }
+  ctx.restore();
+
   // reflexo do sol/lua tremulando
   ctx.save();
   ctx.beginPath(); ctx.rect(0, 528, W, H - 528); ctx.clip();
@@ -1258,15 +1386,19 @@ function drawBankAndRiver(now) {
 }
 
 function drawFish(fish, now, scaleMul) {
-  const s = fish.size * (scaleMul || 1);
+  // profundidade: peixe mais fundo no rio parece menor e mais azulado
+  const depth = clamp((fish.y - 560) / 380, 0, 1);
+  const s = fish.size * (scaleMul || 1) * (0.82 + depth * 0.3);
   const wig = Math.sin(fish.phase * 2.2) * 0.16;
   ctx.save();
   ctx.translate(fish.x, fish.y);
   ctx.scale(fish.dir * s, s);
   ctx.rotate(wig * 0.35);
-  // sombra na água
-  ctx.fillStyle = 'rgba(3,40,44,.30)';
-  ellipse(2, 17, 40, 8); ctx.fill();
+  // sombra na água (mais suave e distante quanto mais fundo)
+  ctx.fillStyle = 'rgba(3,40,44,' + (0.34 - depth * 0.14).toFixed(3) + ')';
+  ellipse(2, 17 + depth * 9, 40 + depth * 8, 8 + depth * 3); ctx.fill();
+  // véu azulado da água por cima do corpo
+  ctx.globalAlpha = 0.92 - (1 - depth) * 0.13;
   // cauda
   ctx.fillStyle = fish.fin;
   ctx.beginPath();
@@ -1330,6 +1462,20 @@ function drawFish(fish, now, scaleMul) {
   ctx.ellipse(0, 7, 6, 12, 0.3, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
+  // guelra e raios das nadadeiras
+  ctx.strokeStyle = 'rgba(20,40,40,.38)';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.arc(18, 0, 13, Math.PI * 0.62, Math.PI * 1.42);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,.4)';
+  ctx.lineWidth = 1.3;
+  for (let i = 0; i < 4; i++) {
+    ctx.beginPath();
+    ctx.moveTo(-34, -8 + i * 5.4);
+    ctx.lineTo(-52, -16 + i * 10 + Math.sin(fish.phase * 2.2) * 6);
+    ctx.stroke();
+  }
   // olho e boca
   ctx.fillStyle = '#fff';
   ellipse(29, -5, 5.6, 5.6); ctx.fill();
@@ -1891,6 +2037,7 @@ function drawFisherman(now) {
 
   ctx.save();
   ctx.translate(x, feetY);
+  ctx.scale(1.17, 1.17); // pescador maior, protagonista da cena
   ctx.rotate(lean);
 
   const skin = ctx.createLinearGradient(0, -150, 0, 0);
@@ -1967,7 +2114,7 @@ function drawFisherman(now) {
   }
 
   // colar de sementes: pau-brasil vermelhas + tento pretas, duas voltas
-  for (const [radius, cy, dot] of [[21, -140, 3.6], [26, -136, 3.1]]) {
+  for (const [radius, cy, dot] of [[22, -141, 4.3], [28, -136, 3.8]]) {
     for (let i = 0; i <= 12; i++) {
       const a = Math.PI * (0.08 + 0.84 * i / 12);
       const sx = Math.cos(a) * radius;
@@ -2035,6 +2182,12 @@ function drawFisherman(now) {
   ctx.beginPath();
   ctx.ellipse(0, 0, 24, 28, 0, 0, Math.PI * 2);
   ctx.fill();
+  // sombra suave de um lado do rosto + bochechas
+  ctx.fillStyle = 'rgba(90,50,22,.20)';
+  ctx.beginPath(); ctx.ellipse(-15, 2, 10, 24, 0.12, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(214,120,80,.30)';
+  ellipse(-14, 9, 6.4, 4); ctx.fill();
+  ellipse(16, 9, 6.4, 4); ctx.fill();
   // orelhas
   ctx.fillStyle = '#96683c';
   ellipse(-24, 2, 5.4, 7.4); ctx.fill();
@@ -2099,7 +2252,27 @@ function drawFisherman(now) {
     ctx.beginPath(); ctx.arc(2, 10, 8, Math.PI * 0.18, Math.PI * 0.82); ctx.stroke();
   }
 
-  // cocar azul escuro: leque de penas com pontas claras
+  // cocar azul escuro em camadas: leque de trás mais escuro e alto
+  for (let i = 0; i < 11; i++) {
+    const t = i / 10;
+    const a = -Math.PI * 0.98 + t * Math.PI * 0.96;
+    const len = 74 + Math.sin(t * Math.PI) * 52;
+    ctx.save();
+    ctx.translate(0, -15);
+    ctx.rotate(a + Math.PI / 2 + Math.sin(now / 900 + i) * 0.012);
+    const gradB = ctx.createLinearGradient(0, 0, 0, -len);
+    gradB.addColorStop(0, '#081f47');
+    gradB.addColorStop(0.75, '#0f3576');
+    gradB.addColorStop(1, '#2568b8');
+    ctx.fillStyle = gradB;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(-8.6, -len * 0.45, 0, -len);
+    ctx.quadraticCurveTo(8.6, -len * 0.45, 0, 0);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  // leque da frente com pontas claras
   const feathers = 13;
   for (let i = 0; i < feathers; i++) {
     const t = i / (feathers - 1);
@@ -2124,6 +2297,18 @@ function drawFisherman(now) {
     ctx.strokeStyle = 'rgba(160,210,255,.55)';
     ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.moveTo(0, -4); ctx.lineTo(0, -len + 5); ctx.stroke();
+    // barbas da pena
+    ctx.strokeStyle = 'rgba(190,225,255,.34)';
+    ctx.lineWidth = 1.1;
+    for (let b = 1; b < 7; b++) {
+      const by = -len * (0.18 + b * 0.12);
+      const bw = 6.4 * Math.sin(Math.PI * (0.18 + b * 0.12));
+      ctx.beginPath(); ctx.moveTo(0, by); ctx.lineTo(-bw, by - 5); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, by); ctx.lineTo(bw, by - 5); ctx.stroke();
+    }
+    // ponta clara da pena
+    ctx.fillStyle = 'rgba(214,238,255,.85)';
+    ellipse(0, -len + 4, 2.6, 4.6); ctx.fill();
     ctx.restore();
   }
   // faixa do cocar com grafismo
@@ -2153,7 +2338,7 @@ function drawFisherman(now) {
   ctx.restore(); // cabeça
   ctx.restore(); // corpo
 
-  return { hand: { x: x + 38, y: feetY - 96 } };
+  return { hand: { x: x + 38 * 1.17, y: feetY - 96 * 1.17 } };
 }
 
 function drawRodAndLure(now, hand) {
@@ -2324,11 +2509,25 @@ function drawForeground(now) {
     for (let i = -2; i <= 2; i++) {
       ctx.save();
       ctx.rotate(i * 0.34);
+      const leafGrad = ctx.createLinearGradient(0, 0, 78, 0);
+      leafGrad.addColorStop(0, lerpColor('#27663f', '#10291b', n));
+      leafGrad.addColorStop(1, lerpColor('#3f9955', '#1a3d28', n));
+      ctx.fillStyle = leafGrad;
       ctx.beginPath();
       ctx.moveTo(0, 0);
       ctx.quadraticCurveTo(26, -15, 78, -4);
       ctx.quadraticCurveTo(28, 13, 0, 0);
       ctx.closePath(); ctx.fill();
+      // nervura central e laterais
+      ctx.strokeStyle = 'rgba(220,255,225,.4)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(2, 0); ctx.quadraticCurveTo(38, -6, 74, -4); ctx.stroke();
+      ctx.lineWidth = 1;
+      for (let v = 1; v < 6; v++) {
+        const vx = v * 12;
+        ctx.beginPath(); ctx.moveTo(vx, -v * 0.8); ctx.lineTo(vx + 8, -9 + v); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(vx, -v * 0.8); ctx.lineTo(vx + 8, 6 - v * 0.6); ctx.stroke();
+      }
       ctx.restore();
     }
     ctx.restore();
@@ -2364,6 +2563,7 @@ function draw(now) {
   drawPalm(492, 486, 0.92, -1, now);
   drawPalm(38, 478, 0.72, 1, now);
   drawBankAndRiver(now);
+  drawAtmosphere(now, false);
 
   // ponto dourado da ilha
   if (now < game.islandUntil) {
@@ -2479,6 +2679,7 @@ function draw(now) {
   ctx.globalAlpha = 1;
 
   drawForeground(now);
+  drawAtmosphere(now, true);
 }
 
 function frame(now) {

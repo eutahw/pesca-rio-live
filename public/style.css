@@ -153,3 +153,45 @@ body {
 #btn-pescar:active, #btn-de-novo:active { transform: scale(.97); }
 #inicio-status { margin-top: 11px; font-size: 12.5px; color: #e8cf9f; }
 #fim-resumo { margin: 12px 0 18px; font-size: 17px; line-height: 1.5; color: #f7e7c8; }
+
+/* ---------- Acabamento pintado (nível da versão do chat) ---------- */
+#stage { background: radial-gradient(120% 90% at 50% 0%, #14655a, #07332e 70%); }
+.placar-item {
+  background: linear-gradient(180deg, rgba(74,44,20,.92), rgba(40,23,10,.92));
+  border-color: #d9a441;
+  box-shadow: 0 5px 14px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,226,170,.5), inset 0 -8px 14px rgba(0,0,0,.28);
+  backdrop-filter: blur(2px);
+}
+#status-linha { backdrop-filter: blur(3px); box-shadow: 0 4px 12px rgba(0,0,0,.35); }
+#banner {
+  background: linear-gradient(180deg, rgba(158,44,22,.96), rgba(104,24,12,.96));
+  box-shadow: 0 12px 30px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,230,180,.55);
+}
+.efeito-chip { backdrop-filter: blur(3px); box-shadow: 0 4px 10px rgba(0,0,0,.35); }
+#controles button { backdrop-filter: blur(3px); box-shadow: 0 4px 12px rgba(0,0,0,.35); transition: transform .12s ease, background .12s ease; }
+#controles button:hover { background: rgba(10,64,56,.9); }
+.cartao {
+  position: relative;
+  background:
+    radial-gradient(140% 60% at 50% -10%, rgba(255,214,140,.22), rgba(255,214,140,0) 60%),
+    linear-gradient(180deg, rgba(72,42,19,.97), rgba(40,23,10,.98));
+  box-shadow: 0 22px 50px rgba(0,0,0,.62), inset 0 1px 0 rgba(255,226,170,.5), inset 0 -14px 26px rgba(0,0,0,.3);
+  animation: cartao-entra .45s cubic-bezier(.2,1.4,.4,1);
+}
+.cartao::before {
+  content: ""; position: absolute; left: 14px; right: 14px; top: 9px; height: 9px;
+  background:
+    linear-gradient(45deg, transparent 33.333%, #c73e1d 33.333%, #c73e1d 66.667%, transparent 66.667%),
+    linear-gradient(-45deg, transparent 33.333%, #f2e3c2 33.333%, #f2e3c2 66.667%, transparent 66.667%);
+  background-size: 16px 16px; opacity: .85; border-radius: 3px;
+}
+@keyframes cartao-entra { from { transform: translateY(16px) scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
+.cartao h1 { margin-top: 8px; letter-spacing: .01em; }
+#btn-pescar, #btn-de-novo {
+  box-shadow: 0 12px 30px rgba(0,0,0,.5), inset 0 2px 0 rgba(255,255,255,.5), inset 0 -8px 16px rgba(120,20,0,.35);
+  transition: transform .12s ease, filter .12s ease;
+}
+#btn-pescar:hover, #btn-de-novo:hover { filter: brightness(1.07); }
+.grade-presentes button { box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 4px 10px rgba(0,0,0,.3); transition: transform .1s ease, filter .1s ease; }
+.grade-presentes button:hover { filter: brightness(1.12); }
+#painel-teste { backdrop-filter: blur(3px); }

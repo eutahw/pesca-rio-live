@@ -23,23 +23,31 @@ do celular.
     peixes por 10s.
   - **Chapéu e Bigode** (99) — peixes mais fortes e difíceis de capturar
     por 15s (uma puxada a mais, linha estica mais rápido).
-  - **Controle de Videogame** (100) — inverte os controles (toque, mouse e
-    controle Bluetooth) por 12s.
+  - **Tubarão** (500) — **piranhas** se misturam aos peixes normais por 15s
+    (poucas, de barriga vermelha e dentes); pescar uma tira **5 segundos**
+    da rodada.
+  - **Leão** (29.999) — a vara vira **arco e flecha** por 15s: tem que
+    mirar e atirar nos peixes (toque: arrasta pra mirar, solta pra atirar;
+    controle Bluetooth: analógico mira, X azul atira).
   - **Galáxia** (1.000) — noite escura por 10s, só a isca brilha.
 - **Caos do Rio**: cada presente enche o medidor (rosa/GG +2, capivara +5,
-  mãos coração +8, mini dino +10, donut +12, controle +18, chapéu +20,
-  galáxia +35). A **100%** vem a **INVASÃO DE JACARÉS** por 10s — peixes
-  fogem e a pescaria fica bem mais difícil; quando termina, o contador
-  volta a zero.
+  mãos coração +8, mini dino +10, donut +12, piranhas +15, chapéu +20,
+  arco e flecha +25, galáxia +35). A **100%** vem uma **INVASÃO EM BANDO**
+  por 10s — peixes fogem e a pescaria fica bem mais difícil; quando
+  termina, o contador volta a zero. Cada invasão na mesma rodada traz um
+  bicho diferente, nesta ordem: **1ª jacarés 🐊, 2ª onças pintadas 🐆,
+  3ª jiboias 🐍**, depois alterna de novo.
 - Pescaria: arraste o dedo para mover a isca, quando fisgar toque em **PUXA!**
   Rodadas de 2 minutos, recorde salvo no celular (`localStorage`).
   A pesca é um pouquinho desafiadora: peixe rápido, janela de fisgada curta e
   **tensão da linha** — puxar sem parar arrebenta a linha; puxe, espere a
   tensão baixar e puxe de novo.
-- Conta acompanhada: padrão **@eutahw**, com troca fácil na tela inicial
-  (botão rápido para testar na **@Cortes_ptx13** e voltar).
+- **Qualquer pessoa com o link pode jogar**: na tela inicial é só colocar
+  o próprio `@` do TikTok (vale qualquer conta, o jogo normaliza pra
+  minúsculas) pra os presentes daquela live entrarem no jogo. Padrão
+  **@eutahw**, com botão rápido para testar na **@Cortes_ptx13** e voltar.
 - Botões de demonstração ficam no painel de teste **escondido** (segurar o
-  canto superior esquerdo por 1,2s, ou Select+Start no controle).
+  canto superior esquerdo por 1,2s, quadrado rosa ou Select+Start no controle).
 
 ## Rodar no computador (teste local)
 
@@ -88,7 +96,8 @@ Variáveis de ambiente (opcionais):
 4. No TikTok: **+ → LIVE → Mobile gaming**, entre ao vivo, aceite
    compartilhar a tela e volte para o jogo em **tela cheia**.
 5. Toque em **PESCAR!** e jogue com o dedo. Quem assiste vê o rio, os
-   presentes caindo, pássaros no cesto e a invasão de jacarés.
+   presentes caindo, pássaros no cesto, piranhas, arco e flecha e as
+   invasões em bando do Caos do Rio.
 
 ## Limitações reais
 

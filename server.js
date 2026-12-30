@@ -49,7 +49,8 @@ const GIFT_KEYS = [
   { key: 'capybara',        names: ['capybara', 'capivara'] },
   { key: 'donut',           names: ['donut', 'doughnut', 'rosquinha'] },
   { key: 'mustache',        names: ['hat and mustache', 'mustache hat', 'chapeu e bigode', 'chapeu de bigode', 'mustache', 'moustache', 'bigode'] },
-  { key: 'game_controller', names: ['game controller', 'video game controller', 'controle de videogame', 'controle de video game', 'gamepad', 'controller', 'controle'] },
+  { key: 'piranhas',        names: ['piranhas', 'piranha', 'shark', 'tubarao', 'great white shark'] },
+  { key: 'bow_arrow',       names: ['lion', 'leao', 'bow and arrow', 'bow arrow', 'arco e flecha', 'arco', 'flecha', 'cupid', 'cupido', 'archer', 'arqueiro'] },
   { key: 'galaxy',          names: ['galaxy', 'galaxia'] }
 ];
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
@@ -147,12 +148,12 @@ function setStatus(state, message) {
 const DEMO_NAMES = {
   rose: 'Rosa', gg: 'GG', heart_hands: 'Mãos fazendo coração',
   mini_dino: 'Mini Dino', capybara: 'Capivara', donut: 'Donut',
-  mustache: 'Chapéu e Bigode', game_controller: 'Controle de Videogame',
+  mustache: 'Chapéu e Bigode', piranhas: 'Tubarão (piranhas)', bow_arrow: 'Leão (arco e flecha)',
   galaxy: 'Galáxia', other: 'Presente'
 };
 const DEMO_COINS = {
   rose: 1, gg: 1, heart_hands: 5, mini_dino: 10, capybara: 30,
-  donut: 30, mustache: 99, game_controller: 100, galaxy: 1000, other: 1
+  donut: 30, mustache: 99, piranhas: 500, bow_arrow: 29999, galaxy: 1000, other: 1
 };
 function demoGiftEvent(gift, from) {
   const key = DEMO_NAMES[gift] ? gift : giftKeyOf(gift);

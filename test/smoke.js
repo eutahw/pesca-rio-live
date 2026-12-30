@@ -130,6 +130,17 @@ async function main() {
       jsText.includes('if (dpad(4)) speed *= 0.42;') && jsText.includes('if (dpad(5)) speed *= 1.85;'));
     check('controle não briga com o toque: arrastar na tela tem prioridade',
       jsText.includes('if (!dragging && (mx !== 0 || my !== 0 || depth !== 0))'));
+    check('painel de teste escondido: sem botão visível, gesto secreto do dono',
+      !html.includes('id="btn-teste"') && html.includes('id="canto-secreto"') &&
+      jsText.includes('GESTO DO DONO: segurar o canto superior esquerdo') &&
+      jsText.includes('Select+Start'));
+    check('lista discreta de presentes no canto, semi-transparente',
+      html.includes('id="presentes-guia"') && css.includes('#presentes-guia {') &&
+      css.includes('opacity: .86') && css.includes('body.paisagem #presentes-guia'));
+    check('desempenho: cenário estático em cache e DPR limitado',
+      jsText.includes('function ensureBackground(now)') &&
+      jsText.includes('ctx.drawImage(bgCanvas, 0, 0)') &&
+      jsText.includes('Math.sqrt(1350000') && jsText.includes('MAX_PARTICLES'));
     check('mini-guia do controle é discreto nas duas orientações',
       css.includes('#controle-guia {') && css.includes('body.paisagem #controle-guia'));
 

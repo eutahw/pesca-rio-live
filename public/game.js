@@ -113,6 +113,8 @@ const game = {
   hurricaneUntil: 0,     // chapéu e bigode: FURACÃO leva os peixes por 20s
   bowUntil: 0,           // Super GG: arco e flecha por 20s (mirar e atirar)
   fastUntil: 0,          // Amo você: peixes mais rápidos por 10s
+  basketShieldUntil: 0,  // Bengala Doce: cesto protegido por 7s (macaco/pássaros não roubam)
+  lastShieldBlockAt: 0,  // anti-spam do aviso de bloqueio do escudo
   bowCooldownUntil: 0,   // intervalo entre flechadas
   piranhasUntil: 0,      // corgi: piranhas misturadas por 15s
   murkyUntil: 0,         // coqueiro: água turva por 30s
@@ -405,6 +407,7 @@ function startRound() {
   // na rodada nova. Por isso aqui NÃO mexemos em activeEffects, giftQueue,
   // game.chaos/chaosInvasionUntil/chaosCount/chaosBeast nem nos prazos dos
   // efeitos (galaxyUntil, scareUntil, hurricaneUntil, bowUntil, fastUntil,
+  // basketShieldUntil,
   // piranhasUntil, murkyUntil, waterDropUntil, hurricaneUntil) e nas
   // criaturas em cena (birds, miniDino, capybara, donutAnim, monkeys,
   // otter, hurricane, chaosAnimals, arrows e piranhas): tudo continua.
@@ -624,7 +627,8 @@ els.puxa.addEventListener('pointerdown', (e) => { e.preventDefault(); pull(); })
 
 // ------------------------------------------------------------------ presentes
 // Sistema oficial de presentes (definido pelo Tahw):
-//   ✨ GG 1 ajuda · 🫶 Heart Me 1 ajuda (lontra traz peixe raro) ·
+//   ✨ GG 1 ajuda · 🍬 Bengala Doce 1 ajuda (cesto protegido 7s) ·
+//   🫶 Heart Me 1 ajuda (lontra traz peixe raro) ·
 //   🧴 Perfume 20 ajuda (+5s) · 🦫 Capivara 30 ajuda
 //   🌹 Rosa 1 (macaco rouba 2 peixes) · 💖 Amo você 1 ·
 //   🫰 Mãos coração 5 · 🦖 Mini Dino 10 · 🍩 Donut 30 ·
@@ -649,6 +653,8 @@ const GIFT_DEFS = {
                      effect: 'Macaco roubando peixes', sub: 'Um MACACO desceu e vai roubar 2 peixes do cesto! Toque nele pra espantar!' },
   gg:              { label: 'um GG', icon: '✨', img: 'img/gg.png', coins: 1, side: 'ajuda', rank: 10, durationMs: 3000,
                      effect: 'Peixe extra no cesto', sub: 'Um peixe extra caiu direto no cesto!' },
+  candy_cane:      { label: 'uma BENGALA DOCE', icon: '🍬', coins: 1, side: 'ajuda', rank: 10, durationMs: 7000,
+                     effect: 'Cesto protegido', sub: 'Escudo no cesto por 7s: macaco e pássaros não roubam nada!' },
   love_you:        { label: 'um AMO VOCÊ', icon: '💖', coins: 1, side: 'atrapalha', rank: 10, durationMs: 10000,
                      effect: 'Peixes mais rápidos', sub: 'Os peixes ficaram mais RÁPIDOS por 10s: difícil de pescar!' },
   heart_me:        { label: 'um HEART ME', icon: '🫶', img: 'img/heart_me.png', coins: 1, side: 'ajuda', rank: 50, durationMs: 7000,
@@ -689,7 +695,7 @@ function giftIconHTML(def) {
 // ------------------------------------------------------------------ herói x vilão
 // Ranking da rodada: quem mais AJUDOU (herói) e quem mais ATRAPALHOU
 // (vilão), mostrado na tela de fim com nome + fotinha redonda do TikTok.
-// Pontuação: cada presente vale um peso pelo efeito (def.rank: GG 10,
+// Pontuação: cada presente vale um peso pelo efeito (def.rank: GG 10, bengala doce 10,
 // perfume 20, heart me 50, capivara 60 × ajuda; rosa 10, amo você 10,
 // mini dino 20, mãos coração 25, donut 30, chapéu 50, super GG 60,
 // coqueiro 70, corgi 80, galáxia 100 × atrapalha). Cada presente do
@@ -860,6 +866,14 @@ function startGiftEffect(item) {
     // (Combo de GG: cada um entra em sequência, um peixe por vez.)
     const type = ['lambari', 'piau', 'piau', 'tucunare'][Math.floor(Math.random() * 4)];
     addFishToBasket(type, 'GG!');
+  } else if (item.key === 'candy_cane') {
+    // Bengala Doce: escudo no cesto por 7s — macaco (rosa) e pássaros
+    // (mãos coração) batem no escudo e não roubam/comem nada.
+    game.basketShieldUntil = Math.max(game.basketShieldUntil, now + def.durationMs);
+    addFloater(BASKET_POS.x, BASKET_POS.y - 104, '🍬 CESTO PROTEGIDO! 7s', '#a8f0ff');
+    sparkle(BASKET_POS.x, BASKET_POS.y - 40, 24, '#a8f0ff');
+    game.react = { kind: 'feliz', until: now + 1800 };
+    if (navigator.vibrate) navigator.vibrate([40, 40, 80]);
   } else if (item.key === 'love_you') {
     // Amo você: peixes mais rápidos por 10s, difícil de pescar.
     game.fastUntil = Math.max(game.fastUntil, now + def.durationMs);
@@ -990,6 +1004,21 @@ function renderEffectsPanel() {
   }
 }
 
+// ------------------------------------------------------------------ escudo do cesto
+// Bengala Doce (1): protege o cesto por 7 segundos. Enquanto o escudo
+// estiver ativo, macaco (rosa) e pássaros (mãos coração) NÃO roubam nem
+// comem peixes do cesto — batem na bolha e vão embora de mãos vazias.
+function basketProtected(now) {
+  return (now == null ? performance.now() : now) < game.basketShieldUntil;
+}
+function shieldBlockFloater(text) {
+  const now = performance.now();
+  if (now - game.lastShieldBlockAt < 1200) return; // um aviso por vez
+  game.lastShieldBlockAt = now;
+  addFloater(BASKET_POS.x, BASKET_POS.y - 104, text, '#a8f0ff');
+  sparkle(BASKET_POS.x, BASKET_POS.y - 48, 14, '#a8f0ff');
+}
+
 // ------------------------------------------------------------------ macaco
 // Rosa (1) agora atrapalha: o macaco desce de cipó até o cesto e rouba
 // 2 peixes, descontando exatamente os pontos deles. Tocar nele (ou
@@ -1037,7 +1066,10 @@ function updateMonkeys(dt) {
       m.y += (ty - m.y) * Math.min(1, dt * 3.4) + Math.sin(performance.now() / 160 + m.x) * 0.8;
       if (Math.abs(m.y - ty) < 14 && Math.abs(m.x - tx) < 18) {
         m.phase = 'grab'; m.t = 0;
-        if (game.playing && game.basket > 0) {
+        if (game.playing && basketProtected()) {
+          shieldBlockFloater('🍬 Escudo! O macaco não roubou nada!');
+          sfx.monkey();
+        } else if (game.playing && game.basket > 0) {
           const take = Math.min(2, game.basket);
           m.stolen = game.basketFish.splice(-take);
           const stolenPoints = m.stolen.reduce((sum, v) => sum + v, 0);
@@ -1294,7 +1326,10 @@ function updateBirds(dt) {
       b.y += (b.targetY - b.y) * Math.min(1, dt * 5.2) + Math.sin(now / 90 + b.targetX) * 0.7;
       if (k >= 1 && Math.abs(b.y - b.targetY) < 16) {
         b.phase = 'eat'; b.t = 0;
-        if (game.playing && game.basket > 0) {
+        if (game.playing && basketProtected()) {
+          shieldBlockFloater('🍬 Escudo! Os pássaros não comeram nada!');
+          sfx.bird();
+        } else if (game.playing && game.basket > 0) {
           const eatenFish = game.basketFish.splice(-1);
           const eatenPoints = eatenFish.reduce((sum, p) => sum + p, 0);
           game.basket -= 1;
@@ -3001,6 +3036,48 @@ function drawBasket(now) {
   ctx.restore();
 }
 
+function drawBasketShield(now) {
+  if (!basketProtected(now)) return;
+  const { x, y } = BASKET_POS;
+  const secs = Math.max(1, Math.ceil((game.basketShieldUntil - now) / 1000));
+  const pulse = 1 + Math.sin(now / 180) * 0.045;
+  ctx.save();
+  ctx.translate(x, y - 18);
+  ctx.scale(pulse, pulse);
+  // bolha do escudo sobre o cesto
+  const g = ctx.createRadialGradient(-18, -34, 8, 0, 0, 78);
+  g.addColorStop(0, 'rgba(200,245,255,.34)');
+  g.addColorStop(0.72, 'rgba(110,210,255,.16)');
+  g.addColorStop(1, 'rgba(110,210,255,.03)');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.ellipse(0, 0, 66, 62, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(168,240,255,.92)';
+  ctx.lineWidth = 3.2;
+  ctx.setLineDash([10, 7]);
+  ctx.lineDashOffset = -now / 28;
+  ctx.beginPath(); ctx.ellipse(0, 0, 66, 62, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.setLineDash([]);
+  // brilho na bolha
+  ctx.strokeStyle = 'rgba(255,255,255,.75)';
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(0, 0, 54, Math.PI * 1.12, Math.PI * 1.48); ctx.stroke();
+  // bengala doce + contagem do escudo
+  ctx.font = '700 17px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const label = '🍬 ' + secs + 's';
+  const w = ctx.measureText(label).width + 18;
+  ctx.fillStyle = 'rgba(7,51,46,.78)';
+  rr(-w / 2, -88, w, 26, 13); ctx.fill();
+  ctx.strokeStyle = 'rgba(168,240,255,.85)';
+  ctx.lineWidth = 1.6;
+  rr(-w / 2, -88, w, 26, 13); ctx.stroke();
+  ctx.fillStyle = '#dff7ff';
+  ctx.fillText(label, 0, -74);
+  ctx.restore();
+}
+
 function drawBirds(now) {
   for (const b of birds) {
     if (b.t < 0) continue;
@@ -4246,6 +4323,7 @@ function draw(now) {
   drawRodAndLure(now, hand);
   drawBirds(now);
   drawMonkeys(now);
+  drawBasketShield(now); // escudo da bengala doce por cima dos ladrões
   drawRainAndMud(now); // coqueiro: chuva forte + lama nas bordas (30s)
 
   // pétalas de rosa

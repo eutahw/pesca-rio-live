@@ -344,7 +344,7 @@ body.paisagem #fim .cartao { max-width: 520px; }
 #presentes-guia b { color: #fff8ec; }
 @keyframes guia-sobe {
   from { transform: translateY(0); }
-  to { transform: translateY(calc(var(--guia-item) * -15)); } /* 15 presentes, depois repete */
+  to { transform: translateY(calc(var(--guia-item) * -16)); } /* 16 presentes, depois repete */
 }
 @keyframes guia-entra { from { opacity: 0; transform: translateX(-12px); } to { opacity: .86; transform: none; } }
 @media (prefers-reduced-motion: reduce) {

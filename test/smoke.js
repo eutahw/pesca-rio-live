@@ -9,6 +9,7 @@
  */
 const { spawn } = require('child_process');
 const path = require('path');
+const fs = require('fs');
 const WebSocket = require('ws');
 
 const PORT = 3217;
@@ -65,12 +66,18 @@ async function main() {
       jsText.includes('const GIFT_DEFS = {') &&
       jsText.includes("heart_hands:     { label: 'MÃOS FAZENDO CORAÇÃO', icon: '🫰', coins: 5") &&
       jsText.includes("perfume:         { label: 'um PERFUME', icon: '🧴', coins: 20") &&
-      jsText.includes("coconut_tree:    { label: 'um COQUEIRO', icon: '🌴', coins: 199, durationMs: 30000") &&
+      jsText.includes("coconut_tree:    { label: 'um COQUEIRO', icon: '🌴', img: 'img/coconut_tree.png', coins: 199, durationMs: 30000") &&
       jsText.includes("piranhas:        { label: 'um CORGI', icon: '🐶', coins: 299, durationMs: 15000") &&
       jsText.includes("super_gg:        { label: 'um SUPER GG', icon: '🏹', coins: 100, durationMs: 20000") &&
       jsText.includes("love_you:        { label: 'um AMO VOCÊ', icon: '💖', coins: 1, durationMs: 5000") &&
-      jsText.includes("heart_me:        { label: 'um HEART ME', icon: '🫶', coins: 1, durationMs: 20000") &&
-      jsText.includes("galaxy:          { label: 'uma GALÁXIA', icon: '🌌', coins: 1000"));
+      jsText.includes("heart_me:        { label: 'um HEART ME', icon: '🫶', img: 'img/heart_me.png', coins: 1, durationMs: 20000") &&
+      jsText.includes("galaxy:          { label: 'uma GALÁXIA', icon: '🌌', img: 'img/galaxy.png', coins: 1000"));
+    check('figuras dos presentes em PNG existem e são usadas',
+      ['galaxy', 'mustache', 'mini_dino', 'coconut_tree', 'heart_me'].every((n) =>
+        fs.existsSync(path.join(__dirname, '..', 'public', 'img', n + '.png')) &&
+        jsText.includes("img: 'img/" + n + ".png'") &&
+        html.includes('src="img/' + n + '.png"')) &&
+      jsText.includes('function giftIconHTML'));
     check('controle invertido foi removido do sistema',
       !jsText.includes('game_controller') && !jsText.includes('invertUntil') &&
       !jsText.includes('invertPoint') && !html.includes('data-presente="game_controller"'));

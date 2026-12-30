@@ -11,7 +11,7 @@ do celular.
   biblioteca `tiktok-live-connector` — sem login e sem senha, só o `@` da conta.
 - Cada presente vira um efeito, com o nome de quem mandou na tela:
   - **Rosa** — chama um Dourado de 100 pontos nadando rumo à isca.
-  - **Coqueiro** — cai coco na água e chama cardume médio.
+  - **Coqueiro** — sabotagem: coco cai perto da isca e espanta os peixes de perto por ~3s.
   - **Ilha** — abre um ponto dourado no rio: peixe raro vale **×5**.
   - **Galáxia** — sabotagem: cai uma **noite escura** de céu estrelado
     por **10 segundos** e **só a isca brilha** (halo de luz), dificultando

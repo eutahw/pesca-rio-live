@@ -64,13 +64,13 @@ async function main() {
       jsText.includes('basketFish: []') && jsText.includes('game.basketFish.push(points)'));
     check('sistema oficial: presentes com moedas e durações definidos',
       jsText.includes('const GIFT_DEFS = {') &&
-      jsText.includes("heart_hands:     { label: 'MÃOS FAZENDO CORAÇÃO', icon: '🫰', coins: 5") &&
-      jsText.includes("perfume:         { label: 'um PERFUME', icon: '🧴', coins: 20") &&
-      jsText.includes("coconut_tree:    { label: 'um COQUEIRO', icon: '🌴', img: 'img/coconut_tree.png', coins: 199, durationMs: 30000") &&
-      jsText.includes("piranhas:        { label: 'um CORGI', icon: '🐶', img: 'img/corgi.png', coins: 299, durationMs: 15000") &&
-      jsText.includes("super_gg:        { label: 'um SUPER GG', icon: '🏹', coins: 100, durationMs: 20000") &&
-      jsText.includes("love_you:        { label: 'um AMO VOCÊ', icon: '💖', coins: 1, durationMs: 5000") &&
-      jsText.includes("heart_me:        { label: 'um HEART ME', icon: '🫶', img: 'img/heart_me.png', coins: 1, durationMs: 20000") &&
+      jsText.includes("heart_hands:     { label: 'MÃOS FAZENDO CORAÇÃO', icon: '🫰', coins: 5, side: 'atrapalha', rank: 25") &&
+      jsText.includes("perfume:         { label: 'um PERFUME', icon: '🧴', coins: 20, side: 'ajuda', rank: 20") &&
+      jsText.includes("coconut_tree:    { label: 'um COQUEIRO', icon: '🌴', img: 'img/coconut_tree.png', coins: 199, side: 'atrapalha', rank: 70, durationMs: 30000") &&
+      jsText.includes("piranhas:        { label: 'um CORGI', icon: '🐶', img: 'img/corgi.png', coins: 299, side: 'atrapalha', rank: 80, durationMs: 15000") &&
+      jsText.includes("super_gg:        { label: 'um SUPER GG', icon: '🏹', coins: 100, side: 'atrapalha', rank: 60, durationMs: 20000") &&
+      jsText.includes("love_you:        { label: 'um AMO VOCÊ', icon: '💖', coins: 1, side: 'atrapalha', rank: 10, durationMs: 5000") &&
+      jsText.includes("heart_me:        { label: 'um HEART ME', icon: '🫶', img: 'img/heart_me.png', coins: 1, side: 'ajuda', rank: 50, durationMs: 20000") &&
       jsText.includes("galaxy:          { label: 'uma GALÁXIA', icon: '🌌', img: 'img/galaxy.png', coins: 1000"));
     check('figuras dos presentes em PNG existem e são usadas',
       ['galaxy', 'mustache', 'mini_dino', 'coconut_tree', 'heart_me', 'rose', 'gg', 'capybara', 'donut', 'corgi'].every((n) =>
@@ -382,6 +382,48 @@ async function main() {
         JSON.stringify(json.event));
       await sleep(60);
     }
+
+
+    // Herói x vilão: servidor repassa fotinha (avatar) e @ de quem mandou
+    const demoAvatar = await fetch(BASE + '/api/demo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ gift: 'galaxy', from: 'Peco', avatar: 'https://exemplo.com/foto.jpg' })
+    });
+    const demoAvatarJson = await demoAvatar.json();
+    await sleep(250);
+    check('presente carrega a fotinha (avatar https) de quem mandou',
+      demoAvatar.ok && demoAvatarJson.event.avatar === 'https://exemplo.com/foto.jpg' &&
+      messages.some((m) => m.type === 'gift' && m.from === 'Peco' && m.avatar === 'https://exemplo.com/foto.jpg'));
+    const demoBadAvatar = await fetch(BASE + '/api/demo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ gift: 'rose', from: 'Yara', avatar: 'javascript:alert(1)' })
+    });
+    const demoBadAvatarJson = await demoBadAvatar.json();
+    check('avatar que não é https é descartado (vira inicial do nome)',
+      demoBadAvatar.ok && demoBadAvatarJson.event.avatar === null);
+    const serverText = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+    check('servidor lê profilePictureUrl do evento do TikTok e repassa no WebSocket',
+      serverText.includes('function avatarOf(data)') &&
+      serverText.includes('data.profilePictureUrl') &&
+      serverText.includes('avatar: avatarOf(data)') &&
+      serverText.includes('uniqueId: uniqueIdOf(data)'));
+    check('fim de rodada: herói x vilão com fotinha em círculo e mini ranking com linha no meio',
+      html.includes('id="fim-ranking"') &&
+      jsText.includes('function renderEndRanking()') &&
+      jsText.includes('HERÓI da rodada') && jsText.includes('VILÃO da rodada') &&
+      jsText.includes('Quem mais ajudou') && jsText.includes('Quem mais atrapalhou') &&
+      jsText.includes('rank-linha') &&
+      jsText.includes("side: 'ajuda', rank: 60") && jsText.includes("side: 'atrapalha', rank: 100") &&
+      jsText.includes('rankGift(item)') &&
+      jsText.includes('roundRanking = new Map()') &&
+      jsText.includes('function avatarHTML(person, cls)'));
+    const cssText = fs.readFileSync(path.join(__dirname, '..', 'public', 'style.css'), 'utf8');
+    check('fotinha redonda (border-radius 50%) no herói/vilão e no ranking',
+      cssText.includes('.avatar-redondo') && cssText.includes('border-radius: 50%') &&
+      cssText.includes('.hv-avatar') && cssText.includes('.rank-avatar') &&
+      cssText.includes('.rank-linha'));
 
     ws.close();
   } finally {

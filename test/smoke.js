@@ -92,6 +92,27 @@ async function main() {
       !jsText.includes('Vara dourada') &&
       !jsText.includes('Chuva de peixe dourado'));
 
+    check('jogo funciona vertical e horizontal, virando com o celular',
+      jsText.includes('function computeLayout(landscape, aspect)') &&
+      jsText.includes('function remapEntities(oldW, oldH)') &&
+      jsText.includes("window.addEventListener('orientationchange'") &&
+      jsText.includes("document.body.classList.toggle('paisagem', landscape)"));
+    check('paisagem tem rio largo e mais peixes visíveis',
+      jsText.includes('L.ambientFish = 11') &&
+      jsText.includes('W = clamp(Math.round(H * aspect), 720, 1500)'));
+    const css = await (await fetch(BASE + '/style.css')).text();
+    check('palco preenche a tela toda nas duas orientações, sem faixas',
+      css.includes('width: 100dvw;') && css.includes('height: 100dvh;') &&
+      css.includes('position: fixed;') && !css.includes('calc(100dvh * 9 / 16)'));
+    check('retrato adapta a altura do mundo à tela real, sem esticar',
+      jsText.includes('H = clamp(Math.round(W / aspect), 700, 1300)'));
+    check('PESCAR entra em tela cheia e botão de tela cheia continua',
+      jsText.includes('function enterFullscreen()') &&
+      jsText.includes('el.requestFullscreen()') &&
+      html.includes('id="btn-tela"'));
+    check('CSS da paisagem rearranja a interface sem cobrir o rio',
+      css.includes('body.paisagem #puxa') && css.includes('body.paisagem #painel-teste'));
+
     const notFound = await fetch(BASE + '/nao-existe.txt');
     check('arquivo inexistente responde 404', notFound.status === 404);
     const traversal = await fetch(BASE + '/../server.js');

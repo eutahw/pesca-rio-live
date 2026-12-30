@@ -182,12 +182,12 @@ async function main() {
       !jsText.includes('devolveu todo mundo') &&
       html.includes('nave desce, abduz tudo por 20s e devolve só o pescador, sem o cesto!') &&
       !html.includes('CUTSCENE'));
-    check('nave usa a arte do corgi pilotando sobre o rio',
-      fs.existsSync(path.join(__dirname, '..', 'public', 'img', 'corgi_nave.jpg')) &&
-      jsText.includes("corgiNaveImg.src = 'img/corgi_nave.jpg'") &&
-      jsText.includes('corgiNaveCanvas') &&
-      jsText.includes('ctx.drawImage(corgiNaveCanvas') &&
-      html.includes('<link rel="preload" as="image" href="img/corgi_nave.jpg">'));
+    check('nave é PNG recortada: só nave + corgi, sem fundo espacial',
+      fs.existsSync(path.join(__dirname, '..', 'public', 'img', 'corgi_nave.png')) &&
+      jsText.includes("corgiNaveImg.src = 'img/corgi_nave.png'") &&
+      !jsText.includes('corgi_nave.jpg') && !jsText.includes('corgiNaveCanvas') &&
+      jsText.includes('ctx.drawImage(corgiNaveImg,') &&
+      html.includes('<link rel="preload" as="image" href="img/corgi_nave.png">'));
     check('personagem principal é a arte nova do pescador (fundo recortado)',
       fs.existsSync(path.join(__dirname, '..', 'public', 'img', 'pescador.png')) &&
       jsText.includes("pescadorImg.src = 'img/pescador.png'") &&
@@ -214,6 +214,17 @@ async function main() {
       jsText.includes("setFisherExpression(isRecord || game.score >= 300 ? 'festa'") &&
       jsText.includes("react === 'raiva'") && jsText.includes("react === 'panico'") &&
       jsText.includes("react === 'surpresa'") && jsText.includes("react === 'aliviado'"));
+    check('rosto da arte nova: pupilas seguem o anzol, pisca e boca/sobrancelha por expressão',
+      jsText.includes('const PESCADOR_ROSTO = {') &&
+      jsText.includes('function drawPescadorFace(now, react, width, height)') &&
+      jsText.includes('drawPescadorFace(now, react, width, height); // olhos/boca/sobrancelhas sobre a arte') &&
+      jsText.includes('const olharX = clamp(fisherLook.x, -2.7, 2.7) / 2.7;') &&
+      jsText.includes('const px = cx + olharX * rx * 0.34, py = cy + olharY * ry * 0.30;') &&
+      jsText.includes('const cicloPiscada = now % 3400;') &&
+      jsText.includes("if (react === 'panico') bocaAberta(0.016, 0.026, true); // grito de pânico") &&
+      jsText.includes("else if (react === 'surpresa') bocaAberta(0.010, 0.014, false); // boca em O") &&
+      jsText.includes('// dentes cerrados') &&
+      jsText.includes('const pontaDentro = react === \'raiva\' ? 0.010'));
     check('banner da rosa desce pra não tampar o macaco',
       jsText.includes('awayFromMonkey: item.key === \'rose\'') &&
       jsText.includes('awayFromMonkey: key === \'rose\'') &&
@@ -332,13 +343,14 @@ async function main() {
     check('CSS da paisagem rearranja a interface sem cobrir o rio',
       css.includes('body.paisagem #puxa') && css.includes('body.paisagem #painel-teste'));
 
-    check('controle Bluetooth: página tem mini-guia e dica na tela inicial',
-      html.includes('id="controle-guia"') && html.includes('id="controle-dica"') &&
-      html.includes('controle Bluetooth'));
-    check('controle Bluetooth conecta e mostra nome + guia dos botões',
+    check('sem guia/aviso de controle na tela (suporte continua)',
+      !html.includes('id="controle-guia"') && !html.includes('id="controle-dica"') &&
+      !css.includes('#controle-guia') && !css.includes('#controle-dica') &&
+      !jsText.includes('PAD_GUIDE') && !jsText.includes('padShowGuide') &&
+      !jsText.includes('Controle conectado:'));
+    check('controle Bluetooth continua funcionando sem texto na tela',
       jsText.includes("window.addEventListener('gamepadconnected'") &&
       jsText.includes("window.addEventListener('gamepaddisconnected'") &&
-      jsText.includes("'🎮 Controle conectado: '") &&
       jsText.includes('function pollGamepad(dt)') && jsText.includes('pollGamepad(dt);'));
     check('controle: analógico/D-pad move a isca, A/X puxa, B fecha o teste',
       jsText.includes('padAxis(pad.axes[0])') && jsText.includes('mx += dpad(15) - dpad(14)') &&
@@ -380,8 +392,6 @@ async function main() {
       jsText.includes('function ensureBackground(now)') &&
       jsText.includes('ctx.drawImage(bgCanvas, shakeX * scaleX - 10, shakeY * scaleY - 10,') &&
       jsText.includes('Math.sqrt(1350000') && jsText.includes('MAX_PARTICLES'));
-    check('mini-guia do controle é discreto nas duas orientações',
-      css.includes('#controle-guia {') && css.includes('body.paisagem #controle-guia'));
 
     const notFound = await fetch(BASE + '/nao-existe.txt');
     check('arquivo inexistente responde 404', notFound.status === 404);

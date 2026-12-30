@@ -70,8 +70,7 @@ body {
   max-width: min(320px, calc(100dvw - 110px));
   background: rgba(4,33,29,.82); border: 1.5px solid rgba(242,200,121,.65);
   color: #ffe3ae; border-radius: 12px; padding: 7px 11px;
-  font-size: 12px; font-weight: 600; line-height: 1.45;
-  backdrop-filter: blur(3px); box-shadow: 0 4px 12px rgba(0,0,0,.35);
+  font-size: 12px; font-weight: 600; line-height: 1.45; box-shadow: 0 4px 12px rgba(0,0,0,.35);
   animation: banner-entra .35s cubic-bezier(.2,1.6,.4,1);
 }
 #controle-guia strong { color: #fff3d6; }
@@ -101,7 +100,7 @@ body {
 
 /* ---------- Painel de teste ---------- */
 #painel-teste {
-  position: absolute; left: 10px; right: 84px; bottom: 25%; z-index: 8;
+  position: absolute; left: 10px; right: 84px; bottom: 25%; z-index: 12;
   background: linear-gradient(180deg, rgba(46,26,12,.96), rgba(28,15,7,.96));
   border: 2px solid #b5793a; border-radius: 16px; padding: 12px;
   box-shadow: 0 12px 32px rgba(0,0,0,.55);
@@ -175,15 +174,14 @@ body {
   background: linear-gradient(180deg, rgba(74,44,20,.92), rgba(40,23,10,.92));
   border-color: #d9a441;
   box-shadow: 0 5px 14px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,226,170,.5), inset 0 -8px 14px rgba(0,0,0,.28);
-  backdrop-filter: blur(2px);
 }
-#status-linha { backdrop-filter: blur(3px); box-shadow: 0 4px 12px rgba(0,0,0,.35); }
+#status-linha { box-shadow: 0 4px 12px rgba(0,0,0,.35); }
 #banner {
   background: linear-gradient(180deg, rgba(158,44,22,.96), rgba(104,24,12,.96));
   box-shadow: 0 12px 30px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,230,180,.55);
 }
-.efeito-chip { backdrop-filter: blur(3px); box-shadow: 0 4px 10px rgba(0,0,0,.35); }
-#controles button { backdrop-filter: blur(3px); box-shadow: 0 4px 12px rgba(0,0,0,.35); transition: transform .12s ease, background .12s ease; }
+.efeito-chip { box-shadow: 0 4px 10px rgba(0,0,0,.35); }
+#controles button { box-shadow: 0 4px 12px rgba(0,0,0,.35); transition: transform .12s ease, background .12s ease; }
 #controles button:hover { background: rgba(10,64,56,.9); }
 .cartao {
   position: relative;
@@ -209,7 +207,7 @@ body {
 #btn-pescar:hover, #btn-de-novo:hover { filter: brightness(1.07); }
 .grade-presentes button { box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 4px 10px rgba(0,0,0,.3); transition: transform .1s ease, filter .1s ease; }
 .grade-presentes button:hover { filter: brightness(1.12); }
-#painel-teste { backdrop-filter: blur(3px); }
+#painel-teste { }
 
 /* Presentes agrupados como na versão do chat: ajudam x atrapalham */
 .grupo-presentes { font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; margin: 10px 0 6px; }
@@ -286,3 +284,39 @@ body.paisagem #btn-pescar, body.paisagem #btn-de-novo {
   font-size: clamp(20px, 5.5dvh, 28px); padding: 12px; width: min(440px, 100%); margin: 0 auto; display: block;
 }
 body.paisagem #fim .cartao { max-width: 520px; }
+
+/* ---------- Lista de presentes no canto (discreta, semi-transparente) ---------- */
+#presentes-guia {
+  position: absolute; left: 10px; top: 118px; z-index: 4; pointer-events: none;
+  width: 196px; padding: 8px 10px 9px; border-radius: 14px;
+  background: linear-gradient(180deg, rgba(4,33,29,.46), rgba(4,33,29,.38));
+  border: 1px solid rgba(242,200,121,.34);
+  box-shadow: 0 6px 18px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,230,180,.16);
+  color: rgba(255,243,214,.92); opacity: .86;
+  font-size: 11px; line-height: 1.5; text-shadow: 0 1px 3px rgba(0,0,0,.75);
+  animation: guia-entra .7s cubic-bezier(.2,1.2,.4,1) both;
+}
+#presentes-guia strong { display: block; font-size: 11.5px; letter-spacing: .05em; color: #ffe3ae; margin-bottom: 3px; }
+#presentes-guia ul { list-style: none; }
+#presentes-guia b { color: #fff8ec; }
+@keyframes guia-entra { from { opacity: 0; transform: translateX(-12px); } to { opacity: .86; transform: none; } }
+/* chips de efeito descem pra não ficar atrás da lista no retrato */
+#efeitos-ativos { top: min(46%, 392px); }
+/* zona invisível do gesto secreto: canto superior esquerdo */
+#canto-secreto {
+  position: absolute; left: 0; top: 0; width: 76px; height: 76px;
+  z-index: 11; background: transparent; touch-action: none;
+}
+/* banner sai suave também (classe ligada pelo jogo) */
+#banner.saindo { transition: opacity .38s ease, transform .38s ease; opacity: 0; transform: translateY(-10px) scale(.97); }
+#puxa { transition: filter .15s ease; }
+body.paisagem #presentes-guia {
+  left: auto; right: 12px; top: 60px; width: 248px;
+  font-size: 11.5px; line-height: 1.52; padding: 8px 12px 9px;
+}
+body.paisagem #banner { right: 272px; }
+body.paisagem #efeitos-ativos { top: 58px; }
+@media (max-height: 560px) and (orientation: landscape) {
+  body.paisagem #presentes-guia { top: 54px; font-size: 10.5px; line-height: 1.42; width: 232px; }
+  body.paisagem #banner { right: 256px; }
+}

@@ -327,7 +327,8 @@ async function connectTikTok() {
     broadcast({ type: 'like', from: userNameOf(data), count: Number(data.likeCount || 1) });
   });
   connection.on(WebcastEvent.FOLLOW, (data) => {
-    if (mine()) broadcast({ type: 'follow', from: userNameOf(data) });
+    if (mine()) broadcast({ type: 'follow', from: userNameOf(data),
+      avatar: avatarOf(data), uniqueId: uniqueIdOf(data) });
   });
   connection.on(WebcastEvent.SHARE, (data) => {
     if (mine()) broadcast({ type: 'share', from: userNameOf(data) });

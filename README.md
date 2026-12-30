@@ -78,7 +78,11 @@ do celular.
   GG 60, coqueiro 70, corgi/nave 90, galáxia 100), com **cada presente do combo
   contando separado**, um de cada vez, quando o efeito dispara na rodada. A fotinha vem do
   `profilePictureUrl` do evento, repassado pelo servidor; sem foto (teste),
-  aparece a inicial do nome num círculo colorido.
+  aparece a inicial do nome num círculo colorido. A mesma **fotinha em
+  círculo aparece na hora do presente**, no banner (foto grande de quem
+  mandou, com a figura do presente como selo no canto, nome e efeito),
+  também no banner de presente na fila e de novo seguidor, e em
+  circulozinho no painel de efeitos ativos/fila.
 - **Caos do Rio**: **todo presente enche o medidor de 3% em 3%** (+3% por
   presente, sem valor diferente por tipo; cada presente do combo enche o
   seu +3% quando dispara), pra não encher tão rápido. A **100%** vem uma **INVASÃO EM BANDO**

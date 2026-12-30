@@ -302,41 +302,223 @@ if (window.visualViewport) window.visualViewport.addEventListener('resize', fitC
 fitCanvas();
 
 // ------------------------------------------------------------------ som
+// Sons gerados por WebAudio, sem arquivo externo (não pesa no carregamento).
+// O navegador só libera áudio depois de um toque/clique: ensureAudio()
+// destrava no primeiro gesto e retoma se o contexto suspender. Tudo passa
+// por um ganho mestre + compressor, pra vários sons juntos não estourarem.
 let audioCtx = null;
+let masterGain = null;
+let noiseBuffer = null;
 let soundOn = true;
-function beep(freq, dur, type, gain, slideTo) {
-  if (!soundOn) return;
+try { soundOn = localStorage.getItem('pescaRioSom') !== 'nao'; } catch (e) {}
+function ensureAudio() {
+  if (!soundOn) return null;
   try {
-    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-    const o = audioCtx.createOscillator();
-    const g = audioCtx.createGain();
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      audioCtx = new AC();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.9;
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -18; comp.ratio.value = 8;
+      masterGain.connect(comp).connect(audioCtx.destination);
+      // ruído branco reaproveitado: splash, chuva, vento, spray, rugido
+      noiseBuffer = audioCtx.createBuffer(1, audioCtx.sampleRate, audioCtx.sampleRate);
+      const data = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  } catch (e) { return null; }
+}
+// Destrava o áudio no primeiro gesto (toque, clique, tecla) e retoma
+// sempre que o navegador suspender o contexto (troca de aba, tela cheia).
+for (const ev of ['pointerdown', 'touchstart', 'keydown', 'click']) {
+  window.addEventListener(ev, () => ensureAudio(), { capture: true, passive: true });
+}
+function tone(freq, dur, type, gain, slideTo, delay) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  try {
+    const t0 = ctx.currentTime + (delay || 0);
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
     o.type = type || 'sine';
-    o.frequency.setValueAtTime(freq, audioCtx.currentTime);
-    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime + dur);
-    g.gain.setValueAtTime(gain || 0.08, audioCtx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
-    o.connect(g).connect(audioCtx.destination);
-    o.start(); o.stop(audioCtx.currentTime + dur);
+    o.frequency.setValueAtTime(Math.max(20, freq), t0);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(gain || 0.1, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    o.connect(g).connect(masterGain);
+    o.start(t0); o.stop(t0 + dur + 0.05);
   } catch (e) { /* sem som, sem problema */ }
 }
+function beep(freq, dur, type, gain, slideTo) { tone(freq, dur, type, gain, slideTo, 0); }
+function noiseHit(dur, filterFreq, gain, slideTo, delay, filterType) {
+  const ctx = ensureAudio();
+  if (!ctx || !noiseBuffer) return;
+  try {
+    const t0 = ctx.currentTime + (delay || 0);
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuffer;
+    src.loop = true;
+    src.playbackRate.value = 0.7 + Math.random() * 0.6;
+    const f = ctx.createBiquadFilter();
+    f.type = filterType || 'lowpass';
+    f.frequency.setValueAtTime(filterFreq, t0);
+    if (slideTo) f.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), t0 + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(gain, t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    src.connect(f).connect(g).connect(masterGain);
+    src.start(t0, Math.random() * 0.5); src.stop(t0 + dur + 0.05);
+  } catch (e) { /* sem som, sem problema */ }
+}
+function notes(list, type, gain, step, delay) {
+  list.forEach((f, i) => tone(f, 0.22, type || 'triangle', gain || 0.11, null, (delay || 0) + i * (step || 0.11)));
+}
+// Loops ambientes (chuva do coqueiro, vento do furacão, zumbido da nave,
+// tambor da invasão): nós criados uma vez, ganho sobe/desce suave.
+const ambientLoops = {};
+function ambientLoop(name, build) {
+  if (ambientLoops[name]) return ambientLoops[name];
+  const ctx = ensureAudio();
+  if (!ctx) return null;
+  try {
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    gain.connect(masterGain);
+    build(ctx, gain);
+    ambientLoops[name] = gain;
+    return gain;
+  } catch (e) { return null; }
+}
+function noiseLoop(ctx, out, type, freq, q) {
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuffer; src.loop = true;
+  const f = ctx.createBiquadFilter();
+  f.type = type; f.frequency.value = freq; f.Q.value = q || 0.6;
+  src.connect(f).connect(out);
+  src.start();
+  return f;
+}
+let ambientKey = '';
+function updateAmbient(now) {
+  const rain = now < game.murkyUntil;
+  const wind = now < game.hurricaneUntil;
+  const ufoOn = !!ufo;
+  const chaos = now < game.chaosInvasionUntil;
+  const key = [rain, wind, ufoOn, chaos, soundOn].join('|');
+  if (key === ambientKey) return;
+  ambientKey = key;
+  if (!soundOn) return;
+  const set = (name, build, target) => {
+    const g = ambientLoop(name, build);
+    if (g && audioCtx) g.gain.setTargetAtTime(target, audioCtx.currentTime, 0.45);
+  };
+  set('chuva', (ctx, out) => noiseLoop(ctx, out, 'lowpass', 1100), rain ? 0.055 : 0);
+  set('vento', (ctx, out) => {
+    const f = noiseLoop(ctx, out, 'bandpass', 480, 1.4);
+    const lfo = ctx.createOscillator(); const lg = ctx.createGain();
+    lfo.frequency.value = 0.23; lg.gain.value = 260;
+    lfo.connect(lg).connect(f.frequency); lfo.start();
+  }, wind ? 0.11 : 0);
+  set('nave', (ctx, out) => {
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = 392;
+    const lfo = ctx.createOscillator(); const lg = ctx.createGain();
+    lfo.frequency.value = 0.7; lg.gain.value = 130;
+    lfo.connect(lg).connect(o.frequency);
+    o.connect(out); o.start(); lfo.start();
+  }, ufoOn ? 0.028 : 0);
+  set('caos', (ctx, out) => {
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = 58;
+    const lfo = ctx.createOscillator(); const lg = ctx.createGain();
+    lfo.type = 'square'; lfo.frequency.value = 2.4; lg.gain.value = 0.5;
+    const pulse = ctx.createGain(); pulse.gain.value = 0.5;
+    lfo.connect(lg).connect(pulse.gain);
+    o.connect(pulse).connect(out); o.start(); lfo.start();
+  }, chaos ? 0.09 : 0);
+}
 const sfx = {
-  bite: () => { beep(880, 0.12, 'square', 0.05, 1320); setTimeout(() => beep(1320, 0.14, 'square', 0.05), 110); },
-  catch: () => { beep(523, 0.14, 'triangle', 0.09); setTimeout(() => beep(784, 0.2, 'triangle', 0.09), 110); },
-  splash: () => beep(300, 0.25, 'sine', 0.06, 90),
-  gift: () => { beep(659, 0.16, 'triangle', 0.08); setTimeout(() => beep(988, 0.22, 'triangle', 0.08), 130); },
-  bird: () => { beep(1560, 0.1, 'sine', 0.05, 1900); setTimeout(() => beep(1900, 0.12, 'sine', 0.045, 1500), 110); },
-  dino: () => beep(160, 0.5, 'sawtooth', 0.08, 70),
-  gator: () => { beep(110, 0.6, 'sawtooth', 0.09, 55); setTimeout(() => beep(90, 0.5, 'sawtooth', 0.08, 48), 220); },
-  donutFall: () => beep(1200, 0.75, 'sine', 0.055, 180),
-  donutSplash: () => { beep(220, 0.45, 'sine', 0.1, 60); setTimeout(() => beep(520, 0.22, 'triangle', 0.07, 240), 90); },
-  galaxy: () => { beep(880, 0.55, 'sine', 0.055, 220); setTimeout(() => beep(1320, 0.7, 'triangle', 0.04, 330), 160); },
-  escape: () => beep(500, 0.3, 'sine', 0.06, 220),
-  bow: () => beep(1400, 0.18, 'sawtooth', 0.045, 500),
-  ufo: () => { beep(1180, 1.1, 'sine', 0.05, 240); setTimeout(() => beep(760, 0.9, 'triangle', 0.045, 1560), 420); setTimeout(() => beep(1560, 0.8, 'sine', 0.035, 520), 980); },
-  monkey: () => { beep(900, 0.09, 'square', 0.05, 1400); setTimeout(() => beep(1200, 0.09, 'square', 0.05, 800), 100); setTimeout(() => beep(1000, 0.12, 'square', 0.05, 1500), 200); },
-  otter: () => { beep(620, 0.14, 'sine', 0.06, 940); setTimeout(() => beep(940, 0.18, 'sine', 0.06, 1240), 130); },
-  hurricane: () => { beep(90, 0.9, 'sawtooth', 0.09, 240); setTimeout(() => beep(140, 0.8, 'sawtooth', 0.07, 60), 350); }
+  click: () => tone(720, 0.07, 'square', 0.05, 980),
+  start: () => { notes([523, 659, 784, 1047], 'triangle', 0.12, 0.09); noiseHit(0.35, 900, 0.05, 300, 0.1); },
+  bite: () => { tone(880, 0.1, 'square', 0.07, 1400); tone(1400, 0.14, 'square', 0.07, null, 0.1); noiseHit(0.22, 1400, 0.07, 500); },
+  pull: (done, needed) => {
+    const base = 360 + done * 130;
+    tone(base, 0.16, 'sawtooth', 0.045, base * 1.7);
+    noiseHit(0.18, 1100, 0.05, 450);
+    if (done >= needed - 1) tone(1180, 0.12, 'triangle', 0.08, 1560, 0.08);
+  },
+  creak: () => tone(190, 0.22, 'sawtooth', 0.035, 300),
+  catch: (points) => {
+    noiseHit(0.3, 1200, 0.09, 350);
+    const p = points || 10;
+    if (p >= 250) { notes([659, 784, 988, 1319, 1568, 2093], 'triangle', 0.13, 0.1); }
+    else if (p >= 100) { notes([587, 880, 1175, 1568], 'triangle', 0.12, 0.09); }
+    else if (p >= 40) { notes([523, 784, 1047], 'triangle', 0.11, 0.09); }
+    else { notes([523, 784], 'triangle', 0.1, 0.1); }
+  },
+  escape: () => { tone(620, 0.32, 'sine', 0.08, 210); noiseHit(0.3, 900, 0.06, 300, 0.05); },
+  splash: () => noiseHit(0.28, 1100, 0.08, 320),
+  gift: () => notes([659, 988], 'triangle', 0.1, 0.12),
+  queue: () => { tone(880, 0.09, 'sine', 0.06); tone(880, 0.09, 'sine', 0.05, null, 0.14); },
+  follow: () => notes([784, 988, 1319], 'sine', 0.09, 0.09),
+  bird: () => { tone(1700, 0.09, 'sine', 0.06, 2200); tone(2100, 0.11, 'sine', 0.055, 1600, 0.1); tone(1850, 0.09, 'sine', 0.05, 2300, 0.21); },
+  dino: () => { tone(150, 0.65, 'sawtooth', 0.13, 62); noiseHit(0.6, 500, 0.1, 160); tone(98, 0.7, 'square', 0.07, 55, 0.08); },
+  gator: (beastKey) => {
+    const base = beastKey === 'onca' ? 240 : beastKey === 'jiboia' ? 320 : 110;
+    tone(base, 0.7, 'sawtooth', 0.12, base * 0.5);
+    tone(base * 0.82, 0.6, 'sawtooth', 0.1, base * 0.42, 0.24);
+    noiseHit(0.8, 600, 0.08, 200);
+  },
+  chaosEnd: () => notes([392, 523, 659], 'triangle', 0.09, 0.12),
+  donutFall: () => tone(1300, 0.8, 'sine', 0.06, 170),
+  donutSplash: () => { noiseHit(0.55, 700, 0.16, 160); tone(180, 0.45, 'sine', 0.12, 55); tone(520, 0.2, 'triangle', 0.07, 240, 0.1); },
+  galaxy: () => { notes([1568, 1319, 1047, 784, 523], 'sine', 0.09, 0.16); tone(262, 1.4, 'sine', 0.05, 196, 0.2); },
+  bow: () => { noiseHit(0.16, 2600, 0.07, 900, 0, 'bandpass'); tone(1500, 0.18, 'sawtooth', 0.04, 420); },
+  bowDraw: () => tone(320, 0.35, 'triangle', 0.08, 760),
+  ufo: () => { tone(1240, 1.2, 'sine', 0.07, 240); tone(760, 1.0, 'triangle', 0.06, 1640, 0.45); tone(1640, 0.9, 'sine', 0.05, 520, 1.05); },
+  monkey: () => { tone(950, 0.08, 'square', 0.07, 1500); tone(1300, 0.08, 'square', 0.07, 850, 0.09); tone(1050, 0.11, 'square', 0.07, 1600, 0.18); },
+  otter: () => { tone(660, 0.13, 'sine', 0.08, 990); tone(990, 0.16, 'sine', 0.08, 1320, 0.12); noiseHit(0.3, 1000, 0.05, 400, 0.05); },
+  hurricane: () => { noiseHit(1.4, 420, 0.16, 1400, 0, 'bandpass'); tone(82, 1.1, 'sawtooth', 0.1, 210); tone(55, 0.8, 'sine', 0.12, 42, 0.25); },
+  hurricaneEnd: () => { noiseHit(0.9, 1200, 0.07, 300, 0, 'bandpass'); notes([523, 659, 784], 'triangle', 0.08, 0.12); },
+  thunder: () => { noiseHit(1.1, 320, 0.17, 90); tone(64, 0.9, 'sine', 0.12, 38, 0.05); },
+  shield: () => { notes([1047, 1319, 1568], 'sine', 0.09, 0.08); tone(2093, 0.35, 'sine', 0.05, null, 0.24); },
+  shieldBlock: () => { tone(1568, 0.14, 'sine', 0.08, 1175); noiseHit(0.12, 2400, 0.04, 1200, 0, 'highpass'); },
+  coin: () => { tone(1319, 0.09, 'square', 0.06); tone(1760, 0.22, 'square', 0.06, null, 0.08); },
+  perfume: () => { noiseHit(0.4, 5200, 0.06, 3000, 0, 'highpass'); notes([988, 1319, 1760], 'sine', 0.08, 0.1); },
+  love: () => notes([784, 988, 1175, 988, 1319], 'sine', 0.09, 0.13),
+  capybara: () => { noiseHit(0.45, 800, 0.1, 260); tone(300, 0.3, 'sine', 0.09, 520, 0.1); },
+  tick: (last) => tone(last ? 1320 : 880, last ? 0.3 : 0.1, 'square', 0.07),
+  endRound: (isRecord) => {
+    // herói: fanfarra maior; vilão: sting menor logo depois
+    notes([523, 659, 784, 1047], 'triangle', 0.13, 0.13);
+    notes([440, 415, 392], 'sawtooth', 0.06, 0.16, 0.55);
+    tone(262, 0.7, 'triangle', 0.1, null, 0.95);
+    if (isRecord) notes([1047, 1319, 1568, 2093], 'triangle', 0.12, 0.1, 1.15);
+  }
 };
+// Um som próprio pra cada presente, tocado quando o efeito dispara.
+function giftSound(key) {
+  if (key === 'rose') sfx.monkey();
+  else if (key === 'gg') { sfx.coin(); sfx.splash(); }
+  else if (key === 'candy_cane') sfx.shield();
+  else if (key === 'love_you') sfx.love();
+  else if (key === 'heart_me') sfx.otter();
+  else if (key === 'heart_hands') sfx.bird();
+  else if (key === 'mini_dino') sfx.dino();
+  else if (key === 'perfume') sfx.perfume();
+  else if (key === 'capybara') sfx.capybara();
+  else if (key === 'donut') sfx.donutFall();
+  else if (key === 'mustache') sfx.hurricane();
+  else if (key === 'super_gg') sfx.bowDraw();
+  else if (key === 'coconut_tree') sfx.thunder();
+  else if (key === 'piranhas') sfx.ufo();
+  else if (key === 'galaxy') sfx.galaxy();
+  else sfx.gift();
+}
 
 // ------------------------------------------------------------------ banner
 let bannerTimer = null;
@@ -422,6 +604,7 @@ function startRound() {
   showBanner('Valendo! Encha o cesto!', padIndex !== null
     ? 'Analógico move a isca, A/X puxa. Puxa com calma: linha esticada arrebenta!'
     : 'Arraste o dedo pra mover a isca. Puxa com calma: linha esticada arrebenta!', 3000);
+  sfx.start();
   updateHud();
 }
 function endRound() {
@@ -439,6 +622,7 @@ function endRound() {
       ? ' Os presentes não acabaram: efeitos, fila e Caos do Rio continuam na próxima rodada!'
       : '');
   renderEndRanking();
+  sfx.endRound(isRecord); // fanfarra do herói + sting do vilão
   els.fim.classList.remove('escondido');
   updateHud();
 }
@@ -484,7 +668,7 @@ function pull() {
   game.tension += diff.tensionPerPull;
   game.rodBend = 1;
   splash(game.lure.x, game.lure.y, 10);
-  beep(420 + game.pullsDone * 160, 0.12, 'triangle', 0.08, 700);
+  sfx.pull(game.pullsDone, game.pullsNeeded);
   if (game.tension >= 100) {
     addFloater(game.lure.x, game.lure.y - 52, 'A linha arrebentou!', '#ff9a7a');
     escapeFish(true);
@@ -520,7 +704,7 @@ function catchFish(fish) {
     '+' + points + ' ' + fish.name,
     fish.golden ? '#ffd98a' : '#eafff2');
   sparkle(game.lure.x, game.lure.y - 10, fish.golden ? 30 : 14);
-  sfx.catch();
+  sfx.catch(points); // splash + plim, mais agudo/festivo quanto mais pontos
   if (navigator.vibrate) navigator.vibrate([40, 40, 80]);
   padRumble(0.5, 0.8, 220); // e comemora na captura
   updateHud();
@@ -592,7 +776,7 @@ function updateArrows(dt) {
       addFloater(hit.x, hit.y - 48, '🏹 +' + points + ' ' + hit.name, hit.golden ? '#ffd98a' : '#eafff2');
       splash(hit.x, hit.y, 20);
       sparkle(hit.x, hit.y - 8, hit.golden ? 30 : 14);
-      sfx.catch();
+      sfx.catch(points);
       if (navigator.vibrate) navigator.vibrate([40, 40, 80]);
       padRumble(0.5, 0.8, 200);
       updateHud();
@@ -601,6 +785,7 @@ function updateArrows(dt) {
     // chegou no alvo ou saiu do rio: splash de erro e some
     if (dist(a.x, a.y, a.tx, a.ty) < 26 || a.x < -40 || a.x > W + 40 || a.y > H + 40 || now - a.born > 1400) {
       splash(clamp(a.x, 20, W - 20), clamp(a.y, L.waterTop + 16, H - 30), 12);
+      sfx.splash();
       arrows.splice(i, 1);
     }
   }
@@ -799,7 +984,7 @@ function applyGift(ev) {
           ? waiting + ' aguardam na fila e disparam um depois do outro, quando o anterior acabar!'
           : 'Entrou na fila (' + giftQueue.length + 'º) e dispara quando abrir vaga!'),
       3200, def.img, { awayFromMonkey: key === 'rose' });
-    sfx.gift();
+    sfx.queue();
   }
   renderEffectsPanel();
 }
@@ -832,7 +1017,7 @@ function startGiftEffect(item) {
   rankGift(item); // herói/vilão: pontua na rodada em que o efeito dispara
   showBanner((def.img ? '' : def.icon + ' ') + item.from + ' mandou ' + def.label + '!',
     def.sub, undefined, def.img, { awayFromMonkey: item.key === 'rose' });
-  sfx.gift();
+  giftSound(item.key); // cada presente tem seu som próprio
   addChaos(CHAOS_PER_GIFT); // 3% por presente — cada um do combo enche o seu
 
   if (item.key === 'rose') {
@@ -895,7 +1080,6 @@ function startGiftEffect(item) {
     game.react = { kind: 'susto', until: now + 2400 };
     splash(game.lure.x, game.lure.y, 24, '#a9824f'); // respingo de lama
     splash(W / 2, L.waterTop + 40, 18, '#c9d8e8');    // chuva batendo no rio
-    sfx.splash();
     if (navigator.vibrate) navigator.vibrate([60, 40, 90]);
   } else if (item.key === 'piranhas') {
     summonCorgiUfo(item.from);
@@ -913,7 +1097,6 @@ function startGiftEffect(item) {
     game.galaxyUntil = Math.max(game.galaxyUntil, now + GALAXY_NIGHT_MS);
     sparkle(W / 2 - 40, H * 0.24, 28, '#cfc4ff');
     game.react = { kind: 'susto', until: now + 2400 };
-    sfx.galaxy();
   } else {
     spawnSchool('lambari', 3, 7);
     sparkle(game.lure.x, game.lure.y, 20);
@@ -994,6 +1177,7 @@ function basketProtected(now) {
   return (now == null ? performance.now() : now) < game.basketShieldUntil;
 }
 function shieldBlockFloater(text) {
+  sfx.shieldBlock();
   const now = performance.now();
   if (now - game.lastShieldBlockAt < 1200) return; // um aviso por vez
   game.lastShieldBlockAt = now;
@@ -1013,7 +1197,6 @@ function summonMonkey(from) {
     phase: 'descend', t: 0, stolen: [], scared: false, from: from || ''
   });
   game.react = { kind: 'susto', until: performance.now() + 2600 };
-  sfx.monkey();
   if (navigator.vibrate) navigator.vibrate([50, 40, 90]);
 }
 function scareMonkey(m) {
@@ -1089,7 +1272,6 @@ function summonOtter(from) {
   otter = { x: -90, y: clamp(L.fishMinY + 70, L.fishClampMinY + 30, L.fishMaxY - 30),
     phase: 'swim', t: 0, delivered: false, fishType: type, from: from || '' };
   game.react = { kind: 'feliz', until: performance.now() + 2200 };
-  sfx.otter();
   if (navigator.vibrate) navigator.vibrate([50, 40, 90]);
 }
 function updateOtter(dt) {
@@ -1106,7 +1288,7 @@ function updateOtter(dt) {
     showBanner('🦦 A lontra trouxe um ' + t.name.toUpperCase() + '!',
       'Peixe raro de verdade: +' + t.points + ' pontos direto no cesto!', 3600, 'img/heart_me.png');
     game.react = { kind: 'festa', until: performance.now() + 2400 };
-    sfx.catch();
+    sfx.catch(t.points);
   }
   if (o.x > W + 120) otter = null;
 }
@@ -1131,7 +1313,6 @@ function summonHurricane(from) {
   game.biteCooldownUntil = now + 20000;
   addFloater(W / 2, L.waterTop + 60, '🌪️ O FURACÃO LEVOU OS PEIXES!', '#cfe8ff');
   game.react = { kind: 'susto', until: now + 3200 };
-  sfx.hurricane();
   if (navigator.vibrate) navigator.vibrate([90, 60, 140, 60, 140]);
   padRumble(1, 0.8, 500);
 }
@@ -1144,6 +1325,7 @@ function updateHurricane(dt) {
     spawnSchool('lambari', 4, 5);
     spawnSchool('piau', 2, 5);
     showBanner('🌪️ O furacão passou!', 'Os peixes voltaram pro rio. Bora pescar!', 3000);
+    sfx.hurricaneEnd();
     renderEffectsPanel();
     return;
   }
@@ -1218,7 +1400,6 @@ function summonCorgiUfo(from) {
   game.timeLeft = Math.max(0, game.timeLeft - UFO_TIME_PENALTY); // -5s do contador
   addFloater(W / 2, L.waterTop + 58, '🛸 ABDUÇÃO! -' + UFO_TIME_PENALTY + 's', '#b8ffd9');
   game.react = { kind: 'susto', until: now + 10000 };
-  sfx.ufo();
   if (navigator.vibrate) navigator.vibrate([70, 60, 120, 60, 180]);
   padRumble(0.9, 0.7, 500);
   updateHud();
@@ -1307,7 +1488,7 @@ function startChaosInvasion() {
   const beast = game.chaosBeast;
   showBanner(beast.icon + beast.icon + beast.icon + ' 100% — INVASÃO DE ' + beast.plural + '!',
     'Os ' + beast.name + ' invadiram o rio em bando! Os peixes fogem por 10 segundos!', 4200);
-  sfx.gator();
+  sfx.gator(beast.key);
   if (navigator.vibrate) navigator.vibrate([90, 60, 140]);
   padRumble(0.9, 0.6, 320);
   renderChaos();
@@ -1323,6 +1504,7 @@ function updateChaos(now) {
     showBanner('Os ' + (beast ? beast.name : 'bichos') + ' foram embora!',
       'O rio acalmou… por enquanto. Caos zerado — o próximo bando é de ' +
       nextChaosBeast().name + '!', 2800);
+    sfx.chaosEnd();
     renderChaos();
     renderEffectsPanel();
   }
@@ -1369,7 +1551,6 @@ function summonBirds(from) {
     });
   }
   game.react = { kind: 'susto', until: performance.now() + 3000 };
-  sfx.bird();
 }
 function updateBirds(dt) {
   const now = performance.now();
@@ -1434,7 +1615,6 @@ function summonMiniDino(from) {
     addFloater(clamp(fish.x, 60, W - 110), fish.y - 34, '!', '#ffe27a');
   }
   game.react = { kind: 'susto', until: now + 2800 };
-  sfx.dino();
   if (navigator.vibrate) navigator.vibrate([60, 40, 90]);
 }
 function updateMiniDino(dt) {
@@ -1466,7 +1646,7 @@ function updateCapybara(dt) {
     showBanner('A capivara trouxe um PEIXE LENDÁRIO!',
       '+' + FISH_TYPES.lendario.points + ' pontos direto no cesto!', 3400, 'img/capybara.png');
     game.react = { kind: 'festa', until: performance.now() + 2200 };
-    sfx.catch();
+    sfx.catch(FISH_TYPES.lendario.points);
   }
   if (capybara.x > W + 110) capybara = null;
 }
@@ -1487,7 +1667,6 @@ function summonDonut(from) {
   };
   game.waterDropUntil = Math.max(game.waterDropUntil, now + 10000);
   game.react = { kind: 'susto', until: now + 2600 };
-  sfx.donutFall();
 }
 function donutSplash() {
   const d = donutAnim;
@@ -1719,9 +1898,14 @@ function update(now) {
   pollGamepad(dt); // controle Bluetooth, junto com toque/mouse
 
   if (game.playing) {
+    const before = Math.ceil(game.timeLeft);
     game.timeLeft -= dt;
+    const after = Math.ceil(game.timeLeft);
+    // contagem final: apito a cada segundo nos últimos 5, mais agudo no fim
+    if (after !== before && after <= 5 && after >= 0) sfx.tick(after === 0);
     if (game.timeLeft <= 0) { game.timeLeft = 0; endRound(); }
   }
+  updateAmbient(now); // chuva/vento/nave/caos em loop enquanto duram
 
   // isca segue o dedo com leve atraso (sensação de água)
   game.lure.x += (game.lure.tx - game.lure.x) * Math.min(1, dt * 9);
@@ -1801,6 +1985,7 @@ function update(now) {
       game.tension += rand(diff.struggleTension, diff.struggleTension * 1.7) * game.hooked.size *
         (now < game.chaosInvasionUntil ? 1.35 : 1);
       splash(game.lure.x, game.lure.y, 8);
+      sfx.creak(); // linha esticando no tranco do peixe
       if (game.tension >= 100) {
         addFloater(game.lure.x, game.lure.y - 52, 'A linha arrebentou!', '#ff9a7a');
         escapeFish(true);
@@ -1876,6 +2061,7 @@ function connectWs() {
     } else if (data.type === 'follow') {
       showBanner((data.from || 'Alguém') + ' seguiu a live!', 'Bem-vindo à aldeia! Cardume de boas-vindas!', 2800);
       spawnSchool('lambari', 4, 7);
+      sfx.follow();
     } else if (data.type === 'like') {
       if (Math.random() < 0.35) sparkle(game.lure.x + rand(-70, 70), game.lure.y - rand(10, 60), 5, '#ff9db0');
     } else if (data.type === 'chat') {
@@ -1959,9 +2145,20 @@ document.querySelectorAll('[data-presente]').forEach((btn) => {
     }
   });
 });
+els.btnSom.textContent = 'Som: ' + (soundOn ? 'sim' : 'não');
 els.btnSom.addEventListener('click', () => {
   soundOn = !soundOn;
   els.btnSom.textContent = 'Som: ' + (soundOn ? 'sim' : 'não');
+  try { localStorage.setItem('pescaRioSom', soundOn ? 'sim' : 'nao'); } catch (e) {}
+  ambientKey = ''; // reavalia os loops ambientes
+  if (soundOn) { ensureAudio(); sfx.click(); }
+  else if (masterGain && audioCtx) {
+    for (const k in ambientLoops) ambientLoops[k].gain.setTargetAtTime(0, audioCtx.currentTime, 0.1);
+  }
+});
+// Clique de botão em tudo que é botão (menos o de som, que já confirma).
+document.addEventListener('click', (e) => {
+  if (e.target.closest && e.target.closest('button') && e.target.id !== 'btn-som') sfx.click();
 });
 $('btn-tela').addEventListener('click', () => {
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});

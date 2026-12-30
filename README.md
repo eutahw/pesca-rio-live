@@ -14,12 +14,15 @@ do celular.
   - **Coqueiro** — cai coco na água e chama cardume médio.
   - **Ilha** — abre um ponto dourado no rio: peixe raro vale **×5**.
   - **Galáxia** — chuva de peixe dourado + vara dourada temporária.
-  - **Coração** — protege o cesto do macaco por 30 segundos.
+  - **Coração** — protege o cesto por 30 segundos.
   - **Capivara** — pula no rio, assusta os peixes e depois atrai um peixão.
   - **Donut** — sabotagem: um donut gigante cai no rio com splash, os peixes
-    se assustam e **somem todos** por alguns segundos, voltando aos poucos.
-  - **Chapéu de Bigode** — o macaco de chapéu e bigode rouba peixes do cesto;
-    toque nele para espantar e recuperar parte.
+    se assustam e **somem todos por 8 segundos**, voltando aos poucos.
+  - **Menino** — o macaco desce da árvore e rouba **2 peixes** do cesto
+    (ou os que tiver, se forem menos); toque nele para espantar e recuperar
+    parte.
+  - **Chapéu de Bigode** — uma onça-pintada entra correndo, come **todos os
+    peixes do cesto** e sai correndo.
 - Pescaria: arraste o dedo para mover a isca, quando fisgar toque em **PUXA!**
   Rodadas de 2 minutos, recorde salvo no celular (`localStorage`).
   A pesca é um pouquinho desafiadora: peixe rápido, janela de fisgada curta e
@@ -39,7 +42,7 @@ npm start
 ```
 
 Teste automático (sobe o servidor em modo teste, confere a página, o
-WebSocket com galáxia, chapéu de bigode e donut e a troca de `@`):
+WebSocket com galáxia, menino, chapéu de bigode e donut e a troca de `@`):
 
 ```bash
 npm test
@@ -77,7 +80,7 @@ Variáveis de ambiente (opcionais):
 4. No TikTok: **+ → LIVE → Mobile gaming**, entre ao vivo, aceite
    compartilhar a tela e volte para o jogo em **tela cheia**.
 5. Toque em **PESCAR!** e jogue com o dedo. Quem assiste vê o rio, os
-   presentes caindo e o macaco roubando o cesto.
+   presentes caindo, o macaco roubando 2 peixes e a onça limpando o cesto.
 
 ## Limitações reais
 

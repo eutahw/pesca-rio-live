@@ -49,6 +49,7 @@ const GIFT_KEYS = [
   { key: 'heart',    names: ['heart', 'coracao', 'heart me'] },
   { key: 'capybara', names: ['capybara', 'capivara'] },
   { key: 'donut',    names: ['donut', 'doughnut', 'rosquinha'] },
+  { key: 'boy',      names: ['menino', 'garoto', 'boy'] },
   { key: 'mustache', names: ['mustache', 'moustache', 'bigode', 'mustache hat', 'chapeu de bigode'] }
 ];
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
@@ -138,7 +139,8 @@ function setStatus(state, message) {
 
 const DEMO_NAMES = {
   rose: 'Rosa', palm: 'Coqueiro', island: 'Ilha', galaxy: 'Galáxia',
-  heart: 'Coração', capybara: 'Capivara', donut: 'Donut', mustache: 'Chapéu de Bigode', other: 'Presente'
+  heart: 'Coração', capybara: 'Capivara', donut: 'Donut', boy: 'Menino',
+  mustache: 'Chapéu de Bigode', other: 'Presente'
 };
 function demoGiftEvent(gift, from) {
   const key = DEMO_NAMES[gift] ? gift : giftKeyOf(gift);

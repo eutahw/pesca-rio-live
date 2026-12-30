@@ -357,7 +357,20 @@ async function main() {
       jsText.includes('el.requestFullscreen()') &&
       html.includes('id="btn-tela"'));
     check('CSS da paisagem rearranja a interface sem cobrir o rio',
-      css.includes('body.paisagem #puxa') && css.includes('body.paisagem #painel-teste'));
+      css.includes('body.paisagem #painel-teste') && css.includes('body.paisagem #presentes-guia'));
+    check('sem botão PUXA na tela: fisgou, toque em qualquer lugar puxa',
+      !html.includes('id="puxa"') && !html.includes('PUXA!') &&
+      !css.includes('#puxa') && !jsText.includes('els.puxa') && !jsText.includes('PUXA!') &&
+      jsText.includes('if (game.playing && game.hooked && !bowActive()) { pull(); return; }') &&
+      html.includes('toque na tela</strong> pra puxar'));
+    check('sinal claro de fisgada sem botão: peixe debatendo, linha tremendo, exclamação e som',
+      jsText.includes('const hooked = game.hooked === fish;') &&
+      jsText.includes('hooked ? 5.2 : 2.2') && jsText.includes('hooked ? 0.42 : 0.16') &&
+      jsText.includes("addFloater(game.lure.x, game.lure.y - 58, 'FISGOU! Toque na tela'") &&
+      jsText.includes("setFisherExpression('surpresa', 1700)") && jsText.includes('sfx.bite();') &&
+      jsText.includes('const tensionShake = game.hooked ?') &&
+      jsText.includes("'FISGOU! Toque na tela') +") &&
+      jsText.includes('game.pullsDone + \'/\' + game.pullsNeeded'));
 
     check('sem guia/aviso de controle na tela (suporte continua)',
       !html.includes('id="controle-guia"') && !html.includes('id="controle-dica"') &&

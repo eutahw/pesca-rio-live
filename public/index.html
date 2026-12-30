@@ -50,10 +50,14 @@
   <!-- Botão de fisgar: acima da área do chat da live -->
   <button id="puxa" class="escondido" type="button">PUXA!</button>
 
-  <!-- Lista discreta do que cada presente faz (canto do cenário) -->
+  <!-- Lista discreta do que cada presente faz: menor, rolando em loop
+       pra cima mostrando 4 presentes por vez (a segunda cópia da lista
+       é só pra rolagem não ter corte). -->
   <aside id="presentes-guia" aria-label="O que cada presente faz">
     <strong>🎁 Presentes da live</strong>
-    <ul>
+    <div class="guia-viewport">
+      <div class="guia-trilho">
+        <ul>
       <li>🌹 <b>Rosa</b> 1 · atrai peixes pra isca</li>
       <li>✨ <b>GG</b> 1 · +1 peixe no cesto</li>
       <li>💖 <b>Amo você</b> 1 · peixes mais rápidos 5s</li>
@@ -65,11 +69,30 @@
       <li>🍩 <b>Donut</b> 30 · água cai pela metade 10s</li>
       <li><img class="gift-img" src="img/mustache.png" alt="" draggable="false"> <b>Chapéu e Bigode</b> 99 · peixes mais fortes</li>
       <li>🏹 <b>Super GG</b> 100 · arco e flecha 20s: mire e atire!</li>
-      <li><img class="gift-img" src="img/coconut_tree.png" alt="" draggable="false"> <b>Coqueiro</b> 199 · água turva por 30s</li>
+      <li><img class="gift-img" src="img/coconut_tree.png" alt="" draggable="false"> <b>Coqueiro</b> 199 · água turva, chuva e lama 30s</li>
       <li>🐶 <b>Corgi</b> 299 · piranhas no rio 15s (−5s se pescar)</li>
       <li><img class="gift-img" src="img/galaxy.png" alt="" draggable="false"> <b>Galáxia</b> 1.000 · noite escura</li>
       <li>🐊 <b>Caos +3% por presente</b> · a 100% invasão em bando 10s (jacarés → onças → jiboias)</li>
-    </ul>
+        </ul>
+        <ul aria-hidden="true">
+      <li>🌹 <b>Rosa</b> 1 · atrai peixes pra isca</li>
+      <li>✨ <b>GG</b> 1 · +1 peixe no cesto</li>
+      <li>💖 <b>Amo você</b> 1 · peixes mais rápidos 5s</li>
+      <li><img class="gift-img" src="img/heart_me.png" alt="" draggable="false"> <b>Heart Me</b> 1 · peixe-boi de 100 pts no rio</li>
+      <li>🫰 <b>Mãos coração</b> 5 · pássaros comem do cesto 4s</li>
+      <li><img class="gift-img" src="img/mini_dino.png" alt="" draggable="false"> <b>Mini Dino</b> 10 · espanta os peixes</li>
+      <li>🧴 <b>Perfume</b> 20 · +5s no relógio</li>
+      <li>🦫 <b>Capivara</b> 30 · traz peixe lendário</li>
+      <li>🍩 <b>Donut</b> 30 · água cai pela metade 10s</li>
+      <li><img class="gift-img" src="img/mustache.png" alt="" draggable="false"> <b>Chapéu e Bigode</b> 99 · peixes mais fortes</li>
+      <li>🏹 <b>Super GG</b> 100 · arco e flecha 20s: mire e atire!</li>
+      <li><img class="gift-img" src="img/coconut_tree.png" alt="" draggable="false"> <b>Coqueiro</b> 199 · água turva, chuva e lama 30s</li>
+      <li>🐶 <b>Corgi</b> 299 · piranhas no rio 15s (−5s se pescar)</li>
+      <li><img class="gift-img" src="img/galaxy.png" alt="" draggable="false"> <b>Galáxia</b> 1.000 · noite escura</li>
+      <li>🐊 <b>Caos +3% por presente</b> · a 100% invasão em bando 10s (jacarés → onças → jiboias)</li>
+        </ul>
+      </div>
+    </div>
   </aside>
 
   <!-- Painel de teste (presentes de demonstração): escondido do público.
@@ -132,7 +155,7 @@
         <li>🍩 <strong>Donut</strong> (30): a água cai pela metade e aparecem menos peixes por 10 segundos.</li>
         <li><img class="gift-img" src="img/mustache.png" alt="" draggable="false"> <strong>Chapéu e Bigode</strong> (99): os peixes ficam mais fortes e difíceis de capturar.</li>
         <li>🏹 <strong>Super GG</strong> (100): a vara vira <strong>arco e flecha</strong> por 20 segundos! Arraste pra mirar e solte pra atirar (no controle: analógico mira, <strong>X azul</strong> atira).</li>
-        <li><img class="gift-img" src="img/coconut_tree.png" alt="" draggable="false"> <strong>Coqueiro</strong> (199): a água fica <strong>turva por 30 segundos</strong> e fica difícil enxergar os peixes — a isca continua visível.</li>
+        <li><img class="gift-img" src="img/coconut_tree.png" alt="" draggable="false"> <strong>Coqueiro</strong> (199): a água fica <strong>turva por 30 segundos, com chuva forte e lama</strong>, e fica difícil enxergar os peixes — a isca continua visível.</li>
         <li>🐶 <strong>Corgi</strong> (299): <strong>piranhas</strong> se misturam aos peixes por 15 segundos — pescar uma tira <strong>5 segundos</strong> da rodada!</li>
         <li><img class="gift-img" src="img/galaxy.png" alt="" draggable="false"> <strong>Galáxia</strong> (1.000): a noite cai por 10 segundos e só a isca brilha.</li>
         <li>🐊 Cada presente enche o <strong>Caos do Rio</strong> de <strong>3% em 3%</strong>: a 100% vem uma <strong>INVASÃO EM BANDO</strong> por 10 segundos — 1ª jacarés 🐊, 2ª onças pintadas 🐆, 3ª jiboias 🐍, e vai alternando! No máximo <strong>3 efeitos</strong> ao mesmo tempo — o resto espera na fila.</li>

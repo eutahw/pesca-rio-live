@@ -46,10 +46,13 @@ function computeLayout(landscape, aspect) {
     L.fishMinY = 555 * k; L.fishMaxY = H - 115;  // faixa onde os peixes nascem
     L.fishClampMinY = 540 * k; L.fishClampMaxY = H - 102;
     L.lureBounds = { x1: 84, x2: 428, y1: L.waterTop - 4, y2: H - 198 };
-    L.fisherman = { x: 118, feetY: 494 * k, scale: 1.17 * clamp(k, 0.82, 1.05) };
-    L.basket = L.basket || {}; L.basket.x = 196; L.basket.y = 468 * k;
-    L.ocas = [[300, 462 * k, 0.92], [438, 470 * k, 0.68], [176, 468 * k, 0.58]];
-    L.palms = [[492, 486 * k, 0.92, -1], [38, 478 * k, 0.72, 1]];
+    // Pescador bem pro lado direito da margem, virado pro rio (flip -1):
+    // placar, caos, lista de presentes e efeitos ficam na esquerda e
+    // não cobrem mais o indígena nem o cesto (que fica ao lado dele).
+    L.fisherman = { x: 398, feetY: 512 * k, scale: 1.02 * clamp(k, 0.82, 1.05), flip: -1 };
+    L.basket = L.basket || {}; L.basket.x = 306; L.basket.y = 488 * k;
+    L.ocas = [[150, 462 * k, 0.92], [278, 470 * k, 0.62], [58, 468 * k, 0.54]];
+    L.palms = [[518, 490 * k, 0.72, -1], [38, 478 * k, 0.72, 1]];
     L.ambientFish = 7;                   // peixes ambientes no rio
     L.capybaraY = 612 * k;
     L.dinoY = 500 * k;
@@ -68,9 +71,12 @@ function computeLayout(landscape, aspect) {
     L.fishMinY = 330; L.fishMaxY = 500;
     L.fishClampMinY = 318; L.fishClampMaxY = 512;
     L.lureBounds = { x1: 170, x2: W - 110, y1: 312, y2: 462 };
-    L.fisherman = { x: 148, feetY: 306, scale: 0.86 };
-    L.basket = L.basket || {}; L.basket.x = 240; L.basket.y = 284;
-    L.ocas = [[W * 0.44, 272, 0.72], [W * 0.64, 278, 0.54], [W * 0.84, 274, 0.62]];
+    // Na paisagem os textos ocupam a esquerda (caos/efeitos) e a direita
+    // (lista de presentes): o pescador fica na faixa livre logo depois
+    // dos painéis da esquerda, com o cesto ao lado, sem letra por cima.
+    L.fisherman = { x: Math.min(430, W * 0.42), feetY: 306, scale: 0.86, flip: 1 };
+    L.basket = L.basket || {}; L.basket.x = L.fisherman.x + 98; L.basket.y = 284;
+    L.ocas = [[W * 0.60, 272, 0.72], [W * 0.78, 278, 0.54], [W * 0.93, 274, 0.62]];
     L.palms = [[W - 52, 288, 0.72, -1], [42, 284, 0.58, 1]];
     L.ambientFish = 11;                  // rio largo: mais peixe visível
     L.capybaraY = 372;
@@ -93,6 +99,7 @@ const game = {
   record: loadRecord(),
   lure: { x: 270, y: 640, tx: 270, ty: 640 },
   hooked: null,          // peixe fisgado
+  hookedDifficulty: null, // dificuldade do fisgado, pelos pontos dele
   pullsNeeded: 1,
   pullsDone: 0,
   escapeAt: 0,
@@ -148,12 +155,31 @@ const FISH_TYPES = {
   lambari:  { name: 'Lambari',  points: 10,  size: 0.62, pulls: 1, body: '#b8d4d8', belly: '#eef6f2', fin: '#7fb3b0', stripe: '#5e8f96' },
   piau:     { name: 'Piau',     points: 20,  size: 0.85, pulls: 1, body: '#9db8a4', belly: '#e8eed2', fin: '#6d8f6a', stripe: '#49684e' },
   tucunare: { name: 'Tucunaré', points: 40,  size: 1.15, pulls: 2, body: '#7fae56', belly: '#e9e3a8', fin: '#c96a2e', stripe: '#33512e' },
-  dourado:  { name: 'Dourado',  points: 100, size: 1.05, pulls: 3, body: '#f2b63c', belly: '#ffe9a8', fin: '#d97c1e', stripe: '#b35c12' },
-  raro:     { name: 'Peixe Raro', points: 60, size: 1.0, pulls: 2, body: '#37b8a6', belly: '#c9f2e4', fin: '#f2c879', stripe: '#14665a' },
-  lendario: { name: 'Peixe Lendário', points: 250, size: 1.32, pulls: 4, body: '#b678e8', belly: '#f3d9ff', fin: '#ffd98a', stripe: '#6b2ea6' },
+  dourado:  { name: 'Dourado',  points: 100, size: 1.05, pulls: 4, body: '#f2b63c', belly: '#ffe9a8', fin: '#d97c1e', stripe: '#b35c12' },
+  raro:     { name: 'Peixe Raro', points: 60, size: 1.0, pulls: 3, body: '#37b8a6', belly: '#c9f2e4', fin: '#f2c879', stripe: '#14665a' },
+  lendario: { name: 'Peixe Lendário', points: 250, size: 1.32, pulls: 5, body: '#b678e8', belly: '#f3d9ff', fin: '#ffd98a', stripe: '#6b2ea6' },
   piranha:  { name: 'Piranha', points: 0, size: 0.74, pulls: 1, body: '#7d8b8f', belly: '#e5482e', fin: '#b02a1a', stripe: '#3d4a4d' },
-  peixe_boi:{ name: 'Peixe-Boi', points: 100, size: 1.5, pulls: 3, body: '#8b98a0', belly: '#c3ced2', fin: '#6d7c84', stripe: '#5d6d74' }
+  peixe_boi:{ name: 'Peixe-Boi', points: 100, size: 1.5, pulls: 4, body: '#8b98a0', belly: '#c3ced2', fin: '#6d7c84', stripe: '#5d6d74' }
 };
+
+// Dificuldade de puxar escala pelos PONTOS do peixe: quanto mais vale,
+// mais puxadas, mais tensão por puxada/tranco, tensão baixando mais
+// devagar e janela menor antes de escapar. Lambari (10) é moleza;
+// peixe-boi e dourado (100) brigam de verdade; lendário (250) é o topo.
+function fishDifficulty(fish) {
+  const points = fish.points || 0;
+  const level = clamp((points - 10) / 240, 0, 1); // 0 lambari .. 1 lendário
+  return {
+    level,
+    pulls: points >= 200 ? 5 : points >= 100 ? 4 : points >= 50 ? 3 : points >= 30 ? 2 : 1,
+    tensionPerPull: 20 + level * 24 + fish.size * 5,
+    tensionDecay: 30 - level * 10,              // por segundo
+    struggleTension: 8 + level * 16,            // base do tranco (× tamanho)
+    struggleEvery: 1 - level * 0.35,            // trancos mais frequentes
+    escapeWindowMs: 3400 - level * 1100,        // janela inicial menor
+    pullWindowMs: 2600 - level * 900            // folga após cada puxada
+  };
+}
 
 // Donut: com a água pela metade, os peixes só nadam na metade de baixo.
 function waterDropPx() {
@@ -416,16 +442,19 @@ function updateHud() {
 // ------------------------------------------------------------------ pesca
 function bite(fish) {
   const strong = performance.now() < game.strongUntil;
+  const diff = fishDifficulty(fish); // mais pontos = mais difícil de puxar
   game.hooked = fish;
+  game.hookedDifficulty = diff;
   // Chapéu e Bigode: peixe mais forte pede uma puxada a mais.
-  game.pullsNeeded = fish.pulls + (strong ? 1 : 0);
+  game.pullsNeeded = diff.pulls + (strong ? 1 : 0);
   game.pullsDone = 0;
   game.tension = 18;
-  game.struggleAt = performance.now() + rand(700, 1300);
-  // Janela curta: peixe grande não espera. Demorou, escapou.
-  game.escapeAt = performance.now() + (fish.pulls >= 3 ? 3600 : fish.pulls === 2 ? 3200 : 2800) * (strong ? 0.72 : 1);
+  game.struggleAt = performance.now() + rand(700, 1300) * diff.struggleEvery;
+  // Janela menor quanto mais o peixe vale. Demorou, escapou.
+  game.escapeAt = performance.now() + diff.escapeWindowMs * (strong ? 0.72 : 1);
   els.puxa.classList.remove('escondido');
-  els.puxa.textContent = 'PUXA!';
+  els.puxa.textContent = game.pullsNeeded > 1
+    ? 'PUXA! · ' + game.pullsNeeded + ' puxadas' : 'PUXA!';
   splash(game.lure.x, game.lure.y, 18);
   sfx.bite();
   if (navigator.vibrate) navigator.vibrate(60);
@@ -434,9 +463,11 @@ function bite(fish) {
 function pull() {
   if (!game.playing || !game.hooked) return;
   const fish = game.hooked;
+  const diff = game.hookedDifficulty || fishDifficulty(fish);
   // Puxar com força demais estica a linha: se a tensão estourar, arrebenta.
   // O truque é puxar, esperar a tensão baixar um pouco e puxar de novo.
-  game.tension += (24 + fish.size * 10) * (performance.now() < game.strongUntil ? 1.45 : 1);
+  // Peixe que vale mais pontos estica bem mais a linha a cada puxada.
+  game.tension += diff.tensionPerPull * (performance.now() < game.strongUntil ? 1.45 : 1);
   game.rodBend = 1;
   splash(game.lure.x, game.lure.y, 10);
   beep(420 + game.pullsDone * 160, 0.12, 'triangle', 0.08, 700);
@@ -447,8 +478,10 @@ function pull() {
   }
   game.pullsDone += 1;
   if (game.pullsDone < game.pullsNeeded) {
-    els.puxa.textContent = game.tension > 68 ? 'CALMA... PUXA!' : 'PUXA DE NOVO!';
-    game.escapeAt = Math.max(game.escapeAt, performance.now() + 2100);
+    els.puxa.textContent = (game.tension > 68 ? 'CALMA... PUXA!' : 'PUXA DE NOVO!') +
+      ' (' + game.pullsDone + '/' + game.pullsNeeded + ')';
+    game.escapeAt = Math.max(game.escapeAt,
+      performance.now() + diff.pullWindowMs * (performance.now() < game.strongUntil ? 0.72 : 1));
     return;
   }
   catchFish(fish);
@@ -464,6 +497,7 @@ function catchFish(fish) {
   flyingFish.push({ fish, x: fish.x, y: fish.y, t: 0 });
   fishes = fishes.filter((f) => f !== fish);
   game.hooked = null;
+  game.hookedDifficulty = null;
   game.tension = 0;
   game.castAt = now + 350; // arremessa de novo depois de guardar o peixe
   game.react = { kind: fish.golden ? 'festa' : 'feliz', until: now + 1500 };
@@ -486,6 +520,7 @@ function escapeFish(snapped) {
   game.hooked.attracted = 0;
   game.hooked.speed *= 2.2;
   game.hooked = null;
+  game.hookedDifficulty = null;
   game.biteCooldownUntil = performance.now() + 1200;
   els.puxa.classList.add('escondido');
   sfx.escape();
@@ -521,7 +556,7 @@ function shootArrow() {
   if (!game.playing || !bowActive() || now < game.bowCooldownUntil) return;
   game.bowCooldownUntil = now + 850; // uma flechada por vez, sem metralhar
   const origin = {
-    x: L.fisherman.x + 58 * L.fisherman.scale,
+    x: L.fisherman.x + 58 * L.fisherman.scale * (L.fisherman.flip || 1),
     y: L.fisherman.feetY - 118 * L.fisherman.scale
   };
   const dx = game.lure.x - origin.x, dy = game.lure.y - origin.y;
@@ -622,7 +657,7 @@ const GIFT_DEFS = {
   super_gg:        { label: 'um SUPER GG', icon: '🏹', coins: 100, durationMs: 20000,
                      effect: 'Arco e flecha', sub: 'A vara virou ARCO E FLECHA por 20s: mire e atire nos peixes!' },
   coconut_tree:    { label: 'um COQUEIRO', icon: '🌴', img: 'img/coconut_tree.png', coins: 199, durationMs: 30000,
-                     effect: 'Água turva', sub: 'A água ficou TURVA por 30s: difícil enxergar os peixes!' },
+                     effect: 'Água turva, chuva e lama', sub: 'Chuva forte e lama: água TURVA por 30s, difícil enxergar os peixes!' },
   piranhas:        { label: 'um CORGI', icon: '🐶', coins: 299, durationMs: 15000,
                      effect: 'Piranhas no rio', sub: 'Piranhas misturadas aos peixes por 15s: pescar uma tira 5s!' },
   galaxy:          { label: 'uma GALÁXIA', icon: '🌌', img: 'img/galaxy.png', coins: 1000, durationMs: GALAXY_NIGHT_MS,
@@ -721,12 +756,13 @@ function startGiftEffect(item) {
     game.react = { kind: 'susto', until: now + 2200 };
     sparkle(game.lure.x, game.lure.y - 20, 18, '#ffe3ae');
   } else if (item.key === 'coconut_tree') {
-    // Coqueiro: água turva por 30s — névoa sobre o rio e peixes
-    // esmaecidos; a isca é desenhada depois da névoa e continua visível.
+    // Coqueiro: água turva por 30s com CHUVA FORTE e lama — névoa e
+    // manchas de lama sobre o rio, peixes esmaecidos, chuva caindo e
+    // respingando; a isca é desenhada depois da névoa e continua visível.
     game.murkyUntil = Math.max(game.murkyUntil, now + def.durationMs);
     game.react = { kind: 'susto', until: now + 2400 };
-    splash(game.lure.x, game.lure.y, 24, '#b9c98a');
-    sparkle(W / 2, L.waterTop + 70, 18, '#cfe0a0');
+    splash(game.lure.x, game.lure.y, 24, '#a9824f'); // respingo de lama
+    splash(W / 2, L.waterTop + 40, 18, '#c9d8e8');    // chuva batendo no rio
     sfx.splash();
     if (navigator.vibrate) navigator.vibrate([60, 40, 90]);
   } else if (item.key === 'piranhas') {
@@ -740,7 +776,7 @@ function startGiftEffect(item) {
       els.puxa.classList.add('escondido');
     }
     game.react = { kind: 'susto', until: now + 2200 };
-    sparkle(L.fisherman.x + 60, L.fisherman.feetY - 130, 24, '#ffd98a');
+    sparkle(L.fisherman.x + 60 * (L.fisherman.flip || 1), L.fisherman.feetY - 130, 24, '#ffd98a');
   } else if (item.key === 'galaxy') {
     game.galaxyUntil = Math.max(game.galaxyUntil, now + GALAXY_NIGHT_MS);
     sparkle(W / 2 - 40, H * 0.24, 28, '#cfc4ff');
@@ -1370,11 +1406,14 @@ function update(now) {
     }
   }
   if (game.hooked) {
-    // A tensão baixa aos poucos; o peixe dá trancos que esticam a linha.
-    game.tension = Math.max(0, game.tension - dt * 26);
+    // A tensão baixa aos poucos (mais devagar no peixe que vale mais);
+    // o peixe dá trancos que esticam a linha, mais fortes e frequentes
+    // quanto mais pontos ele vale.
+    const diff = game.hookedDifficulty || fishDifficulty(game.hooked);
+    game.tension = Math.max(0, game.tension - dt * diff.tensionDecay);
     if (now > game.struggleAt) {
-      game.struggleAt = now + rand(650, 1250);
-      game.tension += rand(10, 20) * game.hooked.size *
+      game.struggleAt = now + rand(650, 1250) * diff.struggleEvery;
+      game.tension += rand(diff.struggleTension, diff.struggleTension * 1.7) * game.hooked.size *
         (now < game.strongUntil ? 1.5 : 1) * (now < game.chaosInvasionUntil ? 1.35 : 1);
       splash(game.lure.x, game.lure.y, 8);
       if (game.tension >= 100) {
@@ -2912,14 +2951,15 @@ function drawFisherman(now) {
   const lean = react === 'triste' ? 0.07 : react === 'susto' ? 0.10 : 0.02;
   const x = L.fisherman.x, feetY = L.fisherman.feetY - bounce;
 
+  const flip = L.fisherman.flip || 1; // -1: virado pro rio no retrato
   // sombra
   ctx.fillStyle = 'rgba(30,16,4,.35)';
-  ellipse(x + 6, L.fisherman.feetY + 4, 52, 9); ctx.fill();
+  ellipse(x + 6 * flip, L.fisherman.feetY + 4, 52, 9); ctx.fill();
 
   ctx.save();
   ctx.translate(x, feetY);
-  ctx.scale(L.fisherman.scale, L.fisherman.scale); // protagonista da cena
-  ctx.rotate(lean);
+  ctx.scale(L.fisherman.scale * flip, L.fisherman.scale); // protagonista da cena
+  ctx.rotate(lean * flip);
 
   const skin = ctx.createLinearGradient(0, -150, 0, 0);
   skin.addColorStop(0, '#b5794a');
@@ -3219,7 +3259,7 @@ function drawFisherman(now) {
   ctx.restore(); // cabeça
   ctx.restore(); // corpo
 
-  return { hand: { x: x + 38 * L.fisherman.scale, y: feetY - 96 * L.fisherman.scale } };
+  return { hand: { x: x + 38 * L.fisherman.scale * flip, y: feetY - 96 * L.fisherman.scale } };
 }
 
 function drawBowAndArrows(now, hand) {
@@ -3326,7 +3366,12 @@ function drawRodAndLure(now, hand) {
       : -0.85 + 1.25 * ((castT - 0.38) / 0.62);
   }
   const baseAngle = Math.atan2(game.lure.y - hand.y, game.lure.x - hand.x);
-  const angle = clamp(baseAngle, -0.5, 0.75) - 0.42 + castSwing * 0.55;
+  // Vara sempre apontando pra cima e pro lado da isca (o pescador do
+  // retrato fica na direita e pesca pra esquerda).
+  const toLeft = game.lure.x < hand.x;
+  const angle = toLeft
+    ? Math.PI - clamp(Math.PI - baseAngle, -0.5, 0.75) + 0.42 - castSwing * 0.55
+    : clamp(baseAngle, -0.5, 0.75) - 0.42 + castSwing * 0.55;
   const rodLen = L.rodLen;
   const bend = game.hooked ? 0.24 + game.tension / 100 * 0.5 : game.rodBend * 0.3;
   const tip = {
@@ -3449,6 +3494,19 @@ function drawMurkyWater(now) {
     ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
     ctx.fill();
   }
+  // manchas de LAMA marrom boiando/derivando na água turva
+  const rndMud = seeded(777001);
+  for (let i = 0; i < 16; i++) {
+    const baseX = rndMud() * (W + 260) - 130;
+    const y = L.waterTop + 22 + rndMud() * Math.max(60, H - L.waterTop - 60);
+    const rx = 62 + rndMud() * 96, ry = 9 + rndMud() * 13;
+    const drift = ((now / 130) * (0.3 + rndMud() * 0.45) + i * 53) % (W + 340);
+    const x = ((baseX + drift) % (W + 340)) - 170;
+    ctx.fillStyle = 'rgba(101,72,38,' + (0.20 * m).toFixed(3) + ')';
+    ellipse(x, y, rx, ry); ctx.fill();
+    ctx.fillStyle = 'rgba(74,50,26,' + (0.16 * m).toFixed(3) + ')';
+    ellipse(x + rx * 0.18, y + 2, rx * 0.55, ry * 0.62); ctx.fill();
+  }
   // pozinhos de sedimento suspensos na água
   ctx.fillStyle = 'rgba(214,224,170,' + (0.35 * m).toFixed(3) + ')';
   const rnd2 = seeded(42424);
@@ -3457,6 +3515,71 @@ function drawMurkyWater(now) {
     const y = L.waterTop + 14 + rnd2() * Math.max(50, H - L.waterTop - 40) +
       Math.sin(now / 700 + i * 1.7) * 5;
     ellipse(x, y, 1.4 + rnd2() * 2.2, 1 + rnd2() * 1.4); ctx.fill();
+  }
+  ctx.restore();
+}
+
+// Coqueiro (continuação): CHUVA FORTE caindo e respingando no rio,
+// com respingos de lama só nas bordas da tela, com moderação pra não
+// tampar a pescaria. Gotas/respingos pré-calculados e desenhados em
+// poucos traços por frame — sem custo de partícula nova.
+const RAIN_DROPS = (() => {
+  const rnd = seeded(13579);
+  return Array.from({ length: 150 }, () => ({
+    x: rnd(), y: rnd(), speed: 0.75 + rnd() * 0.6, len: 14 + rnd() * 17
+  }));
+})();
+const RAIN_SPLASHES = (() => {
+  const rnd = seeded(24680);
+  return Array.from({ length: 30 }, () => ({ x: rnd(), y: rnd(), phase: rnd() }));
+})();
+const MUD_SPLATS = [ // só nas bordas/cantos, longe do centro da ação
+  [0.015, 0.965, 27], [0.105, 0.995, 18], [0.975, 0.945, 31], [0.90, 0.995, 17],
+  [0.008, 0.72, 13], [0.992, 0.66, 15], [0.05, 0.03, 12], [0.96, 0.025, 13]
+];
+function drawRainAndMud(now) {
+  const m = game.murkiness;
+  if (m <= 0.01) return;
+  ctx.save();
+  // céu de temporal: escurece um pouco a cena inteira
+  ctx.fillStyle = 'rgba(28,44,54,' + (0.17 * m).toFixed(3) + ')';
+  ctx.fillRect(0, 0, W, H);
+  // chuva forte: dois planos de gotas inclinadas pelo vento
+  const count = L.land ? RAIN_DROPS.length : 115;
+  for (const [from, to, width, alpha] of [[0, count * 0.62, 1.2, 0.30], [count * 0.62, count, 2, 0.5]]) {
+    ctx.strokeStyle = 'rgba(196,224,240,' + (alpha * m).toFixed(3) + ')';
+    ctx.lineWidth = width;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let i = Math.floor(from); i < to; i++) {
+      const d = RAIN_DROPS[i];
+      const y = (((d.y + now / 1000 * d.speed * 0.62) % 1) * (H + 50)) - 25;
+      const x = d.x * (W + 90) - 45 - y * 0.10;
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - d.len * 0.22, y + d.len);
+    }
+    ctx.stroke();
+  }
+  // respingos da chuva batendo na superfície do rio
+  ctx.lineWidth = 1.6;
+  for (const s of RAIN_SPLASHES) {
+    const phase = (now / 620 + s.phase) % 1;
+    const x = 16 + s.x * (W - 32);
+    const y = L.waterTop + 12 + s.y * Math.min(150, Math.max(50, H - L.waterTop - 90));
+    ctx.strokeStyle = 'rgba(220,240,250,' + ((1 - phase) * 0.55 * m).toFixed(3) + ')';
+    ctx.beginPath();
+    ctx.ellipse(x, y, 3 + phase * 13, (3 + phase * 13) * 0.32, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  // lama respingada nas bordas da tela (manchas irregulares, discretas)
+  for (const [fx, fy, r] of MUD_SPLATS) {
+    const x = fx * W, y = fy * H;
+    ctx.fillStyle = 'rgba(92,64,34,' + (0.30 * m).toFixed(3) + ')';
+    ellipse(x, y, r, r * 0.72); ctx.fill();
+    ellipse(x + r * 0.55, y - r * 0.28, r * 0.45, r * 0.34); ctx.fill();
+    ellipse(x - r * 0.5, y + r * 0.3, r * 0.36, r * 0.27); ctx.fill();
+    ctx.fillStyle = 'rgba(64,42,22,' + (0.24 * m).toFixed(3) + ')';
+    ellipse(x + r * 0.12, y + r * 0.08, r * 0.52, r * 0.38); ctx.fill();
   }
   ctx.restore();
 }
@@ -3643,6 +3766,7 @@ function draw(now) {
   const { hand } = drawFisherman(now);
   drawRodAndLure(now, hand);
   drawBirds(now);
+  drawRainAndMud(now); // coqueiro: chuva forte + lama nas bordas (30s)
 
   // pétalas de rosa
   for (const p of petals) {

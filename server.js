@@ -43,6 +43,9 @@ const MIME = {
 // em efeito. Nomes em inglês (como o TikTok entrega) e em português.
 const GIFT_KEYS = [
   { key: 'rose',            names: ['rose', 'rosa'] },
+  { key: 'love_you',        names: ['i love you', 'love you', 'amo voce', 'amo vc', 'te amo'] },
+  { key: 'heart_me',        names: ['heart me'] },
+  { key: 'super_gg',        names: ['super gg', 'bow and arrow', 'bow arrow', 'arco e flecha', 'arco', 'flecha', 'cupid', 'cupido', 'archer', 'arqueiro'] },
   { key: 'gg',              names: ['gg'] },
   { key: 'heart_hands',     names: ['heart hands', 'heart hand', 'maos fazendo coracao', 'maos de coracao', 'finger heart'] },
   { key: 'mini_dino',       names: ['mini dino', 'mini dinosaur', 'mini dinossauro', 'dinossauro', 'dino'] },
@@ -50,7 +53,6 @@ const GIFT_KEYS = [
   { key: 'donut',           names: ['donut', 'doughnut', 'rosquinha'] },
   { key: 'mustache',        names: ['hat and mustache', 'mustache hat', 'chapeu e bigode', 'chapeu de bigode', 'mustache', 'moustache', 'bigode'] },
   { key: 'piranhas',        names: ['piranhas', 'piranha', 'shark', 'tubarao', 'great white shark'] },
-  { key: 'bow_arrow',       names: ['lion', 'leao', 'bow and arrow', 'bow arrow', 'arco e flecha', 'arco', 'flecha', 'cupid', 'cupido', 'archer', 'arqueiro'] },
   { key: 'galaxy',          names: ['galaxy', 'galaxia'] }
 ];
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
@@ -148,12 +150,14 @@ function setStatus(state, message) {
 const DEMO_NAMES = {
   rose: 'Rosa', gg: 'GG', heart_hands: 'Mãos fazendo coração',
   mini_dino: 'Mini Dino', capybara: 'Capivara', donut: 'Donut',
-  mustache: 'Chapéu e Bigode', piranhas: 'Tubarão (piranhas)', bow_arrow: 'Leão (arco e flecha)',
+  mustache: 'Chapéu e Bigode', piranhas: 'Tubarão (piranhas)', super_gg: 'Super GG (arco e flecha)',
+  love_you: 'Amo você', heart_me: 'Heart Me',
   galaxy: 'Galáxia', other: 'Presente'
 };
 const DEMO_COINS = {
   rose: 1, gg: 1, heart_hands: 5, mini_dino: 10, capybara: 30,
-  donut: 30, mustache: 99, piranhas: 500, bow_arrow: 29999, galaxy: 1000, other: 1
+  donut: 30, mustache: 99, piranhas: 500, super_gg: 100, galaxy: 1000,
+  love_you: 1, heart_me: 1, other: 1
 };
 function demoGiftEvent(gift, from) {
   const key = DEMO_NAMES[gift] ? gift : giftKeyOf(gift);

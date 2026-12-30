@@ -14,6 +14,9 @@ do celular.
   outro presente, ele aguarda numa **fila visível** e dispara quando abrir vaga:
   - **Rosa** (1) — atrai os peixes pra perto da isca (8s).
   - **GG** (1) — adiciona um peixe extra direto no cesto, com os pontos dele.
+  - **Amo você** (1) — os peixes ficam mais **rápidos por 5s**, difícil de pescar.
+  - **Heart Me** (1) — aparece um **peixe-boi valendo 100 pontos** no rio
+    (fica nadando por 20s; pescar ele rende os 100 pontos pro cesto).
   - **Mãos fazendo coração** (5) — pássaros comem peixes do cesto por 4s,
     descontando exatamente os pontos de cada peixe comido.
   - **Mini Dino** (10) — espanta os peixes por 5s.
@@ -26,13 +29,13 @@ do celular.
   - **Tubarão** (500) — **piranhas** se misturam aos peixes normais por 15s
     (poucas, de barriga vermelha e dentes); pescar uma tira **5 segundos**
     da rodada.
-  - **Leão** (29.999) — a vara vira **arco e flecha** por 15s: tem que
+  - **Super GG** (100) — a vara vira **arco e flecha** por 20s: tem que
     mirar e atirar nos peixes (toque: arrasta pra mirar, solta pra atirar;
     controle Bluetooth: analógico mira, X azul atira).
   - **Galáxia** (1.000) — noite escura por 10s, só a isca brilha.
-- **Caos do Rio**: cada presente enche o medidor (rosa/GG +2, capivara +5,
-  mãos coração +8, mini dino +10, donut +12, piranhas +15, chapéu +20,
-  arco e flecha +25, galáxia +35). A **100%** vem uma **INVASÃO EM BANDO**
+- **Caos do Rio**: **todo presente enche o medidor de 3% em 3%** (+3% por
+  presente, sem valor diferente por tipo; combo multiplica até ×5, teto de
+  +15% por disparo), pra não encher tão rápido. A **100%** vem uma **INVASÃO EM BANDO**
   por 10s — peixes fogem e a pescaria fica bem mais difícil; quando
   termina, o contador volta a zero. Cada invasão na mesma rodada traz um
   bicho diferente, nesta ordem: **1ª jacarés 🐊, 2ª onças pintadas 🐆,

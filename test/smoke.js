@@ -67,7 +67,7 @@ async function main() {
       jsText.includes("heart_hands:     { label: 'MÃOS FAZENDO CORAÇÃO', icon: '🫰', coins: 5, side: 'atrapalha', rank: 25") &&
       jsText.includes("perfume:         { label: 'um PERFUME', icon: '🧴', coins: 20, side: 'ajuda', rank: 20") &&
       jsText.includes("coconut_tree:    { label: 'um COQUEIRO', icon: '🌴', img: 'img/coconut_tree.png', coins: 199, side: 'atrapalha', rank: 70, durationMs: 30000") &&
-      jsText.includes("piranhas:        { label: 'um CORGI', icon: '🐶', img: 'img/corgi.png', coins: 299, side: 'atrapalha', rank: 90, durationMs: 30000") &&
+      jsText.includes("piranhas:        { label: 'um CORGI', icon: '🐶', img: 'img/corgi.png', coins: 299, side: 'atrapalha', rank: 90, durationMs: 20000") &&
       jsText.includes("super_gg:        { label: 'um SUPER GG', icon: '🏹', coins: 100, side: 'atrapalha', rank: 60, durationMs: 20000") &&
       jsText.includes("love_you:        { label: 'um AMO VOCÊ', icon: '💖', coins: 1, side: 'atrapalha', rank: 10, durationMs: 10000") &&
       jsText.includes("heart_me:        { label: 'um HEART ME', icon: '🫶', img: 'img/heart_me.png', coins: 1, side: 'ajuda', rank: 50, durationMs: 7000") &&
@@ -162,9 +162,9 @@ async function main() {
       jsText.includes('drawCorgiDarkness(now); // cutscene do corgi: tela toda escura + estrelas') &&
       jsText.includes('drawCorgiUfo(now); // cutscene do corgi em primeiro plano, por cima de tudo') &&
       jsText.includes('const UFO_TIME_PENALTY = 5;') &&
-      jsText.includes('const UFO_CUTSCENE_SECONDS = 30;') &&
-      jsText.includes('crossEnd: 7.5, hoverEnd: 10.5, beamStart: 10.2, abductEnd: 18') &&
-      jsText.includes('departEnd: 23.5, returnStart: 25.5, returnEnd: 28.5') &&
+      jsText.includes('const UFO_CUTSCENE_SECONDS = 20;') &&
+      jsText.includes('crossEnd: 5, hoverEnd: 7, beamStart: 6.8, abductEnd: 12') &&
+      jsText.includes('departEnd: 15.7, returnStart: 17, returnEnd: 19') &&
       jsText.includes('game.timeLeft = Math.max(0, game.timeLeft - UFO_TIME_PENALTY)') &&
       jsText.includes('game.ufoUntil = Math.max(game.ufoUntil, now + UFO_CUTSCENE_SECONDS * 1000)') &&
       jsText.includes('captured: fishes.map') &&
@@ -178,8 +178,14 @@ async function main() {
       jsText.includes('function ufoFisherPose()') &&
       !jsText.includes('summonPiranhas') && !jsText.includes('piranhaPenalty') &&
       !jsText.includes('devolveu todo mundo') &&
-      html.includes('CUTSCENE 30s: nave abduz tudo e devolve só o pescador, sem o cesto!') &&
-      html.includes('CUTSCENE</strong> misteriosa de 30 segundos'));
+      html.includes('CUTSCENE 20s: nave abduz tudo e devolve só o pescador, sem o cesto!') &&
+      html.includes('CUTSCENE</strong> misteriosa de 20 segundos'));
+    check('cutscene usa a arte do corgi pilotando a nave em primeiro plano',
+      fs.existsSync(path.join(__dirname, '..', 'public', 'img', 'corgi_nave.jpg')) &&
+      jsText.includes("corgiNaveImg.src = 'img/corgi_nave.jpg'") &&
+      jsText.includes('corgiNaveCanvas') &&
+      jsText.includes('ctx.drawImage(corgiNaveCanvas') &&
+      html.includes('<link rel="preload" as="image" href="img/corgi_nave.jpg">'));
     check('banner da rosa desce pra não tampar o macaco',
       jsText.includes('awayFromMonkey: item.key === \'rose\'') &&
       jsText.includes('awayFromMonkey: key === \'rose\'') &&
@@ -214,7 +220,7 @@ async function main() {
       jsText.includes('manchas de LAMA marrom') && jsText.includes('MUD_SPLATS'));
     check('corgi é a nave espacial de 299 moedas (sem piranhas nem tubarão)',
       html.includes('data-presente="piranhas"><img class="gift-img" src="img/corgi.png"') &&
-      html.includes('<b>Corgi</b> 299 · CUTSCENE 30s: nave abduz tudo e devolve só o pescador, sem o cesto!') &&
+      html.includes('<b>Corgi</b> 299 · CUTSCENE 20s: nave abduz tudo e devolve só o pescador, sem o cesto!') &&
       html.includes('Corgi/Nave Espacial · 299') &&
       !html.includes('Tubarão') && !jsText.includes('TUBARÃO') &&
       !html.includes('piranhas no rio'));

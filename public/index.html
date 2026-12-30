@@ -28,11 +28,11 @@
   <!-- Aviso de presente / acontecimento -->
   <div id="banner" class="escondido" role="status"></div>
 
-  <!-- Caos do Rio: medidor que enche com presentes até a invasão de jacarés -->
+  <!-- Caos do Rio: medidor que enche com presentes até a invasão em bando (jacarés, onças, jiboias…) -->
   <div id="caos" role="status" aria-label="Medidor do Caos do Rio">
     <div id="caos-titulo"><span>🐊 Caos do Rio</span><strong id="caos-pct">0%</strong></div>
     <div id="caos-barra"><div id="caos-preenchimento"></div></div>
-    <div id="caos-legenda">Presentes enchem o caos… a 100% os jacarés invadem!</div>
+    <div id="caos-legenda">Presentes enchem o caos… a 100% o bando invade!</div>
   </div>
 
   <!-- No máximo 3 efeitos de presente ao mesmo tempo; o resto espera na fila -->
@@ -55,15 +55,16 @@
       <li>🦫 <b>Capivara</b> 30 · traz peixe lendário</li>
       <li>🍩 <b>Donut</b> 30 · água cai pela metade 10s</li>
       <li>🎩 <b>Chapéu e Bigode</b> 99 · peixes mais fortes</li>
-      <li>🎮 <b>Controle</b> 100 · inverte os controles</li>
+      <li>🦈 <b>Tubarão</b> 500 · piranhas no rio 15s (−5s se pescar)</li>
+      <li>🏹 <b>Leão</b> 29.999 · arco e flecha 15s: mire e atire!</li>
       <li>🌌 <b>Galáxia</b> 1.000 · noite escura</li>
-      <li>🐊 <b>Caos 100%</b> · invasão de jacarés 10s</li>
+      <li>🐊 <b>Caos 100%</b> · invasão em bando 10s (jacarés → onças → jiboias)</li>
     </ul>
   </aside>
 
   <!-- Painel de teste (presentes de demonstração): escondido do público.
        Só o Tahw abre: segurar o canto superior esquerdo por 1,2s
-       (ou Select+Start no controle). Sem botão visível. -->
+       (quadrado rosa ou Select+Start no controle). Sem botão visível. -->
   <section id="painel-teste" class="fechado" aria-label="Botões de demonstração de presentes">
     <div class="painel-cabecalho">
       <strong>Testar presente</strong>
@@ -84,7 +85,8 @@
       <button type="button" data-presente="mini_dino">🦖 Mini Dino · 10</button>
       <button type="button" data-presente="donut">🍩 Donut · 30</button>
       <button type="button" data-presente="mustache">🎩 Chapéu e Bigode · 99</button>
-      <button type="button" data-presente="game_controller">🎮 Controle · 100</button>
+      <button type="button" data-presente="piranhas">🦈 Tubarão/Piranhas · 500</button>
+      <button type="button" data-presente="bow_arrow">🏹 Leão/Arco e Flecha · 29.999</button>
       <button type="button" data-presente="galaxy">🌌 Galáxia · 1.000</button>
     </div>
     <p class="dica">Na live de verdade o presente entra sozinho. Estes botões são só reserva.</p>
@@ -112,16 +114,17 @@
         <li>🦫 <strong>Capivara</strong> (30) pula no rio e traz um <strong>peixe lendário</strong> pro cesto.</li>
         <li>🍩 <strong>Donut</strong> (30): a água cai pela metade e aparecem menos peixes por 10 segundos.</li>
         <li>🎩 <strong>Chapéu e Bigode</strong> (99): os peixes ficam mais fortes e difíceis de capturar.</li>
-        <li>🎮 <strong>Controle de Videogame</strong> (100) inverte os controles do pescador!</li>
+        <li>🦈 <strong>Tubarão</strong> (500): <strong>piranhas</strong> se misturam aos peixes por 15 segundos — pescar uma tira <strong>5 segundos</strong> da rodada!</li>
+        <li>🏹 <strong>Leão</strong> (29.999): a vara vira <strong>arco e flecha</strong> por 15 segundos! Arraste pra mirar e solte pra atirar (no controle: analógico mira, <strong>X azul</strong> atira).</li>
         <li>🌌 <strong>Galáxia</strong> (1.000): a noite cai por 10 segundos e só a isca brilha.</li>
-        <li>🐊 Presentes enchem o <strong>Caos do Rio</strong>: a 100%, <strong>INVASÃO DE JACARÉS</strong> por 10 segundos! No máximo <strong>3 efeitos</strong> ao mesmo tempo — o resto espera na fila.</li>
+        <li>🐊 Presentes enchem o <strong>Caos do Rio</strong>: a 100% vem uma <strong>INVASÃO EM BANDO</strong> por 10 segundos — 1ª jacarés 🐊, 2ª onças pintadas 🐆, 3ª jiboias 🐍, e vai alternando! No máximo <strong>3 efeitos</strong> ao mesmo tempo — o resto espera na fila.</li>
       </ul>
 
       <div class="conta">
-        <span class="rotulo">Live que o jogo acompanha</span>
+        <span class="rotulo">🎣 Qualquer pessoa pode jogar! Coloque seu @ do TikTok pra os presentes da sua live entrarem no jogo:</span>
         <div class="conta-linha">
           <span class="arroba">@</span>
-          <input id="conta-input" type="text" value="eutahw" maxlength="24" autocomplete="off" autocapitalize="none" spellcheck="false">
+          <input id="conta-input" type="text" value="eutahw" placeholder="seuusuario" maxlength="24" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Seu @ do TikTok">
           <button id="conta-aplicar" type="button">Usar</button>
         </div>
         <div class="conta-rapida">
@@ -131,7 +134,7 @@
       </div>
 
       <button id="btn-pescar" type="button">PESCAR!</button>
-      <p id="controle-dica">🎮 Tem controle Bluetooth? Conecte no celular e aperte um botão dele: analógico move a isca, <strong>A/X</strong> puxa e <strong>B</strong> fecha o painel de teste.</p>
+      <p id="controle-dica">🎮 Tem controle Bluetooth? Conecte no celular e aperte um botão dele: analógico move a isca (e mira o arco), <strong>A/X</strong> puxa/atira e <strong>quadrado rosa</strong> abre o painel de teste.</p>
       <p id="inicio-status">Conectando no servidor do jogo...</p>
     </div>
   </section>

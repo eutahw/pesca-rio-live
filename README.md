@@ -9,25 +9,28 @@ do celular.
 
 - O servidor (Node.js) serve o jogo e escuta os eventos da live com a
   biblioteca `tiktok-live-connector` — sem login e sem senha, só o `@` da conta.
-- Cada presente vira um efeito, com o nome de quem mandou na tela:
-  - **Rosa** — chama um Dourado de 100 pontos nadando rumo à isca.
-  - **Coqueiro** — sabotagem: coco cai perto da isca e espanta os peixes de perto por ~3s.
-  - **Ilha** — sabotagem cara: a maré varre o rio e **todos os peixes
-    somem por 8 segundos**, voltando aos poucos.
-  - **Galáxia** — sabotagem: cai uma **noite escura** de céu estrelado
-    por **10 segundos** e **só a isca brilha** (halo de luz), dificultando
-    enxergar os peixes.
-  - **Coração** — protege o cesto por 30 segundos.
-  - **Capivara** — pula no rio, assusta os peixes e depois atrai um peixão.
-  - **Donut** — ajuda: um donut gigante cai no rio com splash e chama o
-    cardume faminto pra isca (todos os peixes vêm + reforço de cardume).
-  - **Menino** — o macaco desce da árvore e rouba **2 peixes** do cesto
-    (ou os que tiver, se forem menos), descontando da pontuação o valor
-    exato deles (mostrado na tela, ex.: "-60 pontos!"); toque nele para
-    espantar e recuperar parte dos peixes e dos pontos.
-  - **Chapéu de Bigode** — uma onça-pintada entra correndo, come **todos os
-    peixes do cesto**, desconta da pontuação o valor exato deles (mostrado
-    na tela, ex.: "-350 pontos!") e sai correndo.
+- Sistema oficial de presentes (cada um vira um efeito, com o nome de quem
+  mandou na tela). **No máximo 3 efeitos ativos ao mesmo tempo** — se chegar
+  outro presente, ele aguarda numa **fila visível** e dispara quando abrir vaga:
+  - **Rosa** (1) — atrai os peixes pra perto da isca (8s).
+  - **GG** (1) — adiciona um peixe extra direto no cesto, com os pontos dele.
+  - **Mãos fazendo coração** (5) — pássaros comem peixes do cesto por 4s,
+    descontando exatamente os pontos de cada peixe comido.
+  - **Mini Dino** (10) — espanta os peixes por 5s.
+  - **Capivara** (30) — pula no rio e traz um **peixe lendário** (250 pontos)
+    direto pro cesto.
+  - **Donut** (30) — o nível da água cai pela metade e aparecem menos
+    peixes por 10s.
+  - **Chapéu e Bigode** (99) — peixes mais fortes e difíceis de capturar
+    por 15s (uma puxada a mais, linha estica mais rápido).
+  - **Controle de Videogame** (100) — inverte os controles (toque, mouse e
+    controle Bluetooth) por 12s.
+  - **Galáxia** (1.000) — noite escura por 10s, só a isca brilha.
+- **Caos do Rio**: cada presente enche o medidor (rosa/GG +2, capivara +5,
+  mãos coração +8, mini dino +10, donut +12, controle +18, chapéu +20,
+  galáxia +35). A **100%** vem a **INVASÃO DE JACARÉS** por 10s — peixes
+  fogem e a pescaria fica bem mais difícil; quando termina, o contador
+  volta a zero.
 - Pescaria: arraste o dedo para mover a isca, quando fisgar toque em **PUXA!**
   Rodadas de 2 minutos, recorde salvo no celular (`localStorage`).
   A pesca é um pouquinho desafiadora: peixe rápido, janela de fisgada curta e
@@ -35,8 +38,8 @@ do celular.
   tensão baixar e puxe de novo.
 - Conta acompanhada: padrão **@eutahw**, com troca fácil na tela inicial
   (botão rápido para testar na **@Cortes_ptx13** e voltar).
-- Botões de demonstração dos presentes ficam no botão **Teste** (reserva, caso
-  a conexão com a live falhe numa noite).
+- Botões de demonstração ficam no painel de teste **escondido** (segurar o
+  canto superior esquerdo por 1,2s, ou Select+Start no controle).
 
 ## Rodar no computador (teste local)
 
@@ -47,7 +50,7 @@ npm start
 ```
 
 Teste automático (sobe o servidor em modo teste, confere a página, o
-WebSocket com galáxia, menino, chapéu de bigode e donut e a troca de `@`):
+WebSocket com o novo sistema de presentes e a troca de `@`):
 
 ```bash
 npm test
@@ -85,7 +88,7 @@ Variáveis de ambiente (opcionais):
 4. No TikTok: **+ → LIVE → Mobile gaming**, entre ao vivo, aceite
    compartilhar a tela e volte para o jogo em **tela cheia**.
 5. Toque em **PESCAR!** e jogue com o dedo. Quem assiste vê o rio, os
-   presentes caindo, o macaco roubando 2 peixes e a onça limpando o cesto.
+   presentes caindo, pássaros no cesto e a invasão de jacarés.
 
 ## Limitações reais
 

@@ -42,24 +42,28 @@ const MIME = {
 // Cada presente conhecido vira uma "chave" que o jogo sabe transformar
 // em efeito. Nomes em inglês (como o TikTok entrega) e em português.
 const GIFT_KEYS = [
-  { key: 'rose',     names: ['rose', 'rosa'] },
-  { key: 'palm',     names: ['palm tree', 'coqueiro', 'palmeira', 'coconut'] },
-  { key: 'island',   names: ['island', 'ilha'] },
-  { key: 'galaxy',   names: ['galaxy', 'galaxia'] },
-  { key: 'heart',    names: ['heart', 'coracao', 'heart me'] },
-  { key: 'capybara', names: ['capybara', 'capivara'] },
-  { key: 'donut',    names: ['donut', 'doughnut', 'rosquinha'] },
-  { key: 'boy',      names: ['menino', 'garoto', 'boy'] },
-  { key: 'mustache', names: ['mustache', 'moustache', 'bigode', 'mustache hat', 'chapeu de bigode'] }
+  { key: 'rose',            names: ['rose', 'rosa'] },
+  { key: 'gg',              names: ['gg'] },
+  { key: 'heart_hands',     names: ['heart hands', 'heart hand', 'maos fazendo coracao', 'maos de coracao', 'finger heart'] },
+  { key: 'mini_dino',       names: ['mini dino', 'mini dinosaur', 'mini dinossauro', 'dinossauro', 'dino'] },
+  { key: 'capybara',        names: ['capybara', 'capivara'] },
+  { key: 'donut',           names: ['donut', 'doughnut', 'rosquinha'] },
+  { key: 'mustache',        names: ['hat and mustache', 'mustache hat', 'chapeu e bigode', 'chapeu de bigode', 'mustache', 'moustache', 'bigode'] },
+  { key: 'game_controller', names: ['game controller', 'video game controller', 'controle de videogame', 'controle de video game', 'gamepad', 'controller', 'controle'] },
+  { key: 'galaxy',          names: ['galaxy', 'galaxia'] }
 ];
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
 function giftKeyOf(name) {
   const n = norm(name);
-  // "mustache hat" precisa ganhar de qualquer "hat" genérico: testa os
-  // nomes mais longos primeiro.
-  const all = GIFT_KEYS.flatMap((g) => g.names.map((name2) => ({ key: g.key, name: norm(name2) })))
-    .sort((a, b) => b.name.length - a.name.length);
-  const hit = all.find((a) => n === a.name || n.includes(a.name));
+  const all = GIFT_KEYS.flatMap((g) => g.names.map((name2) => ({ key: g.key, name: norm(name2) })));
+  // Nome exato primeiro (ex.: "GG" e "Dino" não podem casar por pedaço
+  // dentro de outro nome); depois o nome conhecido mais longo contido.
+  const exact = all.find((a) => n === a.name);
+  if (exact) return exact.key;
+  const hit = all
+    .filter((a) => a.name.length >= 4)
+    .sort((a, b) => b.name.length - a.name.length)
+    .find((a) => n.includes(a.name));
   return hit ? hit.key : 'other';
 }
 
@@ -141,9 +145,14 @@ function setStatus(state, message) {
 }
 
 const DEMO_NAMES = {
-  rose: 'Rosa', palm: 'Coqueiro', island: 'Ilha', galaxy: 'Galáxia',
-  heart: 'Coração', capybara: 'Capivara', donut: 'Donut', boy: 'Menino',
-  mustache: 'Chapéu de Bigode', other: 'Presente'
+  rose: 'Rosa', gg: 'GG', heart_hands: 'Mãos fazendo coração',
+  mini_dino: 'Mini Dino', capybara: 'Capivara', donut: 'Donut',
+  mustache: 'Chapéu e Bigode', game_controller: 'Controle de Videogame',
+  galaxy: 'Galáxia', other: 'Presente'
+};
+const DEMO_COINS = {
+  rose: 1, gg: 1, heart_hands: 5, mini_dino: 10, capybara: 30,
+  donut: 30, mustache: 99, game_controller: 100, galaxy: 1000, other: 1
 };
 function demoGiftEvent(gift, from) {
   const key = DEMO_NAMES[gift] ? gift : giftKeyOf(gift);
@@ -154,7 +163,7 @@ function demoGiftEvent(gift, from) {
     giftName: DEMO_NAMES[key] || 'Presente',
     from: String(from || 'Teste').slice(0, 40),
     repeatCount: 1,
-    diamonds: 1
+    diamonds: DEMO_COINS[key] || 1
   };
 }
 

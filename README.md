@@ -42,9 +42,11 @@ do celular.
   - **Chapéu e Bigode** (99) — evento climático: um **FURACÃO** treme a
     tela toda, passa pelo rio e **leva todos os peixes por 20s**; depois
     ele vai embora e os peixes voltam.
-  - **Super GG** (100) — a vara vira **arco e flecha** por 20s: tem que
-    mirar e atirar nos peixes (toque: arrasta pra mirar, solta pra atirar;
-    controle Bluetooth: analógico mira, X azul atira).
+  - **Super GG** (100) — ele **larga a vara** e pega o **arco e flecha**
+    por 20s: tem que mirar e atirar nos peixes (toque: arrasta pra mirar,
+    solta pra atirar; controle Bluetooth: analógico mira, X azul atira).
+    Os **braços são animados**: um estica segurando o arco e o outro
+    **puxa a corda** até perto do peito, segura mirando e solta ao atirar.
   - **Coqueiro** (199) — a água fica **turva por 30s, com chuva forte e
     lama**: névoa esverdeada e manchas de lama sobre o rio, peixes
     esmaecidos, chuva caindo e respingando e lama nas bordas da tela;
@@ -68,7 +70,11 @@ do celular.
   ele **pisca**, e sobrancelhas/boca mudam conforme o que acontece
   (surpresa, festa, frustração, raiva de dentes cerrados, grito de
   pânico), com efeitos de reforço (exclamação, suor, veia, corações).
-  No arco e flecha, o arco é desenhado por cima, na mão dele.
+  No arco e flecha (Super GG) entra a mesma arte **sem a vara e sem os
+  antebraços** (`public/img/pescador_arco.png`) e os braços são
+  desenhados e animados por cima: mão da frente na empunhadura do arco
+  e mão de trás puxando a corda, com pulseiras de grafismo — nada de
+  vara na mão durante o efeito.
 - **Fim de rodada — Herói x Vilão**: a tela de fim mostra quem mais
   **ajudou** (herói) e quem mais **atrapalhou** (vilão) na rodada, com nome
   e **fotinha redonda** do TikTok, mais um mini ranking (top 5 de cada lado,

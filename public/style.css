@@ -442,3 +442,15 @@ body.paisagem .hv-avatar { width: 58px; height: 58px; font-size: 25px; }
 body.paisagem .hv-nome { font-size: 16px; }
 body.paisagem #fim-resumo { margin: 6px 0 8px; font-size: 15px; }
 @media (prefers-reduced-motion: reduce) { .hv-card { animation: none; } }
+
+/* Rosa/macaco: banner desce pra longe do cesto pra não tampar o macaco
+   descendo de cipó (o banner normal fica no alto, bem no caminho dele). */
+#banner.banner-longe-macaco {
+  top: auto; bottom: 15%; left: 12px; width: min(52dvw, 262px);
+  font-size: clamp(15px, 4.6vw, 22px); padding: 8px 12px;
+}
+#banner.banner-longe-macaco .banner-img { width: 52px; height: 52px; }
+body.paisagem #banner.banner-longe-macaco {
+  top: auto; bottom: 76px; left: 34%; right: auto;
+  width: min(42dvw, 380px);
+}

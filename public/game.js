@@ -483,8 +483,9 @@ function applyGift(ev) {
       sparkle(golden.x, golden.y, 26, '#ffd98a');
     }
   } else if (key === 'palm') {
-    coconuts.push({ x: L.palms[0][0] - 24, y: L.palms[0][1] - 150 * L.palms[0][2], tx: clamp(game.lure.x + rand(-70, 70), L.lureBounds.x1, L.lureBounds.x2), ty: clamp(game.lure.y + rand(-30, 50), L.fishMinY, L.fishMaxY), t: 0 });
-    spawnSchool('piau', 4, 9);
+    // Coqueiro é sabotagem: o coco cai perto da isca e, no splash,
+    // espanta só os peixes que estiverem perto dela.
+    coconuts.push({ x: L.palms[0][0] - 24, y: L.palms[0][1] - 150 * L.palms[0][2], tx: clamp(game.lure.x + rand(-50, 50), L.lureBounds.x1, L.lureBounds.x2), ty: clamp(game.lure.y + rand(-20, 40), L.fishMinY, L.fishMaxY), t: 0, scare: true });
   } else if (key === 'island') {
     game.islandUntil = now + 20000;
     game.islandSpot = { x: rand(L.lureBounds.x1 + 60, L.lureBounds.x2 - 40), y: rand(L.lureBounds.y1 + 40, L.lureBounds.y2 - 20) };
@@ -523,7 +524,7 @@ function applyGift(ev) {
 function giftSubtitle(key) {
   return {
     rose: 'A rosa chamou um DOURADO de 100 pontos!',
-    palm: 'Coco caiu na água: peixe curioso vindo!',
+    palm: 'Coco caiu perto da isca: os peixes fugiram!',
     island: 'Ponto dourado no rio: peixe raro vale ×5!',
     galaxy: 'Noite escura por 10s: só a isca brilha!',
     heart: 'Cesto protegido por 30s!',
@@ -1014,7 +1015,7 @@ function update(now) {
       else { fish.x += Math.sin(now / 420 + fish.phase) * 22 * dt; }
       fish.dir = dx >= 0 ? 1 : -1;
     } else {
-      const sp = fish.speed * (scared ? 2.6 : 1);
+      const sp = fish.speed * (scared || now < (fish.fleeUntil || 0) ? 2.6 : 1);
       fish.x += fish.dir * sp * dt;
       fish.y += Math.sin(fish.phase * 0.7) * 9 * dt;
       if (scared && donutAnim) fish.dir = fish.x < donutAnim.x ? -1 : 1;
@@ -1064,6 +1065,18 @@ function update(now) {
       c.splashed = true;
       splash(c.tx, c.ty, 26);
       sfx.splash();
+      if (c.scare) {
+        // Só quem está perto da isca se assusta e foge por ~3s.
+        for (const fish of fishes) {
+          if (game.hooked === fish) continue;
+          if (dist(fish.x, fish.y, c.tx, c.ty) < 200) {
+            fish.attracted = 0;
+            fish.fleeUntil = now + 3000;
+            fish.dir = fish.x < c.tx ? -1 : 1;
+            addFloater(clamp(fish.x, 60, W - 110), fish.y - 34, '!', '#ffe27a');
+          }
+        }
+      }
     }
   }
   coconuts = coconuts.filter((c) => c.t < 1.15);

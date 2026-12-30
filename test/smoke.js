@@ -2,7 +2,7 @@
 /*
  * Teste de fumaça: sobe o servidor em modo teste (sem conectar no TikTok),
  * confere a página, /health, o WebSocket recebendo demonstrações do novo
- * sistema de presentes (GG, mãos coração, mini dino, controle, galáxia...)
+ * sistema de presentes (GG, mãos coração, mini dino, piranhas, arco, galáxia...)
  * e a troca de @ sem live.
  * Uso: npm test
  */
@@ -49,7 +49,7 @@ async function main() {
     check('GET / responde 200', page.status === 200);
     check('página é o jogo de pesca', html.includes('Pesca no Rio') && html.includes('Cortes_ptx13'));
     check('página tem botões do novo sistema de presentes',
-      ['rose','gg','heart_hands','mini_dino','capybara','donut','mustache','game_controller','galaxy']
+      ['rose','gg','heart_hands','mini_dino','capybara','donut','mustache','piranhas','bow_arrow','galaxy']
         .every((k) => html.includes('data-presente="' + k + '"')));
     check('presentes antigos saíram do painel e da lista',
       !html.includes('data-presente="boy"') && !html.includes('data-presente="palm"') &&
@@ -60,11 +60,15 @@ async function main() {
     check('GET /game.js responde 200', js.status === 200);
     check('cesto guarda o valor exato de cada peixe pescado',
       jsText.includes('basketFish: []') && jsText.includes('game.basketFish.push(points)'));
-    check('sistema oficial: 9 presentes com moedas e durações definidos',
+    check('sistema oficial: presentes com moedas e durações definidos',
       jsText.includes('const GIFT_DEFS = {') &&
       jsText.includes("heart_hands:     { label: 'MÃOS FAZENDO CORAÇÃO', icon: '🫰', coins: 5") &&
-      jsText.includes("game_controller: { label: 'um CONTROLE DE VIDEOGAME', icon: '🎮', coins: 100") &&
+      jsText.includes("piranhas:        { label: 'um TUBARÃO', icon: '🦈', coins: 500, chaos: 15, durationMs: 15000") &&
+      jsText.includes("bow_arrow:       { label: 'um LEÃO', icon: '🏹', coins: 29999, chaos: 25, durationMs: 15000") &&
       jsText.includes("galaxy:          { label: 'uma GALÁXIA', icon: '🌌', coins: 1000"));
+    check('controle invertido foi removido do sistema',
+      !jsText.includes('game_controller') && !jsText.includes('invertUntil') &&
+      !jsText.includes('invertPoint') && !html.includes('data-presente="game_controller"'));
     check('limite obrigatório de 3 efeitos simultâneos com fila visível',
       jsText.includes('const MAX_ACTIVE_EFFECTS = 3;') &&
       jsText.includes('if (activeEffects.length >= MAX_ACTIVE_EFFECTS)') &&
@@ -96,22 +100,40 @@ async function main() {
     check('chapéu e bigode: peixes mais fortes e difíceis',
       jsText.includes('game.strongUntil = Math.max(game.strongUntil, now + def.durationMs)') &&
       jsText.includes('game.pullsNeeded = fish.pulls + (strong ? 1 : 0)'));
-    check('controle de videogame inverte toque, mouse e controle Bluetooth',
-      jsText.includes('game.invertUntil = Math.max(game.invertUntil, now + def.durationMs)') &&
-      jsText.includes('function invertPoint(p)') &&
-      jsText.includes('moveLure(invertPoint(pointerToGame(e)))') &&
-      jsText.includes('const inv = performance.now() < game.invertUntil ? -1 : 1'));
-    check('caos do rio: medidor, invasão de jacarés 10s e contador zerando',
+    check('arco e flecha 15s: arrasta pra mirar, solta pra atirar; X azul atira',
+      jsText.includes('function shootArrow()') && jsText.includes('function updateArrows(dt)') &&
+      jsText.includes('if (bowActive()) shootArrow(); // …e solta pra atirar a flecha') &&
+      jsText.includes('else if (bowActive()) shootArrow(); // X azul atira a flecha') &&
+      jsText.includes('game.bowUntil = Math.max(game.bowUntil, now + def.durationMs)') &&
+      jsText.includes('function drawBowAndArrows(now, hand)'));
+    check('piranhas 15s misturadas; pescar uma tira 5 segundos',
+      jsText.includes('function summonPiranhas(from)') &&
+      jsText.includes("spawnFish('piranha'") &&
+      jsText.includes('const PIRANHA_TIME_PENALTY = 5;') &&
+      jsText.includes('game.timeLeft = Math.max(0, game.timeLeft - PIRANHA_TIME_PENALTY)') &&
+      jsText.includes('if (fish.piranha) { piranhaPenalty(fish); return; }'));
+    check('caos do rio variado: jacarés, onças e jiboias em bando, 10s, contador zerando',
       html.includes('id="caos"') && html.includes('id="caos-preenchimento"') &&
       jsText.includes('const CHAOS_INVASION_MS = 10000;') &&
       jsText.includes('function addChaos(amount)') &&
       jsText.includes('if (game.chaos >= 100) startChaosInvasion();') &&
-      jsText.includes('INVASÃO DE JACARÉS') &&
+      jsText.includes("{ key: 'jacare', icon: '🐊', plural: 'JACARÉS'") &&
+      jsText.includes("{ key: 'onca',   icon: '🐆', plural: 'ONÇAS PINTADAS'") &&
+      jsText.includes("{ key: 'jiboia', icon: '🐍', plural: 'JIBOIAS'") &&
+      jsText.includes('game.chaosBeast = nextChaosBeast();') &&
+      jsText.includes('game.chaosCount += 1;') &&
       jsText.includes('game.chaos = 0; // terminou a invasão, o contador volta a zero') &&
-      jsText.includes('function drawGators(now)'));
+      jsText.includes('function drawChaosAnimals(now)') &&
+      jsText.includes('function drawJaguar(g, now)') &&
+      jsText.includes('function drawBoa(g, now)'));
+    check('qualquer pessoa joga com o próprio @ do TikTok',
+      html.includes('Qualquer pessoa pode jogar! Coloque seu @ do TikTok') &&
+      html.includes('placeholder="seuusuario"') &&
+      jsText.includes("els.contaInput.addEventListener('keydown'"));
     check('valores de caos por presente definidos',
-      jsText.includes('chaos: 35') && jsText.includes('chaos: 20') &&
-      jsText.includes('chaos: 18') && jsText.includes('chaos: 12') &&
+      jsText.includes('chaos: 35') && jsText.includes('chaos: 25') &&
+      jsText.includes('chaos: 20') && jsText.includes('chaos: 15') &&
+      jsText.includes('chaos: 12') &&
       jsText.includes('chaos: 10') && jsText.includes('chaos: 8'));
     check('efeitos antigos removidos (coqueiro, menino/macaco, ilha, escudo, onça)',
       !jsText.includes('summonMonkey') && !jsText.includes('summonJaguar') &&
@@ -200,11 +222,11 @@ async function main() {
     check('WebSocket recebe status inicial',
       messages.some((m) => m.type === 'status' && m.username === 'eutahw'));
 
-    for (const gift of ['rose', 'gg', 'heart_hands', 'mini_dino', 'capybara', 'donut', 'mustache', 'game_controller', 'galaxy']) {
+    for (const gift of ['rose', 'gg', 'heart_hands', 'mini_dino', 'capybara', 'donut', 'mustache', 'piranhas', 'bow_arrow', 'galaxy']) {
       ws.send(JSON.stringify({ type: 'demo', gift, from: 'Yara' }));
     }
     await sleep(400);
-    for (const gift of ['rose', 'gg', 'heart_hands', 'mini_dino', 'capybara', 'donut', 'mustache', 'game_controller', 'galaxy']) {
+    for (const gift of ['rose', 'gg', 'heart_hands', 'mini_dino', 'capybara', 'donut', 'mustache', 'piranhas', 'bow_arrow', 'galaxy']) {
       const m = messages.find((x) => x.type === 'gift' && x.giftKey === gift && x.from === 'Yara');
       check('demonstração de ' + gift + ' chega no WebSocket', !!m, m && JSON.stringify(m));
     }
@@ -251,7 +273,10 @@ async function main() {
       ['Capybara', 'capybara'], ['Capivara', 'capybara'],
       ['Mustache Hat', 'mustache'], ['Hat and Mustache', 'mustache'],
       ['Chapéu e Bigode', 'mustache'],
-      ['Game Controller', 'game_controller'], ['Controle de Videogame', 'game_controller'],
+      ['Game Controller', 'other'], ['Controle de Videogame', 'other'],
+      ['Lion', 'bow_arrow'], ['Leão', 'bow_arrow'], ['Arco e Flecha', 'bow_arrow'],
+      ['Cupid', 'bow_arrow'], ['Shark', 'piranhas'], ['Tubarão', 'piranhas'],
+      ['Piranha', 'piranhas'],
       ['Galaxy', 'galaxy'], ['Galáxia', 'galaxy'],
       ['Heart', 'other'], ['Palm Tree', 'other'], ['Island', 'other']
     ];

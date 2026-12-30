@@ -108,7 +108,7 @@ const server = http.createServer((req, res) => {
     req.on('end', () => {
       try {
         const data = JSON.parse(body || '{}');
-        const ev = demoGiftEvent(data.gift, data.from);
+        const ev = demoGiftEvent(data.gift, data.from, data.avatar);
         broadcast(ev);
         sendJson(res, 200, { ok: true, event: ev });
       } catch (e) {
@@ -163,7 +163,7 @@ const DEMO_COINS = {
   super_gg: 100, galaxy: 1000, perfume: 20,
   love_you: 1, heart_me: 1, other: 1
 };
-function demoGiftEvent(gift, from) {
+function demoGiftEvent(gift, from, avatar) {
   const key = DEMO_NAMES[gift] ? gift : giftKeyOf(gift);
   return {
     type: 'gift',
@@ -171,6 +171,9 @@ function demoGiftEvent(gift, from) {
     giftKey: key,
     giftName: DEMO_NAMES[key] || 'Presente',
     from: String(from || 'Teste').slice(0, 40),
+    // Presente de teste não tem fotinha: o jogo mostra a inicial do nome.
+    avatar: avatarOf({ profilePictureUrl: avatar }),
+    uniqueId: null,
     repeatCount: 1,
     diamonds: DEMO_COINS[key] || 1
   };
@@ -182,7 +185,7 @@ wss.on('connection', (ws) => {
     let data;
     try { data = JSON.parse(raw); } catch (e) { return; }
     if (data.type === 'demo') {
-      broadcast(demoGiftEvent(data.gift, data.from));
+      broadcast(demoGiftEvent(data.gift, data.from, data.avatar));
     } else if (data.type === 'setUsername') {
       const next = cleanUsername(data.username);
       if (!next) {
@@ -223,6 +226,29 @@ let generation = 0; // invalida callbacks de conexões antigas ao trocar de @
 function userNameOf(data) {
   const u = (data && data.user) || data || {};
   return u.nickname || u.uniqueId || u.displayId || 'Visitante';
+}
+// Fotinha de quem mandou: o tiktok-live-connector entrega
+// profilePictureUrl no evento (achatado) e avatarLarge no usuário cru.
+// Só repassa URL https (CDN do TikTok) e curta, nada de outro esquema.
+function avatarOf(data) {
+  const u = (data && data.user) || {};
+  const candidates = [
+    data && data.profilePictureUrl,
+    u.profilePictureUrl,
+    u.avatarLarge && u.avatarLarge.urlList && u.avatarLarge.urlList[0],
+    u.avatarMedium && u.avatarMedium.urlList && u.avatarMedium.urlList[0],
+    u.avatarThumb && u.avatarThumb.urlList && u.avatarThumb.urlList[0],
+    data && data.userDetails && data.userDetails.profilePictureUrls
+  ];
+  for (const c of candidates) {
+    if (typeof c === 'string' && /^https:\/\//i.test(c) && c.length <= 600) return c;
+  }
+  return null;
+}
+function uniqueIdOf(data) {
+  const u = (data && data.user) || data || {};
+  const id = u.uniqueId || u.displayId || null;
+  return typeof id === 'string' && id.length <= 40 ? id : null;
 }
 function giftOf(data) {
   const info = data.extendedGiftInfo || data.gift || {};
@@ -285,6 +311,8 @@ async function connectTikTok() {
       giftKey: giftKeyOf(gift.name),
       giftName: gift.name,
       from: userNameOf(data),
+      avatar: avatarOf(data),
+      uniqueId: uniqueIdOf(data),
       repeatCount: gift.repeatCount,
       diamonds: gift.diamonds
     });

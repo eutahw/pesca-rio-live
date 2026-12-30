@@ -44,6 +44,16 @@ do celular.
     (poucas, de barriga vermelha e dentes); pescar uma tira **5 segundos**
     da rodada.
   - **Galáxia** (1.000) — noite escura por 10s, só a isca brilha.
+- **Fim de rodada — Herói x Vilão**: a tela de fim mostra quem mais
+  **ajudou** (herói) e quem mais **atrapalhou** (vilão) na rodada, com nome
+  e **fotinha redonda** do TikTok, mais um mini ranking (top 5 de cada lado,
+  com uma linha no meio separando). Cada presente vale um peso pelo efeito
+  (ajuda: rosa/GG 10, perfume 20, Heart Me 50, capivara 60; atrapalha: amo
+  você 10, mini dino 20, mãos coração 25, donut 30, chapéu 50, Super GG 60,
+  coqueiro 70, corgi 80, galáxia 100), multiplicado pelo combo (teto ×10) e
+  contando quando o efeito dispara na rodada. A fotinha vem do
+  `profilePictureUrl` do evento, repassado pelo servidor; sem foto (teste),
+  aparece a inicial do nome num círculo colorido.
 - **Caos do Rio**: **todo presente enche o medidor de 3% em 3%** (+3% por
   presente, sem valor diferente por tipo; combo multiplica até ×5, teto de
   +15% por disparo), pra não encher tão rápido. A **100%** vem uma **INVASÃO EM BANDO**

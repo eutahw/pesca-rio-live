@@ -553,6 +553,15 @@ async function main() {
       cssText.includes('.avatar-redondo') && cssText.includes('border-radius: 50%') &&
       cssText.includes('.hv-avatar') && cssText.includes('.rank-avatar') &&
       cssText.includes('.rank-linha'));
+    check('foto de perfil em círculo na hora do presente: banner, fila e painel de efeitos',
+      jsText.includes("avatarHTML(opts.person, 'banner-avatar')") &&
+      jsText.includes('banner-gift-badge') &&
+      jsText.includes('person: { name: item.from, avatar: item.avatar }') &&
+      jsText.includes('person: { name: base.from, avatar: base.avatar }') &&
+      jsText.includes("avatarHTML({ name: e.from, avatar: e.avatar }, 'efeito-avatar')") &&
+      jsText.includes("avatarHTML({ name: g.from, avatar: g.avatar }, 'efeito-avatar')") &&
+      cssText.includes('.banner-quem') && cssText.includes('.banner-avatar') &&
+      cssText.includes('.efeito-avatar'));
 
     ws.close();
   } finally {

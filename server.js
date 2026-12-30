@@ -47,6 +47,7 @@ const GIFT_KEYS = [
   { key: 'heart_me',        names: ['heart me'] },
   { key: 'super_gg',        names: ['super gg', 'bow and arrow', 'bow arrow', 'arco e flecha', 'arco', 'flecha', 'cupid', 'cupido', 'archer', 'arqueiro'] },
   { key: 'gg',              names: ['gg'] },
+  { key: 'candy_cane',      names: ['candy cane', 'bengala doce', 'bengala'] },
   { key: 'heart_hands',     names: ['heart hands', 'heart hand', 'maos fazendo coracao', 'maos de coracao', 'finger heart'] },
   { key: 'mini_dino',       names: ['mini dino', 'mini dinosaur', 'mini dinossauro', 'dinossauro', 'dino'] },
   { key: 'perfume',         names: ['perfume'] },
@@ -150,7 +151,7 @@ function setStatus(state, message) {
 }
 
 const DEMO_NAMES = {
-  rose: 'Rosa', gg: 'GG', heart_hands: 'Mãos fazendo coração',
+  rose: 'Rosa', gg: 'GG', candy_cane: 'Bengala Doce', heart_hands: 'Mãos fazendo coração',
   mini_dino: 'Mini Dino', capybara: 'Capivara', donut: 'Donut',
   mustache: 'Chapéu e Bigode', coconut_tree: 'Coqueiro', piranhas: 'Corgi (piranhas)',
   super_gg: 'Super GG (arco e flecha)', perfume: 'Perfume',
@@ -158,7 +159,7 @@ const DEMO_NAMES = {
   galaxy: 'Galáxia', other: 'Presente'
 };
 const DEMO_COINS = {
-  rose: 1, gg: 1, heart_hands: 5, mini_dino: 10, capybara: 30,
+  rose: 1, gg: 1, candy_cane: 1, heart_hands: 5, mini_dino: 10, capybara: 30,
   donut: 30, mustache: 99, coconut_tree: 199, piranhas: 299,
   super_gg: 100, galaxy: 1000, perfume: 20,
   love_you: 1, heart_me: 1, other: 1

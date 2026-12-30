@@ -21,6 +21,9 @@ do celular.
     nele (ou apertar B/Círculo no controle) espanta e recupera parte do
     roubo (1 peixe volta pro cesto).
   - **GG** (1) — adiciona um peixe extra direto no cesto, com os pontos dele.
+  - **Bengala Doce** (1) — **protege o cesto por 7s** com um escudo:
+    o macaco da rosa e os pássaros das mãos coração batem na bolha e
+    não roubam nem comem nada enquanto a proteção durar.
   - **Amo você** (1) — os peixes ficam mais **rápidos por 10s**, difícil de pescar.
   - **Heart Me** (1) — uma **lontra** aparece nadando e traz um **peixe
     raro de nome real** direto pro cesto (pirarucu 180, jaú 160, pirarara
@@ -54,7 +57,7 @@ do celular.
   **ajudou** (herói) e quem mais **atrapalhou** (vilão) na rodada, com nome
   e **fotinha redonda** do TikTok, mais um mini ranking (top 5 de cada lado,
   com uma linha no meio separando). Cada presente vale um peso pelo efeito
-  (ajuda: GG 10, perfume 20, Heart Me 50, capivara 60; atrapalha: rosa 10,
+  (ajuda: GG 10, bengala doce 10, perfume 20, Heart Me 50, capivara 60; atrapalha: rosa 10,
   amo você 10, mini dino 20, mãos coração 25, donut 30, chapéu 50, Super
   GG 60, coqueiro 70, corgi 80, galáxia 100), com **cada presente do combo
   contando separado**, um de cada vez, quando o efeito dispara na rodada. A fotinha vem do

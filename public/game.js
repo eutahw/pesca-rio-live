@@ -14,7 +14,7 @@ const els = {
   statusPonto: $('status-ponto'), statusTexto: $('status-texto'),
   banner: $('banner'), efeitos: $('efeitos-ativos'), puxa: $('puxa'),
   caos: $('caos'), caosPct: $('caos-pct'), caosBarra: $('caos-preenchimento'), caosLegenda: $('caos-legenda'),
-  inicio: $('inicio'), fim: $('fim'), fimTitulo: $('fim-titulo'), fimResumo: $('fim-resumo'),
+  inicio: $('inicio'), fim: $('fim'), fimTitulo: $('fim-titulo'), fimResumo: $('fim-resumo'), fimRanking: $('fim-ranking'),
   inicioStatus: $('inicio-status'), contaInput: $('conta-input'),
   painelTeste: $('painel-teste'), nomeTeste: $('nome-teste'), btnSom: $('btn-som'),
   controleGuia: $('controle-guia'), controleDica: $('controle-dica'), cantoSecreto: $('canto-secreto')
@@ -373,6 +373,7 @@ function sparkle(x, y, n, color) {
 // ------------------------------------------------------------------ rodada
 function startRound() {
   game.playing = true;
+  roundRanking = new Map(); // herói/vilão é por rodada (presente que continua pontua ao disparar)
   game.score = 0;
   game.basket = 0;
   game.basketFish = [];
@@ -413,6 +414,7 @@ function endRound() {
     ((activeEffects.length || giftQueue.length || game.chaos > 0)
       ? ' Os presentes não acabaram: efeitos, fila e Caos do Rio continuam na próxima rodada!'
       : '');
+  renderEndRanking();
   els.fim.classList.remove('escondido');
   updateHud();
 }
@@ -624,35 +626,35 @@ const CHAOS_INVASION_MS = 10000;
 const CHAOS_PER_GIFT = 3; // todo presente = +3% de caos (combo até ×5 = +15%)
 const PERFUME_TIME_BONUS = 5; // perfume: +5 segundos no relógio da rodada
 const GIFT_DEFS = {
-  rose:            { label: 'uma ROSA', icon: '🌹', img: 'img/rose.png', coins: 1, durationMs: 8000,
+  rose:            { label: 'uma ROSA', icon: '🌹', img: 'img/rose.png', coins: 1, side: 'ajuda', rank: 10, durationMs: 8000,
                      effect: 'Peixes atraídos pra isca', sub: 'Os peixes vêm nadando pra perto da isca!' },
-  gg:              { label: 'um GG', icon: '✨', img: 'img/gg.png', coins: 1, durationMs: 3000,
+  gg:              { label: 'um GG', icon: '✨', img: 'img/gg.png', coins: 1, side: 'ajuda', rank: 10, durationMs: 3000,
                      effect: 'Peixe extra no cesto', sub: 'Um peixe extra caiu direto no cesto!' },
-  love_you:        { label: 'um AMO VOCÊ', icon: '💖', coins: 1, durationMs: 5000,
+  love_you:        { label: 'um AMO VOCÊ', icon: '💖', coins: 1, side: 'atrapalha', rank: 10, durationMs: 5000,
                      effect: 'Peixes mais rápidos', sub: 'Os peixes ficaram mais RÁPIDOS por 5s: difícil de pescar!' },
-  heart_me:        { label: 'um HEART ME', icon: '🫶', img: 'img/heart_me.png', coins: 1, durationMs: 20000,
+  heart_me:        { label: 'um HEART ME', icon: '🫶', img: 'img/heart_me.png', coins: 1, side: 'ajuda', rank: 50, durationMs: 20000,
                      effect: 'Peixe-boi de 100 pontos', sub: 'Um PEIXE-BOI apareceu no rio valendo 100 pontos!' },
-  heart_hands:     { label: 'MÃOS FAZENDO CORAÇÃO', icon: '🫰', coins: 5, durationMs: 4000,
+  heart_hands:     { label: 'MÃOS FAZENDO CORAÇÃO', icon: '🫰', coins: 5, side: 'atrapalha', rank: 25, durationMs: 4000,
                      effect: 'Pássaros comendo do cesto', sub: 'Pássaros invadiram e comem peixes do cesto por 4s!' },
-  mini_dino:       { label: 'um MINI DINO', icon: '🦖', img: 'img/mini_dino.png', coins: 10, durationMs: 5000,
+  mini_dino:       { label: 'um MINI DINO', icon: '🦖', img: 'img/mini_dino.png', coins: 10, side: 'atrapalha', rank: 20, durationMs: 5000,
                      effect: 'Peixes assustados', sub: 'O mini dino apareceu e rugiu: TODOS os peixes fugiram de medo por 5s!' },
-  perfume:         { label: 'um PERFUME', icon: '🧴', coins: 20, durationMs: 3000,
+  perfume:         { label: 'um PERFUME', icon: '🧴', coins: 20, side: 'ajuda', rank: 20, durationMs: 3000,
                      effect: '+5s no relógio', sub: 'Perfume no ar: +5 segundos no relógio da rodada!' },
-  capybara:        { label: 'uma CAPIVARA', icon: '🦫', img: 'img/capybara.png', coins: 30, durationMs: 6000,
+  capybara:        { label: 'uma CAPIVARA', icon: '🦫', img: 'img/capybara.png', coins: 30, side: 'ajuda', rank: 60, durationMs: 6000,
                      effect: 'Capivara trazendo lendário', sub: 'Ela pula no rio trazendo um PEIXE LENDÁRIO!' },
-  donut:           { label: 'um DONUT', icon: '🍩', img: 'img/donut.png', coins: 30, durationMs: 10000,
+  donut:           { label: 'um DONUT', icon: '🍩', img: 'img/donut.png', coins: 30, side: 'atrapalha', rank: 30, durationMs: 10000,
                      effect: 'Água pela metade', sub: 'A água caiu pela metade: menos peixes por 10s!' },
-  mustache:        { label: 'um CHAPÉU E BIGODE', icon: '🎩', img: 'img/mustache.png', coins: 99, durationMs: 15000,
+  mustache:        { label: 'um CHAPÉU E BIGODE', icon: '🎩', img: 'img/mustache.png', coins: 99, side: 'atrapalha', rank: 50, durationMs: 15000,
                      effect: 'Peixes mais fortes', sub: 'Peixes de bigode: mais fortes e difíceis de capturar!' },
-  super_gg:        { label: 'um SUPER GG', icon: '🏹', coins: 100, durationMs: 20000,
+  super_gg:        { label: 'um SUPER GG', icon: '🏹', coins: 100, side: 'atrapalha', rank: 60, durationMs: 20000,
                      effect: 'Arco e flecha', sub: 'A vara virou ARCO E FLECHA por 20s: mire e atire nos peixes!' },
-  coconut_tree:    { label: 'um COQUEIRO', icon: '🌴', img: 'img/coconut_tree.png', coins: 199, durationMs: 30000,
+  coconut_tree:    { label: 'um COQUEIRO', icon: '🌴', img: 'img/coconut_tree.png', coins: 199, side: 'atrapalha', rank: 70, durationMs: 30000,
                      effect: 'Água turva, chuva e lama', sub: 'Chuva forte e lama: água TURVA por 30s, difícil enxergar os peixes!' },
-  piranhas:        { label: 'um CORGI', icon: '🐶', img: 'img/corgi.png', coins: 299, durationMs: 15000,
+  piranhas:        { label: 'um CORGI', icon: '🐶', img: 'img/corgi.png', coins: 299, side: 'atrapalha', rank: 80, durationMs: 15000,
                      effect: 'Piranhas no rio', sub: 'Piranhas misturadas aos peixes por 15s: pescar uma tira 5s!' },
-  galaxy:          { label: 'uma GALÁXIA', icon: '🌌', img: 'img/galaxy.png', coins: 1000, durationMs: GALAXY_NIGHT_MS,
+  galaxy:          { label: 'uma GALÁXIA', icon: '🌌', img: 'img/galaxy.png', coins: 1000, side: 'atrapalha', rank: 100, durationMs: GALAXY_NIGHT_MS,
                      effect: 'Noite escura', sub: 'Noite escura por 10s: só a isca brilha!' },
-  other:           { label: 'um presente', icon: '🎁', coins: 1, durationMs: 5000,
+  other:           { label: 'um presente', icon: '🎁', coins: 1, side: 'ajuda', rank: 5, durationMs: 5000,
                      effect: 'Peixes chegando', sub: 'O rio agradece: peixes chegando!' }
 };
 
@@ -664,6 +666,99 @@ function giftIconHTML(def) {
     ? '<img class="gift-img" src="' + def.img + '" alt="" draggable="false">'
     : '<span class="gift-emoji">' + def.icon + '</span>';
 }
+
+// ------------------------------------------------------------------ herói x vilão
+// Ranking da rodada: quem mais AJUDOU (herói) e quem mais ATRAPALHOU
+// (vilão), mostrado na tela de fim com nome + fotinha redonda do TikTok.
+// Pontuação: cada presente vale um peso pelo efeito (def.rank: rosa/GG 10,
+// perfume 20, heart me 50, capivara 60 × ajuda; amo você 10, mini dino 20,
+// mãos coração 25, donut 30, chapéu 50, super GG 60, coqueiro 70, corgi 80,
+// galáxia 100 × atrapalha), multiplicado pelo combo (teto ×10). Conta
+// quando o efeito DISPARA na rodada — presente na fila que continua pra
+// próxima rodada pontua na rodada em que entrar em cena. A fotinha vem do
+// servidor (profilePictureUrl do evento); sem foto (teste), vai a inicial
+// do nome num círculo colorido.
+let roundRanking = new Map(); // id -> {name, avatar, help, harm, helpGifts, harmGifts}
+function escHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function safeAvatar(url) {
+  return (typeof url === 'string' && /^https:\/\//i.test(url) && url.length <= 600) ? url : null;
+}
+function avatarHTML(person, cls) {
+  // Fotinha sempre num CÍRCULO (pedido do Tahw), no herói/vilão e no ranking.
+  if (person.avatar) {
+    return '<img class="avatar-redondo ' + cls + '" src="' + escHtml(person.avatar) +
+      '" alt="" draggable="false" referrerpolicy="no-referrer" onerror="this.outerHTML=avatarFallbackHTML(\'' +
+      escHtml(person.name).replace(/'/g, '') + '\',\'' + cls + '\')">';
+  }
+  return avatarFallbackHTML(person.name, cls);
+}
+function avatarFallbackHTML(name, cls) {
+  const letter = (String(name || '?').trim().charAt(0) || '?').toUpperCase();
+  let h = 0;
+  for (const ch of String(name || '')) h = (h * 31 + ch.charCodeAt(0)) % 360;
+  return '<span class="avatar-redondo avatar-inicial ' + cls + '" style="background:hsl(' + h +
+    ',62%,42%)" aria-hidden="true">' + escHtml(letter) + '</span>';
+}
+function rankGift(item) {
+  const def = GIFT_DEFS[item.key];
+  const id = (item.uniqueId || item.from || 'Alguém').toLowerCase();
+  let p = roundRanking.get(id);
+  if (!p) {
+    p = { name: item.from || 'Alguém', avatar: null, help: 0, harm: 0, helpGifts: 0, harmGifts: 0 };
+    roundRanking.set(id, p);
+  }
+  p.name = item.from || p.name;
+  if (item.avatar) p.avatar = item.avatar;
+  const pts = def.rank * Math.min(item.repeat || 1, 10);
+  if (def.side === 'ajuda') { p.help += pts; p.helpGifts += item.repeat || 1; }
+  else { p.harm += pts; p.harmGifts += item.repeat || 1; }
+}
+function rankingSide(field) {
+  return [...roundRanking.values()]
+    .filter((p) => p[field] > 0)
+    .sort((a, b) => b[field] - a[field] || a.name.localeCompare(b.name));
+}
+function renderEndRanking() {
+  if (!els.fimRanking) return;
+  const heroes = rankingSide('help');
+  const villains = rankingSide('harm');
+  if (!heroes.length && !villains.length) {
+    els.fimRanking.innerHTML =
+      '<p class="rank-vazio">Ninguém mandou presente nessa rodada.<br>Na próxima, quem vai ser o herói… e o vilão? 🎁</p>';
+    return;
+  }
+  const card = (p, kind) => p
+    ? '<div class="hv-card ' + kind + '">' +
+        '<div class="hv-titulo">' + (kind === 'heroi' ? '🦸 HERÓI da rodada' : '😈 VILÃO da rodada') + '</div>' +
+        avatarHTML(p, 'hv-avatar') +
+        '<div class="hv-nome">' + escHtml(p.name) + '</div>' +
+        '<div class="hv-pontos">' + (kind === 'heroi' ? p.help : p.harm) + ' pts · ' +
+          (kind === 'heroi' ? p.helpGifts : p.harmGifts) + ' presente(s)</div></div>'
+    : '<div class="hv-card ' + kind + ' hv-vazio"><div class="hv-titulo">' +
+        (kind === 'heroi' ? '🦸 HERÓI da rodada' : '😈 VILÃO da rodada') +
+        '</div><div class="hv-nome">ninguém… ainda</div></div>';
+  const list = (people, field, giftsField, empty) =>
+    '<ol class="rank-lista">' + (people.length
+      ? people.slice(0, 5).map((p, i) =>
+          '<li><span class="rank-pos">' + (i + 1) + 'º</span>' + avatarHTML(p, 'rank-avatar') +
+          '<span class="rank-nome">' + escHtml(p.name) + '</span>' +
+          '<span class="rank-pts">' + p[field] + ' pts</span></li>').join('')
+      : '<li class="rank-ninguem">' + empty + '</li>') + '</ol>';
+  els.fimRanking.innerHTML =
+    '<div class="hv-duelo">' + card(heroes[0], 'heroi') +
+      '<div class="hv-vs" aria-hidden="true">×</div>' + card(villains[0], 'vilao') + '</div>' +
+    '<div class="rank-duplo">' +
+      '<div class="rank-coluna ajuda"><h3>💚 Quem mais ajudou</h3>' +
+        list(heroes, 'help', 'helpGifts', 'ninguém ajudou') + '</div>' +
+      '<div class="rank-linha" aria-hidden="true"></div>' +
+      '<div class="rank-coluna atrapalha"><h3>🔥 Quem mais atrapalhou</h3>' +
+        list(villains, 'harm', 'harmGifts', 'ninguém atrapalhou') + '</div>' +
+    '</div>';
+}
+
 let activeEffects = []; // {key, from, repeat, endsAt}
 let giftQueue = [];     // presentes aguardando vaga (máx. 3 ativos)
 const BASKET_POS = L.basket; // posição do cesto conforme a orientação
@@ -673,6 +768,8 @@ function applyGift(ev) {
   const item = {
     key,
     from: ev.from || 'Alguém',
+    avatar: safeAvatar(ev.avatar),
+    uniqueId: typeof ev.uniqueId === 'string' ? ev.uniqueId.slice(0, 40) : null,
     repeat: Math.max(1, ev.repeatCount || 1)
   };
   if (!game.playing || activeEffects.length >= MAX_ACTIVE_EFFECTS) {
@@ -696,6 +793,7 @@ function startGiftEffect(item) {
   const now = performance.now();
   const def = GIFT_DEFS[item.key];
   activeEffects.push({ ...item, endsAt: now + def.durationMs });
+  rankGift(item); // herói/vilão: pontua na rodada em que o efeito dispara
   showBanner((def.img ? '' : def.icon + ' ') + item.from + ' mandou ' + def.label +
     (item.repeat > 1 ? ' ×' + item.repeat : '') + '!', def.sub, undefined, def.img);
   sfx.gift();

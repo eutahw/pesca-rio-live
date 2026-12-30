@@ -387,3 +387,58 @@ body.paisagem #efeitos-ativos { top: 150px; }
 #presentes-guia .gift-img, #efeitos-ativos .gift-img { width: 17px; height: 17px; vertical-align: -4px; }
 .grade-presentes button .gift-img { width: 26px; height: 26px; vertical-align: -8px; }
 #inicio .gift-img, #fim .gift-img { width: 22px; height: 22px; vertical-align: -6px; }
+
+/* ---------- Fim de rodada: herói x vilão + mini ranking ---------- */
+#fim .cartao { max-width: 520px; max-height: calc(100dvh - 36px); overflow-y: auto; }
+#fim-resumo { margin-bottom: 10px; }
+.avatar-redondo {
+  border-radius: 50%; /* fotinha sempre num círculo */
+  object-fit: cover; flex: none; display: inline-flex;
+  align-items: center; justify-content: center;
+  color: #fff8ec; font-weight: 900; user-select: none;
+  box-shadow: 0 4px 12px rgba(0,0,0,.45);
+}
+.hv-duelo { display: flex; align-items: stretch; gap: 8px; margin: 4px 0 12px; }
+.hv-card {
+  flex: 1; min-width: 0; padding: 10px 8px 12px; border-radius: 16px;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  animation: hv-entra .55s cubic-bezier(.2,1.5,.4,1) both;
+}
+.hv-card.heroi { background: linear-gradient(180deg, rgba(20,110,80,.55), rgba(10,60,45,.55)); border: 2px solid #3fd68f; }
+.hv-card.vilao { background: linear-gradient(180deg, rgba(150,35,20,.55), rgba(80,18,10,.55)); border: 2px solid #ff6a3d; animation-delay: .12s; }
+@keyframes hv-entra { from { transform: translateY(14px) scale(.92); opacity: 0; } to { transform: none; opacity: 1; } }
+.hv-titulo { font-size: 12px; font-weight: 900; letter-spacing: .06em; color: #ffe9bd; text-transform: uppercase; }
+.hv-avatar { width: 74px; height: 74px; font-size: 32px; border: 3px solid #ffe3ae; }
+.hv-card.heroi .hv-avatar { border-color: #7fe3c8; }
+.hv-card.vilao .hv-avatar { border-color: #ffb08a; }
+.hv-nome { font-size: 18px; font-weight: 900; color: #fff8ec; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hv-pontos { font-size: 13px; font-weight: 700; color: #f2e3c2; }
+.hv-vs { align-self: center; font-size: 22px; font-weight: 900; color: #f2c879; }
+.rank-duplo { display: flex; gap: 10px; text-align: left; margin-bottom: 14px; }
+.rank-coluna { flex: 1; min-width: 0; }
+.rank-coluna h3 { font-size: 13.5px; margin-bottom: 6px; color: #ffe3ae; }
+.rank-coluna.ajuda h3 { color: #7fe3c8; }
+.rank-coluna.atrapalha h3 { color: #ffb08a; }
+/* linha no meio separando quem ajudou de quem atrapalhou */
+.rank-linha {
+  width: 2px; flex: none; border-radius: 2px;
+  background: linear-gradient(180deg, transparent, rgba(242,200,121,.85) 18%, rgba(242,200,121,.85) 82%, transparent);
+}
+.rank-lista { list-style: none; display: grid; gap: 5px; }
+.rank-lista li {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+  background: rgba(0,0,0,.28); border: 1px solid rgba(242,200,121,.28);
+  border-radius: 999px; padding: 3px 9px 3px 5px; font-size: 13px; color: #f7e7c8;
+}
+.rank-pos { font-weight: 900; color: #f2c879; font-size: 12px; min-width: 20px; text-align: center; }
+.rank-avatar { width: 28px; height: 28px; font-size: 13px; border: 2px solid rgba(255,227,174,.85); }
+.rank-nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.rank-pts { font-weight: 900; color: #ffe9bd; white-space: nowrap; }
+.rank-ninguem, .rank-vazio { color: #e8cf9f; font-size: 13.5px; }
+.rank-vazio { margin: 2px 0 14px; line-height: 1.5; }
+/* paisagem: cartão do fim mais largo e baixo, ranking lado a lado */
+body.paisagem #fim .cartao { max-width: 720px; }
+body.paisagem .hv-avatar { width: 58px; height: 58px; font-size: 25px; }
+body.paisagem .hv-nome { font-size: 16px; }
+body.paisagem #fim-resumo { margin: 6px 0 8px; font-size: 15px; }
+@media (prefers-reduced-motion: reduce) { .hv-card { animation: none; } }

@@ -13,16 +13,20 @@ do celular.
   - **Rosa** — pétalas viram isca e atraem um cardume pequeno.
   - **Coqueiro** — cai coco na água e chama cardume médio.
   - **Ilha** — abre um ponto dourado no rio: peixe raro vale **×5**.
-  - **Galáxia** — chuva de peixe dourado + vara dourada temporária.
+  - **Galáxia** — sabotagem: cai uma **noite escura** de céu estrelado
+    por **10 segundos** e **só a isca brilha** (halo de luz), dificultando
+    enxergar os peixes.
   - **Coração** — protege o cesto por 30 segundos.
   - **Capivara** — pula no rio, assusta os peixes e depois atrai um peixão.
   - **Donut** — sabotagem: um donut gigante cai no rio com splash, os peixes
     se assustam e **somem todos por 8 segundos**, voltando aos poucos.
   - **Menino** — o macaco desce da árvore e rouba **2 peixes** do cesto
-    (ou os que tiver, se forem menos); toque nele para espantar e recuperar
-    parte.
+    (ou os que tiver, se forem menos), descontando da pontuação o valor
+    exato deles (mostrado na tela, ex.: "-60 pontos!"); toque nele para
+    espantar e recuperar parte dos peixes e dos pontos.
   - **Chapéu de Bigode** — uma onça-pintada entra correndo, come **todos os
-    peixes do cesto** e sai correndo.
+    peixes do cesto**, desconta da pontuação o valor exato deles (mostrado
+    na tela, ex.: "-350 pontos!") e sai correndo.
 - Pescaria: arraste o dedo para mover a isca, quando fisgar toque em **PUXA!**
   Rodadas de 2 minutos, recorde salvo no celular (`localStorage`).
   A pesca é um pouquinho desafiadora: peixe rápido, janela de fisgada curta e

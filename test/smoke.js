@@ -3,7 +3,7 @@
  * Teste de fumaça: sobe o servidor em modo teste (sem conectar no TikTok),
  * confere a página, /health, o WebSocket recebendo demonstrações do novo
  * sistema de presentes (GG, amo você, heart me, mãos coração, mini dino,
- * piranhas, super GG/arco, galáxia...)
+ * perfume, coqueiro/água turva, corgi/piranhas, super GG/arco, galáxia...)
  * e a troca de @ sem live.
  * Uso: npm test
  */
@@ -50,7 +50,7 @@ async function main() {
     check('GET / responde 200', page.status === 200);
     check('página é o jogo de pesca', html.includes('Pesca no Rio') && html.includes('Cortes_ptx13'));
     check('página tem botões do novo sistema de presentes',
-      ['rose','gg','love_you','heart_me','heart_hands','mini_dino','capybara','donut','mustache','super_gg','piranhas','galaxy']
+      ['rose','gg','love_you','heart_me','heart_hands','mini_dino','perfume','capybara','donut','mustache','super_gg','coconut_tree','piranhas','galaxy']
         .every((k) => html.includes('data-presente="' + k + '"')));
     check('presentes antigos saíram do painel e da lista',
       !html.includes('data-presente="boy"') && !html.includes('data-presente="palm"') &&
@@ -64,7 +64,9 @@ async function main() {
     check('sistema oficial: presentes com moedas e durações definidos',
       jsText.includes('const GIFT_DEFS = {') &&
       jsText.includes("heart_hands:     { label: 'MÃOS FAZENDO CORAÇÃO', icon: '🫰', coins: 5") &&
-      jsText.includes("piranhas:        { label: 'um TUBARÃO', icon: '🦈', coins: 500, durationMs: 15000") &&
+      jsText.includes("perfume:         { label: 'um PERFUME', icon: '🧴', coins: 20") &&
+      jsText.includes("coconut_tree:    { label: 'um COQUEIRO', icon: '🌴', coins: 199, durationMs: 30000") &&
+      jsText.includes("piranhas:        { label: 'um CORGI', icon: '🐶', coins: 299, durationMs: 15000") &&
       jsText.includes("super_gg:        { label: 'um SUPER GG', icon: '🏹', coins: 100, durationMs: 20000") &&
       jsText.includes("love_you:        { label: 'um AMO VOCÊ', icon: '💖', coins: 1, durationMs: 5000") &&
       jsText.includes("heart_me:        { label: 'um HEART ME', icon: '🫶', coins: 1, durationMs: 20000") &&
@@ -126,6 +128,25 @@ async function main() {
       jsText.includes('const PIRANHA_TIME_PENALTY = 5;') &&
       jsText.includes('game.timeLeft = Math.max(0, game.timeLeft - PIRANHA_TIME_PENALTY)') &&
       jsText.includes('if (fish.piranha) { piranhaPenalty(fish); return; }'));
+    check('perfume: +5 segundos no relógio da rodada, com aviso na tela',
+      jsText.includes('const PERFUME_TIME_BONUS = 5;') &&
+      jsText.includes('const bonus = PERFUME_TIME_BONUS * item.repeat;') &&
+      jsText.includes('game.timeLeft += bonus;') &&
+      jsText.includes("'🧴 PERFUME! +' + bonus + 's'") &&
+      html.includes('data-presente="perfume"') &&
+      html.includes('<b>Perfume</b> 20 · +5s no relógio'));
+    check('coqueiro: água turva 30s, peixes esmaecidos e isca visível',
+      jsText.includes('game.murkyUntil = Math.max(game.murkyUntil, now + def.durationMs)') &&
+      jsText.includes('const murkyTarget = now < game.murkyUntil ? 1 : 0;') &&
+      jsText.includes('const murkAlpha = 1 - game.murkiness * 0.38;') &&
+      jsText.includes('function drawMurkyWater(now)') &&
+      jsText.includes('drawMurkyWater(now); // coqueiro: névoa turva sobre os peixes (isca vem depois)') &&
+      html.includes('data-presente="coconut_tree"') &&
+      html.includes('<b>Coqueiro</b> 199 · água turva por 30s'));
+    check('corgi substitui o tubarão nas piranhas (299 moedas)',
+      html.includes('data-presente="piranhas">🐶 Corgi/Piranhas · 299') &&
+      html.includes('<b>Corgi</b> 299 · piranhas no rio 15s') &&
+      !html.includes('Tubarão') && !jsText.includes('TUBARÃO'));
     check('caos do rio variado: jacarés, onças e jiboias em bando, 10s, contador zerando',
       html.includes('id="caos"') && html.includes('id="caos-preenchimento"') &&
       jsText.includes('const CHAOS_INVASION_MS = 10000;') &&
@@ -148,7 +169,7 @@ async function main() {
       jsText.includes('const CHAOS_PER_GIFT = 3;') &&
       jsText.includes('addChaos(CHAOS_PER_GIFT * Math.min(item.repeat, 5))') &&
       !jsText.includes('chaos: 35') && !jsText.includes('def.chaos'));
-    check('efeitos antigos removidos (coqueiro, menino/macaco, ilha, escudo, onça)',
+    check('efeitos antigos removidos (coco caindo, menino/macaco, ilha, escudo, onça)',
       !jsText.includes('summonMonkey') && !jsText.includes('summonJaguar') &&
       !jsText.includes('islandWave') && !jsText.includes('shieldUntil') &&
       !jsText.includes('coconuts'));
@@ -235,11 +256,11 @@ async function main() {
     check('WebSocket recebe status inicial',
       messages.some((m) => m.type === 'status' && m.username === 'eutahw'));
 
-    for (const gift of ['rose', 'gg', 'love_you', 'heart_me', 'heart_hands', 'mini_dino', 'capybara', 'donut', 'mustache', 'super_gg', 'piranhas', 'galaxy']) {
+    for (const gift of ['rose', 'gg', 'love_you', 'heart_me', 'heart_hands', 'mini_dino', 'perfume', 'capybara', 'donut', 'mustache', 'super_gg', 'coconut_tree', 'piranhas', 'galaxy']) {
       ws.send(JSON.stringify({ type: 'demo', gift, from: 'Yara' }));
     }
     await sleep(400);
-    for (const gift of ['rose', 'gg', 'love_you', 'heart_me', 'heart_hands', 'mini_dino', 'capybara', 'donut', 'mustache', 'super_gg', 'piranhas', 'galaxy']) {
+    for (const gift of ['rose', 'gg', 'love_you', 'heart_me', 'heart_hands', 'mini_dino', 'perfume', 'capybara', 'donut', 'mustache', 'super_gg', 'coconut_tree', 'piranhas', 'galaxy']) {
       const m = messages.find((x) => x.type === 'gift' && x.giftKey === gift && x.from === 'Yara');
       check('demonstração de ' + gift + ' chega no WebSocket', !!m, m && JSON.stringify(m));
     }
@@ -247,6 +268,12 @@ async function main() {
     check('galáxia de demonstração vale 1000 moedas', !!galaxyMsg && galaxyMsg.diamonds === 1000);
     const superGgMsg = messages.find((m) => m.type === 'gift' && m.giftKey === 'super_gg');
     check('super GG de demonstração vale 100 moedas', !!superGgMsg && superGgMsg.diamonds === 100);
+    const perfumeMsg = messages.find((m) => m.type === 'gift' && m.giftKey === 'perfume');
+    check('perfume de demonstração vale 20 moedas', !!perfumeMsg && perfumeMsg.diamonds === 20);
+    const coconutMsg = messages.find((m) => m.type === 'gift' && m.giftKey === 'coconut_tree');
+    check('coqueiro de demonstração vale 199 moedas', !!coconutMsg && coconutMsg.diamonds === 199);
+    const corgiMsg = messages.find((m) => m.type === 'gift' && m.giftKey === 'piranhas');
+    check('corgi/piranhas de demonstração vale 299 moedas', !!corgiMsg && corgiMsg.diamonds === 299);
 
     ws.send(JSON.stringify({ type: 'setUsername', username: '@Cortes_ptx13' }));
     await sleep(350);
@@ -292,10 +319,13 @@ async function main() {
       ['Super GG', 'super_gg'], ['Arco e Flecha', 'super_gg'],
       ['Cupid', 'super_gg'], ['Lion', 'other'], ['Leão', 'other'],
       ['I Love You', 'love_you'], ['Love You', 'love_you'], ['Amo você', 'love_you'],
-      ['Heart Me', 'heart_me'], ['Shark', 'piranhas'], ['Tubarão', 'piranhas'],
-      ['Piranha', 'piranhas'],
+      ['Heart Me', 'heart_me'], ['Perfume', 'perfume'],
+      ['Corgi', 'piranhas'], ['Corgiu', 'piranhas'], ['Piranha', 'piranhas'],
+      ['Shark', 'other'], ['Tubarão', 'other'],
+      ['Palm Tree', 'coconut_tree'], ['Coconut Tree', 'coconut_tree'],
+      ['Coqueiro', 'coconut_tree'],
       ['Galaxy', 'galaxy'], ['Galáxia', 'galaxy'],
-      ['Heart', 'other'], ['Palm Tree', 'other'], ['Island', 'other']
+      ['Heart', 'other'], ['Island', 'other']
     ];
     for (const [giftName, expected] of nameCases) {
       const res = await fetch(BASE + '/api/demo', {

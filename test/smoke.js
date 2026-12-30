@@ -1,8 +1,9 @@
 'use strict';
 /*
  * Teste de fumaça: sobe o servidor em modo teste (sem conectar no TikTok),
- * confere a página, /health, o WebSocket recebendo demonstração de galáxia,
- * menino, chapéu de bigode e donut, e a troca de @ sem live.
+ * confere a página, /health, o WebSocket recebendo demonstrações do novo
+ * sistema de presentes (GG, mãos coração, mini dino, controle, galáxia...)
+ * e a troca de @ sem live.
  * Uso: npm test
  */
 const { spawn } = require('child_process');
@@ -47,41 +48,79 @@ async function main() {
     const html = await page.text();
     check('GET / responde 200', page.status === 200);
     check('página é o jogo de pesca', html.includes('Pesca no Rio') && html.includes('Cortes_ptx13'));
-    check('página tem botão de demonstração do Menino', html.includes('data-presente="boy"'));
+    check('página tem botões do novo sistema de presentes',
+      ['rose','gg','heart_hands','mini_dino','capybara','donut','mustache','game_controller','galaxy']
+        .every((k) => html.includes('data-presente="' + k + '"')));
+    check('presentes antigos saíram do painel e da lista',
+      !html.includes('data-presente="boy"') && !html.includes('data-presente="palm"') &&
+      !html.includes('data-presente="island"') && !html.includes('data-presente="heart"'));
 
     const js = await fetch(BASE + '/game.js');
     const jsText = await js.text();
     check('GET /game.js responde 200', js.status === 200);
     check('cesto guarda o valor exato de cada peixe pescado',
       jsText.includes('basketFish: []') && jsText.includes('game.basketFish.push(points)'));
-    check('macaco do Menino rouba exatamente 2 peixes',
-      jsText.includes('Math.min(game.basket, 2)'));
-    check('macaco desconta o valor exato dos peixes roubados e mostra na tela',
-      jsText.includes('monkey.stolenFish = game.basketFish.splice(-steal)') &&
-      jsText.includes('monkey.stolenPoints = monkey.stolenFish.reduce') &&
-      jsText.includes('game.score -= monkey.stolenPoints') &&
-      jsText.includes("'-' + monkey.stolenPoints + ' pontos!'"));
-    check('espantar o macaco devolve os pontos exatos dos peixes recuperados',
-      jsText.includes('const recoveredFish = monkey.stolenFish.splice(0, recovered)') &&
-      jsText.includes('const pointsBack = recoveredFish.reduce') &&
-      jsText.includes('game.basketFish.push(...recoveredFish)') &&
-      jsText.includes('game.score += pointsBack') &&
-      jsText.includes("'+' + pointsBack + ' pontos!'"));
-    check('onça do chapéu de bigode come todos os peixes do cesto',
-      jsText.includes('summonJaguar') && jsText.includes('jaguar.ate = game.basket') &&
-      jsText.includes('game.basketFish = []') && jsText.includes('game.basket = 0'));
-    check('onça desconta exatamente o valor dos peixes comidos e mostra na tela',
-      jsText.includes('jaguar.atePoints = game.basketFish.reduce') &&
-      jsText.includes('game.score -= jaguar.atePoints') &&
-      !jsText.includes('game.score = 0;\n    addFloater') &&
-      jsText.includes("'-' + jaguar.atePoints + ' pontos!'"));
-    check('donut deixa o rio sem peixes por 8 segundos',
-      jsText.includes('DONUT_VANISH_MS = 8000'));
+    check('sistema oficial: 9 presentes com moedas e durações definidos',
+      jsText.includes('const GIFT_DEFS = {') &&
+      jsText.includes("heart_hands:     { label: 'MÃOS FAZENDO CORAÇÃO', icon: '🫰', coins: 5") &&
+      jsText.includes("game_controller: { label: 'um CONTROLE DE VIDEOGAME', icon: '🎮', coins: 100") &&
+      jsText.includes("galaxy:          { label: 'uma GALÁXIA', icon: '🌌', coins: 1000"));
+    check('limite obrigatório de 3 efeitos simultâneos com fila visível',
+      jsText.includes('const MAX_ACTIVE_EFFECTS = 3;') &&
+      jsText.includes('if (activeEffects.length >= MAX_ACTIVE_EFFECTS)') &&
+      jsText.includes('giftQueue.push(item)') &&
+      jsText.includes('function updateGiftEffects(now)') &&
+      jsText.includes('while (activeEffects.length < MAX_ACTIVE_EFFECTS && giftQueue.length > 0)') &&
+      jsText.includes('EFEITOS ATIVOS NA PESCARIA') &&
+      jsText.includes("activeEffects.length + '/' + MAX_ACTIVE_EFFECTS + ' efeitos ativos</span>") &&
+      jsText.includes('⏳ Na fila: '));
+    check('GG adiciona peixe extra ao cesto com pontos exatos',
+      jsText.includes('function addFishToBasket(type, floaterText)') &&
+      jsText.includes('game.basketFish.push(t.points)') &&
+      jsText.includes("addFishToBasket(type, 'GG!')"));
+    check('mãos coração: pássaros comem do cesto por 4s descontando exato',
+      jsText.includes('durationMs: 4000') && jsText.includes('function summonBirds(from)') &&
+      jsText.includes('const eatenFish = game.basketFish.splice(-1)') &&
+      jsText.includes('game.score -= eatenPoints'));
+    check('mini dino espanta os peixes',
+      jsText.includes('function summonMiniDino(from)') &&
+      jsText.includes('fish.fleeUntil = now + 5000'));
+    check('capivara traz peixe lendário direto pro cesto',
+      jsText.includes("lendario: { name: 'Peixe Lendário', points: 250") &&
+      jsText.includes("addFishToBasket('lendario', 'PEIXE LENDÁRIO!')"));
+    check('donut: água cai pela metade por 10s e aparecem menos peixes',
+      jsText.includes('game.waterDropUntil = Math.max(game.waterDropUntil, now + 10000)') &&
+      jsText.includes('function waterDropPx()') &&
+      jsText.includes('Math.ceil(L.ambientFish / 2)') &&
+      jsText.includes('function drawLowWater(now)'));
+    check('chapéu e bigode: peixes mais fortes e difíceis',
+      jsText.includes('game.strongUntil = Math.max(game.strongUntil, now + def.durationMs)') &&
+      jsText.includes('game.pullsNeeded = fish.pulls + (strong ? 1 : 0)'));
+    check('controle de videogame inverte toque, mouse e controle Bluetooth',
+      jsText.includes('game.invertUntil = Math.max(game.invertUntil, now + def.durationMs)') &&
+      jsText.includes('function invertPoint(p)') &&
+      jsText.includes('moveLure(invertPoint(pointerToGame(e)))') &&
+      jsText.includes('const inv = performance.now() < game.invertUntil ? -1 : 1'));
+    check('caos do rio: medidor, invasão de jacarés 10s e contador zerando',
+      html.includes('id="caos"') && html.includes('id="caos-preenchimento"') &&
+      jsText.includes('const CHAOS_INVASION_MS = 10000;') &&
+      jsText.includes('function addChaos(amount)') &&
+      jsText.includes('if (game.chaos >= 100) startChaosInvasion();') &&
+      jsText.includes('INVASÃO DE JACARÉS') &&
+      jsText.includes('game.chaos = 0; // terminou a invasão, o contador volta a zero') &&
+      jsText.includes('function drawGators(now)'));
+    check('valores de caos por presente definidos',
+      jsText.includes('chaos: 35') && jsText.includes('chaos: 20') &&
+      jsText.includes('chaos: 18') && jsText.includes('chaos: 12') &&
+      jsText.includes('chaos: 10') && jsText.includes('chaos: 8'));
+    check('efeitos antigos removidos (coqueiro, menino/macaco, ilha, escudo, onça)',
+      !jsText.includes('summonMonkey') && !jsText.includes('summonJaguar') &&
+      !jsText.includes('islandWave') && !jsText.includes('shieldUntil') &&
+      !jsText.includes('coconuts'));
     check('galáxia é sabotagem: noite escura de 10 segundos',
       jsText.includes('GALAXY_NIGHT_MS = 10000') &&
       jsText.includes('game.galaxyUntil = Math.max(game.galaxyUntil, now + GALAXY_NIGHT_MS)') &&
-      jsText.includes("galaxy: 'Noite escura por 10s: só a isca brilha!'") &&
-      jsText.includes("'Noite da galáxia '"));
+      jsText.includes("sub: 'Noite escura por 10s: só a isca brilha!'"));
     check('galáxia escurece a tela e só a isca brilha com halo',
       jsText.includes('function drawGalaxyDarkness(now)') &&
       jsText.includes('drawGalaxyDarkness(now);') &&
@@ -121,10 +160,10 @@ async function main() {
       jsText.includes("window.addEventListener('gamepaddisconnected'") &&
       jsText.includes("'🎮 Controle conectado: '") &&
       jsText.includes('function pollGamepad(dt)') && jsText.includes('pollGamepad(dt);'));
-    check('controle: analógico/D-pad move a isca, A/X puxa, B espanta o macaco',
+    check('controle: analógico/D-pad move a isca, A/X puxa, B fecha o teste',
       jsText.includes('padAxis(pad.axes[0])') && jsText.includes('mx += dpad(15) - dpad(14)') &&
       jsText.includes('if (padPressed(pad, 0))') && jsText.includes('else if (game.hooked) pull();') &&
-      jsText.includes('if (padPressed(pad, 1))') && jsText.includes('scareMonkey();'));
+      jsText.includes('if (padPressed(pad, 1))'));
     check('controle: gatilhos ajustam profundidade e LB/RB a velocidade',
       jsText.includes('pad.buttons[6]') && jsText.includes('pad.buttons[7]') &&
       jsText.includes('if (dpad(4)) speed *= 0.42;') && jsText.includes('if (dpad(5)) speed *= 1.85;'));
@@ -161,25 +200,16 @@ async function main() {
     check('WebSocket recebe status inicial',
       messages.some((m) => m.type === 'status' && m.username === 'eutahw'));
 
-    ws.send(JSON.stringify({ type: 'demo', gift: 'galaxy', from: 'Yara' }));
-    ws.send(JSON.stringify({ type: 'demo', gift: 'boy', from: 'Yara' }));
-    ws.send(JSON.stringify({ type: 'demo', gift: 'mustache', from: 'Davi' }));
-    ws.send(JSON.stringify({ type: 'demo', gift: 'donut', from: 'Roselane' }));
-    await sleep(350);
-    const galaxy = messages.find((m) => m.type === 'gift' && m.giftKey === 'galaxy');
-    const boy = messages.find((m) => m.type === 'gift' && m.giftKey === 'boy');
-    const mustache = messages.find((m) => m.type === 'gift' && m.giftKey === 'mustache');
-    const donut = messages.find((m) => m.type === 'gift' && m.giftKey === 'donut');
-    check('demonstração de galáxia chega no WebSocket', !!galaxy && galaxy.from === 'Yara',
-      galaxy && JSON.stringify(galaxy));
-    check('demonstração de menino chega no WebSocket com quem mandou',
-      !!boy && boy.from === 'Yara' && boy.giftName === 'Menino',
-      boy && JSON.stringify(boy));
-    check('demonstração de chapéu de bigode chega no WebSocket', !!mustache && mustache.from === 'Davi',
-      mustache && JSON.stringify(mustache));
-    check('demonstração de donut chega no WebSocket com quem mandou',
-      !!donut && donut.from === 'Roselane' && donut.giftName === 'Donut',
-      donut && JSON.stringify(donut));
+    for (const gift of ['rose', 'gg', 'heart_hands', 'mini_dino', 'capybara', 'donut', 'mustache', 'game_controller', 'galaxy']) {
+      ws.send(JSON.stringify({ type: 'demo', gift, from: 'Yara' }));
+    }
+    await sleep(400);
+    for (const gift of ['rose', 'gg', 'heart_hands', 'mini_dino', 'capybara', 'donut', 'mustache', 'game_controller', 'galaxy']) {
+      const m = messages.find((x) => x.type === 'gift' && x.giftKey === gift && x.from === 'Yara');
+      check('demonstração de ' + gift + ' chega no WebSocket', !!m, m && JSON.stringify(m));
+    }
+    const galaxyMsg = messages.find((m) => m.type === 'gift' && m.giftKey === 'galaxy');
+    check('galáxia de demonstração vale 1000 moedas', !!galaxyMsg && galaxyMsg.diamonds === 1000);
 
     ws.send(JSON.stringify({ type: 'setUsername', username: '@Cortes_ptx13' }));
     await sleep(350);
@@ -213,19 +243,29 @@ async function main() {
       demoDonut.ok && demoDonutJson.event.giftKey === 'donut' &&
       messages.some((m) => m.type === 'gift' && m.giftKey === 'donut' && m.from === 'Yara'));
 
-    // Nomes prováveis do presente Menino também mapeiam para boy
-    for (const giftName of ['Menino', 'Garoto', 'Boy']) {
-      const demoBoy = await fetch(BASE + '/api/demo', {
+    // Nomes como o TikTok entrega (inglês e português) mapeiam certo
+    const nameCases = [
+      ['Rose', 'rose'], ['Rosa', 'rose'], ['GG', 'gg'],
+      ['Heart Hands', 'heart_hands'], ['Mãos fazendo coração', 'heart_hands'],
+      ['Mini Dino', 'mini_dino'], ['Mini Dinosaur', 'mini_dino'],
+      ['Capybara', 'capybara'], ['Capivara', 'capybara'],
+      ['Mustache Hat', 'mustache'], ['Hat and Mustache', 'mustache'],
+      ['Chapéu e Bigode', 'mustache'],
+      ['Game Controller', 'game_controller'], ['Controle de Videogame', 'game_controller'],
+      ['Galaxy', 'galaxy'], ['Galáxia', 'galaxy'],
+      ['Heart', 'other'], ['Palm Tree', 'other'], ['Island', 'other']
+    ];
+    for (const [giftName, expected] of nameCases) {
+      const res = await fetch(BASE + '/api/demo', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ gift: giftName, from: 'Davi' })
       });
-      const demoBoyJson = await demoBoy.json();
-      await sleep(150);
-      check('POST /api/demo mapeia "' + giftName + '" para boy',
-        demoBoy.ok && demoBoyJson.event.giftKey === 'boy' &&
-        demoBoyJson.event.giftName === 'Menino' &&
-        messages.some((m) => m.type === 'gift' && m.giftKey === 'boy' && m.from === 'Davi'));
+      const json = await res.json();
+      check('POST /api/demo mapeia "' + giftName + '" para ' + expected,
+        res.ok && json.event.giftKey === expected,
+        JSON.stringify(json.event));
+      await sleep(60);
     }
 
     ws.close();

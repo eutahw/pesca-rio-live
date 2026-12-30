@@ -337,12 +337,16 @@ const GIFT_LABEL = {
   heart: 'um CORAÇÃO', capybara: 'uma CAPIVARA', donut: 'um DONUT', boy: 'um MENINO',
   mustache: 'um CHAPÉU DE BIGODE', other: 'um presente'
 };
+const GIFT_ICON = {
+  rose: '🌹', palm: '🌴', island: '🏝️', heart: '❤️', capybara: '🦫',
+  boy: '👦', mustache: '🎩', donut: '🍩', galaxy: '🌌', other: '🎁'
+};
 function applyGift(ev) {
   const now = performance.now();
   const key = ev.giftKey || 'other';
   const from = ev.from || 'Alguém';
   const repeat = Math.max(1, ev.repeatCount || 1);
-  showBanner(from + ' mandou ' + (GIFT_LABEL[key] || 'um presente') + (repeat > 1 ? ' ×' + repeat : '') + '!',
+  showBanner((GIFT_ICON[key] || '🎁') + ' ' + from + ' mandou ' + (GIFT_LABEL[key] || 'um presente') + (repeat > 1 ? ' ×' + repeat : '') + '!',
     giftSubtitle(key));
   sfx.gift();
 

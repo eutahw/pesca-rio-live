@@ -195,3 +195,12 @@ body {
 .grade-presentes button { box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 4px 10px rgba(0,0,0,.3); transition: transform .1s ease, filter .1s ease; }
 .grade-presentes button:hover { filter: brightness(1.12); }
 #painel-teste { backdrop-filter: blur(3px); }
+
+/* Presentes agrupados como na versão do chat: ajudam x atrapalham */
+.grupo-presentes { font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; margin: 10px 0 6px; }
+.grupo-presentes.ajuda { color: #7fe3c8; }
+.grupo-presentes.atrapalha { color: #ffb08a; }
+.grade-presentes.sabotagem button {
+  background: linear-gradient(180deg, #a83a1c, #7c2712);
+  border-color: #ff9a5c;
+}

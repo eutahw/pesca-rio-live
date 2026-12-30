@@ -108,8 +108,10 @@ do celular.
   tensão baixar e puxe de novo.
 - **Qualquer pessoa com o link pode jogar**: na tela inicial é só colocar
   o próprio `@` do TikTok (vale qualquer conta, o jogo normaliza pra
-  minúsculas) pra os presentes daquela live entrarem no jogo. Padrão
-  **@eutahw**, com botão rápido para testar na **@Cortes_ptx13** e voltar.
+  minúsculas) pra os presentes daquela live entrarem no jogo. Por
+  segurança na transmissão, o campo limpa depois de aplicar, os botões
+  rápidos não mostram os `@` e o status conectado mostra só **AO VIVO**
+  (sem conta nem sala).
 - Botões de demonstração ficam no painel de teste **escondido** (segurar o
   canto superior esquerdo por 1,2s, quadrado rosa ou Select+Start no controle).
 
@@ -153,8 +155,9 @@ Variáveis de ambiente (opcionais):
 1. **Acorde o servidor** uns 2–3 minutos antes: abra o link do jogo (ou
    `link/health`) e espere carregar. No plano gratuito o Render dorme quando
    fica parado e demora um pouco para acordar na primeira abertura.
-2. No jogo, confira a conta: **@Cortes_ptx13** para testar,
-   **@eutahw** para a live principal.
+2. No jogo, escolha **Conta de teste** para testar ou **Conta principal**
+   para a live principal (ou digite outro `@` e toque em **Usar**; o campo
+   limpa em seguida e o status mostra só **AO VIVO** quando conectar).
 3. Ligue o **Não Perturbe** (a tela inteira aparece na live, inclusive
    notificações).
 4. No TikTok: **+ → LIVE → Mobile gaming**, entre ao vivo, aceite

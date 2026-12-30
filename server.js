@@ -75,7 +75,15 @@ function giftKeyOf(name) {
 
 // ---------------------------------------------------------------- estado
 let username = cleanUsername(process.env.TIKTOK_USERNAME || 'eutahw') || 'eutahw';
-let liveStatus = { state: 'aguardando', username, message: 'Procurando a live do @' + username + '...' };
+let liveStatus = { state: 'aguardando', message: 'Procurando a live...' };
+
+function safeLogText(value) {
+  // Logs/status nunca devem expor a conta conectada nem a sala.
+  return String(value || '')
+    .replace(new RegExp('\\b' + username.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'gi'), '[conta]')
+    .replace(/@[A-Za-z0-9._]+/g, '[conta]')
+    .replace(/\b(roomId|sala)\s*[:=]?\s*[A-Za-z0-9_-]+/gi, '$1 [oculta]');
+}
 
 function cleanUsername(raw) {
   // O TikTok trata o @ com maiúscula como conta inexistente na busca da
@@ -94,7 +102,6 @@ const server = http.createServer((req, res) => {
     return sendJson(res, 200, {
       ok: true,
       app: 'pesca-no-rio-da-aldeia',
-      username,
       status: liveStatus,
       clients: wss ? wss.clients.size : 0,
       uptimeSeconds: Math.round((Date.now() - startedAt) / 1000)
@@ -145,7 +152,7 @@ function broadcast(obj) {
   for (const client of wss.clients) if (client.readyState === 1) client.send(msg);
 }
 function setStatus(state, message) {
-  liveStatus = { state, username, message };
+  liveStatus = { state, message };
   console.log('[status]', message);
   broadcast({ type: 'status', ...liveStatus });
 }
@@ -216,7 +223,7 @@ try {
     if (lib.RoomIdRouteConfig) lib.RoomIdRouteConfig.skipFetchRoomIdFromEulerRoute = true;
   }
 } catch (err) {
-  console.error('[tiktok] biblioteca não carregou:', err && err.message);
+  console.error('[tiktok] biblioteca não carregou:', safeLogText(err && err.message));
 }
 
 let connection = null;
@@ -279,14 +286,14 @@ function disconnectCurrent() {
 function switchUsername(next) {
   username = next;
   disconnectCurrent();
-  setStatus('conectando', 'Trocando para a live do @' + username + '...');
+  setStatus('conectando', 'Trocando de conta. Procurando a live...');
   connectTikTok();
 }
 
 async function connectTikTok() {
   const gen = generation;
   if (DISABLE_CONNECT) {
-    setStatus('offline', 'Modo teste: conexão com a live desligada neste servidor. Conta: @' + username + '.');
+    setStatus('offline', 'Modo teste: conexão com a live desligada neste servidor.');
     return;
   }
   if (!TikTokLiveConnection) {
@@ -295,7 +302,7 @@ async function connectTikTok() {
   }
   if (connecting || (connection && connection.isConnected)) return;
   connecting = true;
-  setStatus('conectando', 'Conectando na live do @' + username + '...');
+  setStatus('conectando', 'Conectando na live...');
 
   const options = { enableExtendedGiftInfo: true, processInitialData: false };
   if (process.env.SIGN_API_KEY) options.apiKey = process.env.SIGN_API_KEY;
@@ -338,10 +345,10 @@ async function connectTikTok() {
   });
   connection.on(WebcastEvent.STREAM_END, () => {
     if (!mine()) return;
-    setStatus('offline', 'A live do @' + username + ' terminou. Esperando a próxima...');
+    setStatus('offline', 'A live terminou. Esperando a próxima...');
     scheduleRetry();
   });
-  connection.on('error', (err) => console.error('[tiktok]', (err && err.message) || err));
+  connection.on('error', (err) => console.error('[tiktok]', safeLogText((err && err.message) || err)));
   connection.on('disconnected', () => {
     if (mine() && liveStatus.state === 'online') {
       setStatus('offline', 'Conexão com a live caiu. Tentando de novo...');
@@ -357,19 +364,19 @@ async function connectTikTok() {
     // mesmas rotas (HTML/API) que o TikTok bloqueia em IP de servidor, e
     // falhava mesmo com a live no ar. O connect() resolve a sala sozinho
     // e lança UserOfflineError quando a conta não está ao vivo.
-    const state = await withTimeout(connection.connect(), 45000);
+    await withTimeout(connection.connect(), 45000);
     if (!mine()) return;
-    setStatus('online', 'AO VIVO conectado no @' + username + ' (sala ' + state.roomId + ')');
+    setStatus('online', 'AO VIVO');
   } catch (err) {
     if (!mine()) return;
     const msg = String((err && err.message) || err);
-    console.error('[tiktok] connect falhou:', msg);
+    console.error('[tiktok] connect falhou:', safeLogText(msg));
     if (/offline|not.*live|UserOffline/i.test(msg)) {
-      setStatus('offline', 'O @' + username + ' ainda não está ao vivo. O jogo tenta de novo sozinho a cada 30s.');
+      setStatus('offline', 'A conta ainda não está ao vivo. O jogo tenta de novo sozinho a cada 30s.');
     } else if (/401|api key|Anonymous access/i.test(msg)) {
       setStatus('offline', 'O TikTok pediu uma chave gratuita de assinatura (Euler Stream). Os botões de teste funcionam; tentando de novo em 30s.');
     } else if (/user_not_found/i.test(msg)) {
-      setStatus('offline', 'Não achei a conta @' + username + ' no TikTok. Confira o @ (tudo minúsculo) e tente de novo.');
+      setStatus('offline', 'Não achei essa conta no TikTok. Confira o @ digitado (tudo minúsculo) e tente de novo.');
     } else if (/blocked|SIGI_STATE|Invalid response/i.test(msg)) {
       setStatus('offline', 'O TikTok bloqueou a busca da live neste servidor agora. Tentando de novo em 30s...');
       clearTimeout(retryTimer);
@@ -386,7 +393,7 @@ async function connectTikTok() {
 
 server.listen(PORT, HOST, () => {
   console.log('\nPesca no Rio da Aldeia rodando em http://localhost:' + PORT);
-  console.log('Conta da live: @' + username + (DISABLE_CONNECT ? ' (conexão desligada: modo teste)' : '') + '\n');
+  console.log('Conta da live configurada' + (DISABLE_CONNECT ? ' (conexão desligada: modo teste)' : '') + '\n');
   connectTikTok();
 });
 

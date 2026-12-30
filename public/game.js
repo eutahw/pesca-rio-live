@@ -75,6 +75,7 @@ let petals = [];
 let coconuts = [];
 let flyingFish = []; // peixe voando pro cesto
 let monkey = null;
+let jaguar = null; // onça-pintada do chapéu de bigode
 let capybara = null;
 let donutAnim = null; // donut gigante caindo / boiando no rio
 let ripples = [];
@@ -145,6 +146,8 @@ const sfx = {
   splash: () => beep(300, 0.25, 'sine', 0.06, 90),
   gift: () => { beep(659, 0.16, 'triangle', 0.08); setTimeout(() => beep(988, 0.22, 'triangle', 0.08), 130); },
   monkey: () => beep(700, 0.3, 'sawtooth', 0.045, 380),
+  jaguar: () => { beep(180, 0.42, 'sawtooth', 0.07, 82); setTimeout(() => beep(130, 0.34, 'sawtooth', 0.06, 70), 150); },
+  jaguarEat: () => { beep(240, 0.16, 'square', 0.05, 120); setTimeout(() => beep(190, 0.18, 'square', 0.05, 95), 150); },
   donutFall: () => beep(1200, 0.75, 'sine', 0.055, 180),
   donutSplash: () => { beep(220, 0.45, 'sine', 0.1, 60); setTimeout(() => beep(520, 0.22, 'triangle', 0.07, 240), 90); },
   escape: () => beep(500, 0.3, 'sine', 0.06, 220)
@@ -206,6 +209,7 @@ function startRound() {
   game.fishVanishUntil = 0;
   game.fishReturnRemaining = 0;
   monkey = null;
+  jaguar = null;
   capybara = null;
   donutAnim = null;
   els.inicio.classList.add('escondido');
@@ -326,7 +330,8 @@ els.puxa.addEventListener('pointerdown', (e) => { e.preventDefault(); pull(); })
 // ------------------------------------------------------------------ presentes
 const GIFT_LABEL = {
   rose: 'uma ROSA', palm: 'um COQUEIRO', island: 'uma ILHA', galaxy: 'uma GALÁXIA',
-  heart: 'um CORAÇÃO', capybara: 'uma CAPIVARA', donut: 'um DONUT', mustache: 'um CHAPÉU DE BIGODE', other: 'um presente'
+  heart: 'um CORAÇÃO', capybara: 'uma CAPIVARA', donut: 'um DONUT', boy: 'um MENINO',
+  mustache: 'um CHAPÉU DE BIGODE', other: 'um presente'
 };
 function applyGift(ev) {
   const now = performance.now();
@@ -372,8 +377,10 @@ function applyGift(ev) {
     game.scareUntil = Math.max(game.scareUntil, now + 3000);
   } else if (key === 'donut') {
     summonDonut(from, repeat);
-  } else if (key === 'mustache') {
+  } else if (key === 'boy') {
     summonMonkey(from);
+  } else if (key === 'mustache') {
+    summonJaguar(from);
   } else {
     spawnSchool('lambari', 3, 7);
     sparkle(game.lure.x, game.lure.y, 20);
@@ -386,10 +393,11 @@ function giftSubtitle(key) {
     palm: 'Coco caiu na água: peixe curioso vindo!',
     island: 'Ponto dourado no rio: peixe raro vale ×5!',
     galaxy: 'Chuva de peixe dourado e vara dourada!',
-    heart: 'Cesto protegido do macaco por 30s!',
+    heart: 'Cesto protegido por 30s!',
     capybara: 'Ela pula no rio... e atrai peixão!',
-    donut: 'Donut gigante no rio: os peixes vão sumir!',
-    mustache: 'O macaco de bigode vem roubar o cesto!',
+    donut: 'Donut gigante no rio: os peixes somem por 8s!',
+    boy: 'O macaco desceu da árvore pra roubar 2 peixes!',
+    mustache: 'A onça-pintada vem comer TODOS os peixes do cesto!',
     other: 'O rio agradece: peixes chegando!'
   }[key] || '';
 }
@@ -445,7 +453,7 @@ function updateMonkey(dt) {
   } else if (monkey.phase === 'grab') {
     monkey.y = BASKET_POS.y - 66 + Math.sin(monkey.t * 22) * 3;
     if (monkey.t > 0.85) {
-      const steal = Math.min(game.basket, 3);
+      const steal = Math.min(game.basket, 2);
       if (steal > 0 && game.playing) {
         const avg = game.basket > 0 ? Math.round(game.score / Math.max(1, game.basket)) : 10;
         monkey.stolen = steal;
@@ -468,6 +476,86 @@ function updateMonkey(dt) {
   }
 }
 
+// ------------------------------------------------------------------ onça
+// Chapéu de Bigode: uma onça-pintada entra correndo pela margem, come
+// TODOS os peixes do cesto e sai correndo. O coração ainda protege o cesto.
+function summonJaguar(from) {
+  if (jaguar) {
+    jaguar.queue.push(from || '');
+    return;
+  }
+  jaguar = {
+    x: -125, y: 438, phase: 'approach', t: 0,
+    from: from || '', queue: [], ate: 0, decided: false
+  };
+  game.react = { kind: 'macaco', until: performance.now() + 3600 }; // cara de susto
+  sfx.jaguar();
+}
+function jaguarEatBasket() {
+  if (!jaguar || jaguar.decided) return;
+  jaguar.decided = true;
+  const now = performance.now();
+  if (now < game.shieldUntil) {
+    showBanner('O coração protegeu o cesto!', 'A onça bateu no escudo e saiu correndo!', 3200);
+    sparkle(BASKET_POS.x, BASKET_POS.y - 34, 34, '#ff9db0');
+    sfx.jaguar();
+  } else if (game.playing && game.basket > 0) {
+    jaguar.ate = game.basket;
+    game.basket = 0;
+    game.score = 0;
+    addFloater(BASKET_POS.x, BASKET_POS.y - 92, 'Cesto vazio!', '#ffb59a');
+    showBanner('A onça comeu TODOS os peixes!',
+      (jaguar.from ? jaguar.from + ' chamou a onça. ' : '') + 'Ela limpou o cesto e saiu correndo!', 3600);
+    sfx.jaguarEat();
+    if (navigator.vibrate) navigator.vibrate([80, 40, 120]);
+  } else {
+    showBanner('A onça não achou peixe!', 'Cesto vazio: ela farejou e saiu correndo.', 3000);
+    sfx.jaguar();
+  }
+  updateHud();
+}
+function updateJaguar(dt) {
+  if (!jaguar) return;
+  jaguar.t += dt;
+  if (jaguar.phase === 'approach') {
+    jaguar.x += 345 * dt;
+    if (Math.random() < dt * 18) {
+      particles.push({
+        x: jaguar.x - 58 + rand(-12, 18), y: jaguar.y + 64,
+        vx: rand(-75, -28), vy: rand(-42, -8), g: 95,
+        life: rand(0.35, 0.65), born: performance.now(),
+        r: rand(2.2, 4.6), color: '#d9bd8a'
+      });
+    }
+    if (jaguar.x >= 92) {
+      jaguar.x = 92;
+      jaguar.phase = 'eat';
+      jaguar.t = 0;
+    }
+  } else if (jaguar.phase === 'eat') {
+    if (jaguar.t >= 0.38) jaguarEatBasket();
+    if (jaguar.t >= 1.0) {
+      jaguar.phase = 'flee';
+      jaguar.t = 0;
+    }
+  } else if (jaguar.phase === 'flee') {
+    jaguar.x += 455 * dt;
+    if (Math.random() < dt * 20) {
+      particles.push({
+        x: jaguar.x - 62 + rand(-12, 18), y: jaguar.y + 64,
+        vx: rand(-90, -35), vy: rand(-46, -8), g: 95,
+        life: rand(0.35, 0.65), born: performance.now(),
+        r: rand(2.2, 4.6), color: '#d9bd8a'
+      });
+    }
+    if (jaguar.x > W + 145) {
+      const nextFrom = jaguar.queue.shift();
+      jaguar = null;
+      if (nextFrom !== undefined) summonJaguar(nextFrom);
+    }
+  }
+}
+
 // ------------------------------------------------------------------ capivara
 function updateCapybara(dt) {
   if (!capybara) return;
@@ -485,10 +573,9 @@ function updateCapybara(dt) {
 // ------------------------------------------------------------------ donut
 // Sabotagem: um donut gigante cai no rio, os peixes se assustam, fogem e
 // SOMEM todos por alguns segundos. Depois voltam aos poucos, um a um.
-const DONUT_VANISH_MS = 6000;
+const DONUT_VANISH_MS = 8000;
 function summonDonut(from, repeat) {
   const now = performance.now();
-  const extra = Math.min(4000, Math.max(0, (repeat || 1) - 1) * 800);
   donutAnim = {
     x: clamp(game.lure.x + rand(-40, 40), 150, 360),
     y: -120,
@@ -497,7 +584,7 @@ function summonDonut(from, repeat) {
     phase: 'fall',
     rot: rand(-0.4, 0.4),
     from: from || '',
-    vanishMs: DONUT_VANISH_MS + extra
+    vanishMs: DONUT_VANISH_MS
   };
   // Peixes percebem a sombra e fogem antes do splash.
   game.scareUntil = Math.max(game.scareUntil, now + 1600);
@@ -556,7 +643,7 @@ function updateDonut(dt) {
   } else {
     // Boia girando devagar, afundando e sumindo enquanto os peixes voltam.
     d.rot += dt * 0.55;
-    if (d.t > 4.6) {
+    if (d.t > 7.8) {
       donutAnim = null;
     }
   }
@@ -723,6 +810,7 @@ function update(now) {
   flyingFish = flyingFish.filter((f) => f.t < 1);
 
   updateMonkey(dt);
+  updateJaguar(dt);
   updateCapybara(dt);
   updateDonut(dt);
   updateFishReturn(now);
@@ -1311,7 +1399,7 @@ function drawDonut(now) {
   const d = donutAnim;
   const falling = d.phase === 'fall';
   const bob = falling ? 0 : Math.sin(now / 340) * 5;
-  const sink = falling ? 0 : Math.max(0, (d.t - 3.4) / 1.2); // afunda no fim
+  const sink = falling ? 0 : clamp((d.t - 6.4) / 1.2, 0, 1); // afunda no fim dos 8s
   const alpha = 1 - sink * 0.85;
 
   // sombra crescendo na água enquanto cai (os peixes fogem dela!)
@@ -1566,38 +1654,209 @@ function drawMonkey(now) {
     ctx.fillStyle = '#1c1208';
     ellipse(s * 9 + (m.phase === 'grab' ? 2.4 : 0), -39, 3.2, 3.6); ctx.fill();
   }
-  // focinho + bigodão do presente
+  // focinho e boquinha de ladrão
   ctx.fillStyle = '#e2ba8c';
   ctx.beginPath();
   ctx.ellipse(0, -24, 12, 8.4, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#2a1c10';
-  for (const s of [-1, 1]) {
-    ctx.beginPath();
-    ctx.moveTo(0, -27);
-    ctx.bezierCurveTo(s * 14, -32, s * 27, -27, s * 31, -18);
-    ctx.bezierCurveTo(s * 19, -19, s * 8, -20, 0, -21);
-    ctx.closePath(); ctx.fill();
-  }
+  ctx.fillStyle = '#5d3f24';
+  ellipse(-3.6, -27, 1.7, 1.2); ctx.fill();
+  ellipse(3.6, -27, 1.7, 1.2); ctx.fill();
   ctx.strokeStyle = '#5d3f24';
   ctx.lineWidth = 2.6;
+  ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.arc(0, -19, 6, Math.PI * 0.2, Math.PI * 0.8);
+  ctx.arc(0, -21, 6.5, Math.PI * 0.18, Math.PI * 0.82);
   ctx.stroke();
-  // chapéu do presente
-  ctx.save();
-  ctx.translate(0, -56);
-  ctx.rotate(-0.14);
-  ctx.fillStyle = '#23202b';
-  rr(-27, -4, 54, 8, 4); ctx.fill();
-  const hat = ctx.createLinearGradient(0, -30, 0, 0);
-  hat.addColorStop(0, '#3c3750');
-  hat.addColorStop(1, '#23202b');
-  ctx.fillStyle = hat;
-  rr(-17, -31, 34, 29, 5); ctx.fill();
-  ctx.fillStyle = '#c73e1d';
-  ctx.fillRect(-17, -11, 34, 7);
+  // tufo de pelo no topo da cabeça
+  ctx.strokeStyle = '#6e4a2a';
+  ctx.lineWidth = 4;
+  for (const dx of [-7, 0, 7]) {
+    ctx.beginPath();
+    ctx.moveTo(dx, -57);
+    ctx.quadraticCurveTo(dx + 3, -68, dx + 8, -70);
+    ctx.stroke();
+  }
   ctx.restore();
+}
+
+
+function drawJaguar(now) {
+  if (!jaguar) return;
+  const j = jaguar;
+  const running = j.phase !== 'eat';
+  const stride = running ? Math.sin(now / 72) : 0;
+  const bob = running ? Math.abs(Math.sin(now / 72)) * -5 : Math.sin(now / 260) * 1.6;
+  const headDip = j.phase === 'eat' ? Math.sin(Math.min(1, j.t / 0.72) * Math.PI) * 22 : 0;
+
+  ctx.save();
+  ctx.translate(j.x, j.y + bob);
+
+  // sombra no chão da margem
+  ctx.fillStyle = 'rgba(30,16,4,.34)';
+  ctx.beginPath();
+  ctx.ellipse(2, 72 - bob, 88, 11, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // rabo comprido com manchas e ponta escura
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#c9852f';
+  ctx.lineWidth = 13;
+  ctx.beginPath();
+  ctx.moveTo(-68, -12);
+  ctx.bezierCurveTo(-104, -28, -116, 8 + stride * 5, -96, 34);
+  ctx.stroke();
+  ctx.strokeStyle = '#5b3418';
+  ctx.lineWidth = 5;
+  for (const [tx, ty] of [[-88, -18], [-104, 2], [-99, 24]]) {
+    ctx.beginPath();
+    ctx.moveTo(tx - 5, ty);
+    ctx.lineTo(tx + 5, ty + 5);
+    ctx.stroke();
+  }
+
+  // pernas traseiras e dianteiras em corrida
+  const leg = (x, phase, shade) => {
+    const swing = running ? Math.sin(now / 72 + phase) * 25 : 0;
+    const lift = running ? Math.max(0, Math.cos(now / 72 + phase)) * 13 : 0;
+    ctx.strokeStyle = shade;
+    ctx.lineWidth = 15;
+    ctx.beginPath();
+    ctx.moveTo(x, 22);
+    ctx.quadraticCurveTo(x + swing * 0.35, 48 - lift * 0.35, x + swing, 68 - lift);
+    ctx.stroke();
+    ctx.fillStyle = shade;
+    ctx.beginPath();
+    ctx.ellipse(x + swing + 7, 70 - lift, 13, 6.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  leg(-48, Math.PI, '#a96c24');
+  leg(48, 0, '#a96c24');
+
+  // corpo musculoso dourado
+  const fur = ctx.createLinearGradient(0, -48, 0, 42);
+  fur.addColorStop(0, '#e8aa45');
+  fur.addColorStop(0.58, '#d18a2e');
+  fur.addColorStop(1, '#a96c24');
+  ctx.fillStyle = fur;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 76, 39, -0.03, 0, Math.PI * 2);
+  ctx.fill();
+  // peito/barriga claros
+  ctx.fillStyle = 'rgba(255,232,190,.82)';
+  ctx.beginPath();
+  ctx.ellipse(18, 25, 52, 17, -0.04, 0, Math.PI * 2);
+  ctx.fill();
+  // ombro e quadril
+  ctx.fillStyle = 'rgba(255,199,105,.48)';
+  ctx.beginPath(); ctx.ellipse(49, -8, 28, 31, -0.18, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(-50, -6, 29, 32, 0.14, 0, Math.PI * 2); ctx.fill();
+
+  // rosetas da onça-pintada: arcos escuros em volta de um centro mais escuro
+  const rosettes = [
+    [-58, -20, 10], [-35, -31, 9], [-10, -24, 11], [17, -33, 9], [43, -25, 10],
+    [-48, 3, 9], [-20, -3, 11], [8, 2, 9], [35, -2, 10], [58, 8, 8],
+    [-32, 18, 8], [0, 17, 8], [28, 18, 8]
+  ];
+  for (const [rx, ry, rr2] of rosettes) {
+    ctx.fillStyle = 'rgba(126,72,24,.72)';
+    ctx.beginPath(); ctx.ellipse(rx, ry, rr2 * 0.52, rr2 * 0.42, 0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#4a2812';
+    ctx.lineWidth = 3.2;
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2 + rx * 0.03;
+      ctx.beginPath();
+      ctx.arc(rx, ry, rr2 * 0.78, a, a + 1.05);
+      ctx.stroke();
+    }
+  }
+
+  leg(-38, 0, '#c9852f');
+  leg(58, Math.PI, '#c9852f');
+  // pintinhas nas pernas da frente
+  ctx.fillStyle = '#4a2812';
+  for (const [px, py] of [[50, 38], [63, 50], [-45, 44], [-32, 55]]) {
+    ctx.beginPath(); ctx.ellipse(px, py, 3.2, 2.4, 0.4, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // cabeça abaixando no cesto quando come
+  ctx.save();
+  ctx.translate(76, -28 + headDip);
+  ctx.rotate(headDip * 0.012);
+  // orelhas redondas
+  for (const [ex, ey] of [[-17, -27], [17, -29]]) {
+    ctx.fillStyle = '#b87928';
+    ctx.beginPath(); ctx.ellipse(ex, ey, 12, 11, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f2d5a4';
+    ctx.beginPath(); ctx.ellipse(ex, ey + 1, 6.5, 5.8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#4a2812';
+    ctx.beginPath(); ctx.ellipse(ex, ey - 7, 4.8, 3.2, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  const headFur = ctx.createRadialGradient(-10, -16, 8, 0, 0, 42);
+  headFur.addColorStop(0, '#f0b856');
+  headFur.addColorStop(1, '#c9852f');
+  ctx.fillStyle = headFur;
+  ctx.beginPath(); ctx.ellipse(0, 0, 36, 32, 0, 0, Math.PI * 2); ctx.fill();
+  // manchas da testa e bochechas
+  ctx.fillStyle = '#4a2812';
+  for (const [sx, sy, sr] of [[-18, -18, 3], [-5, -24, 2.6], [9, -22, 3], [21, -13, 2.7], [-24, -3, 2.6], [25, 2, 2.5]]) {
+    ctx.beginPath(); ctx.ellipse(sx, sy, sr, sr * 0.75, 0.3, 0, Math.PI * 2); ctx.fill();
+  }
+  // focinho claro, nariz e boca
+  ctx.fillStyle = '#ffe8bd';
+  ctx.beginPath(); ctx.ellipse(24, 13, 22, 16, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#7a3328';
+  ctx.beginPath(); ctx.ellipse(42, 5, 7, 5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#4a2812';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(42, 10);
+  ctx.quadraticCurveTo(38, 19, 29, 20);
+  ctx.quadraticCurveTo(38, 24, 45, 19);
+  ctx.stroke();
+  // dentinhos aparecendo na mordida
+  if (j.phase === 'eat' && j.t > 0.25 && j.t < 0.82) {
+    ctx.fillStyle = '#fff8e8';
+    for (const dx of [31, 40]) {
+      ctx.beginPath();
+      ctx.moveTo(dx, 20); ctx.lineTo(dx + 4, 20); ctx.lineTo(dx + 2, 27);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+  // olho âmbar bem vivo
+  ctx.fillStyle = '#fff3d6';
+  ctx.beginPath(); ctx.ellipse(13, -8, 8.5, 7.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#d98a1f';
+  ctx.beginPath(); ctx.ellipse(15, -8, 5.6, 6.2, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#1c1208';
+  ctx.beginPath(); ctx.ellipse(16.5, -8, 2.5, 4.8, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.ellipse(14.2, -11, 1.5, 1.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#4a2812';
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(13, -9, 9.5, Math.PI * 1.08, Math.PI * 1.72); ctx.stroke();
+  // bigodes
+  ctx.strokeStyle = 'rgba(255,248,232,.9)';
+  ctx.lineWidth = 1.7;
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.moveTo(34, 10 + i * 4);
+    ctx.quadraticCurveTo(52, 7 + i * 5, 67, 3 + i * 7);
+    ctx.stroke();
+  }
+  // rabinho de peixe na boca depois de limpar o cesto
+  if (j.ate > 0 && j.phase !== 'approach') {
+    ctx.save();
+    ctx.translate(43, 24);
+    ctx.rotate(0.55 + Math.sin(now / 120) * 0.12);
+    ctx.fillStyle = '#7fb3b0';
+    ctx.beginPath();
+    ctx.moveTo(0, 0); ctx.lineTo(20, -10); ctx.lineTo(17, 0); ctx.lineTo(21, 10);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+
   ctx.restore();
 }
 
@@ -2084,6 +2343,7 @@ function draw(now) {
   const { hand } = drawFisherman(now);
   drawRodAndLure(now, hand);
   drawMonkey(now);
+  drawJaguar(now);
 
   // coco caindo
   for (const c of coconuts) {

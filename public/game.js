@@ -107,7 +107,9 @@ const game = {
   bowUntil: 0,           // Super GG: arco e flecha por 20s (mirar e atirar)
   fastUntil: 0,          // Amo você: peixes mais rápidos por 5s
   bowCooldownUntil: 0,   // intervalo entre flechadas
-  piranhasUntil: 0,      // tubarão: piranhas misturadas por 15s
+  piranhasUntil: 0,      // corgi: piranhas misturadas por 15s
+  murkyUntil: 0,         // coqueiro: água turva por 30s
+  murkiness: 0,          // 0 água limpa .. 1 água bem turva (animado)
   waterDropUntil: 0,     // donut: nível da água cai pela metade
   waterLevel: 0,         // 0 normal .. 1 água pela metade (animado)
   chaos: 0,              // medidor do Caos do Rio 0..100
@@ -353,6 +355,8 @@ function startRound() {
   game.bowCooldownUntil = 0;
   game.fastUntil = 0;
   game.piranhasUntil = 0;
+  game.murkyUntil = 0;
+  game.murkiness = 0;
   game.waterDropUntil = 0;
   game.waterLevel = 0;
   game.chaos = 0;
@@ -493,7 +497,7 @@ function piranhaPenalty(fish) {
   game.biteCooldownUntil = now + 900;
   game.react = { kind: 'susto', until: now + 2000 };
   els.puxa.classList.add('escondido');
-  addFloater(fish.x, fish.y - 54, '🦈 PIRANHA! -' + PIRANHA_TIME_PENALTY + 's', '#ff7a5c');
+  addFloater(fish.x, fish.y - 54, '🐶 PIRANHA! -' + PIRANHA_TIME_PENALTY + 's', '#ff7a5c');
   splash(fish.x, fish.y, 22, '#ffb59a');
   sfx.piranha();
   if (navigator.vibrate) navigator.vibrate([80, 40, 120]);
@@ -574,10 +578,11 @@ els.puxa.addEventListener('pointerdown', (e) => { e.preventDefault(); pull(); })
 // ------------------------------------------------------------------ presentes
 // Sistema oficial de presentes (definido pelo Tahw):
 //   🌹 Rosa 1 ajuda · ✨ GG 1 ajuda · 🫶 Heart Me 1 ajuda (peixe-boi) ·
-//   🦫 Capivara 30 ajuda
+//   🧴 Perfume 20 ajuda (+5s) · 🦫 Capivara 30 ajuda
 //   💖 Amo você 1 · 🫰 Mãos coração 5 · 🦖 Mini Dino 10 · 🍩 Donut 30 ·
 //   🎩 Chapéu e Bigode 99 · 🏹 Super GG 100 (arco e flecha) ·
-//   🦈 Tubarão 500 (piranhas) · 🌌 Galáxia 1.000 atrapalham
+//   🌴 Coqueiro 199 (água turva) · 🐶 Corgi 299 (piranhas) ·
+//   🌌 Galáxia 1.000 atrapalham
 // LIMITE OBRIGATÓRIO: no máximo 3 efeitos ativos ao mesmo tempo. Se
 // chegar outro presente com 3 ativos, ele aguarda na FILA (visível na
 // tela) e dispara quando abrir vaga.
@@ -587,6 +592,7 @@ els.puxa.addEventListener('pointerdown', (e) => { e.preventDefault(); pull(); })
 const MAX_ACTIVE_EFFECTS = 3;
 const CHAOS_INVASION_MS = 10000;
 const CHAOS_PER_GIFT = 3; // todo presente = +3% de caos (combo até ×5 = +15%)
+const PERFUME_TIME_BONUS = 5; // perfume: +5 segundos no relógio da rodada
 const GIFT_DEFS = {
   rose:            { label: 'uma ROSA', icon: '🌹', coins: 1, durationMs: 8000,
                      effect: 'Peixes atraídos pra isca', sub: 'Os peixes vêm nadando pra perto da isca!' },
@@ -600,6 +606,8 @@ const GIFT_DEFS = {
                      effect: 'Pássaros comendo do cesto', sub: 'Pássaros invadiram e comem peixes do cesto por 4s!' },
   mini_dino:       { label: 'um MINI DINO', icon: '🦖', coins: 10, durationMs: 5000,
                      effect: 'Peixes assustados', sub: 'O mini dino rugiu: os peixes fugiram assustados!' },
+  perfume:         { label: 'um PERFUME', icon: '🧴', coins: 20, durationMs: 3000,
+                     effect: '+5s no relógio', sub: 'Perfume no ar: +5 segundos no relógio da rodada!' },
   capybara:        { label: 'uma CAPIVARA', icon: '🦫', coins: 30, durationMs: 6000,
                      effect: 'Capivara trazendo lendário', sub: 'Ela pula no rio trazendo um PEIXE LENDÁRIO!' },
   donut:           { label: 'um DONUT', icon: '🍩', coins: 30, durationMs: 10000,
@@ -608,7 +616,9 @@ const GIFT_DEFS = {
                      effect: 'Peixes mais fortes', sub: 'Peixes de bigode: mais fortes e difíceis de capturar!' },
   super_gg:        { label: 'um SUPER GG', icon: '🏹', coins: 100, durationMs: 20000,
                      effect: 'Arco e flecha', sub: 'A vara virou ARCO E FLECHA por 20s: mire e atire nos peixes!' },
-  piranhas:        { label: 'um TUBARÃO', icon: '🦈', coins: 500, durationMs: 15000,
+  coconut_tree:    { label: 'um COQUEIRO', icon: '🌴', coins: 199, durationMs: 30000,
+                     effect: 'Água turva', sub: 'A água ficou TURVA por 30s: difícil enxergar os peixes!' },
+  piranhas:        { label: 'um CORGI', icon: '🐶', coins: 299, durationMs: 15000,
                      effect: 'Piranhas no rio', sub: 'Piranhas misturadas aos peixes por 15s: pescar uma tira 5s!' },
   galaxy:          { label: 'uma GALÁXIA', icon: '🌌', coins: 1000, durationMs: GALAXY_NIGHT_MS,
                      effect: 'Noite escura', sub: 'Noite escura por 10s: só a isca brilha!' },
@@ -678,6 +688,15 @@ function startGiftEffect(item) {
     summonBirds(item.from);
   } else if (item.key === 'mini_dino') {
     summonMiniDino(item.from);
+  } else if (item.key === 'perfume') {
+    // Perfume: +5 segundos no relógio por presente do combo, com aviso.
+    const bonus = PERFUME_TIME_BONUS * item.repeat;
+    game.timeLeft += bonus;
+    addFloater(W / 2, L.waterTop + 54, '🧴 PERFUME! +' + bonus + 's', '#ffd9f2');
+    sparkle(W / 2, L.waterTop + 42, 26, '#ff9ec4');
+    sparkle(game.lure.x, game.lure.y - 18, 16, '#ffe3ae');
+    game.react = { kind: 'feliz', until: now + 1800 };
+    if (navigator.vibrate) navigator.vibrate([40, 40, 80]);
   } else if (item.key === 'capybara') {
     if (!capybara) capybara = { x: -90, y: L.capybaraY, phase: 'swim', t: 0, delivered: false, from: item.from };
   } else if (item.key === 'donut') {
@@ -687,6 +706,15 @@ function startGiftEffect(item) {
     if (game.hooked) game.pullsNeeded += 1; // o fisgado também fica mais forte
     game.react = { kind: 'susto', until: now + 2200 };
     sparkle(game.lure.x, game.lure.y - 20, 18, '#ffe3ae');
+  } else if (item.key === 'coconut_tree') {
+    // Coqueiro: água turva por 30s — névoa sobre o rio e peixes
+    // esmaecidos; a isca é desenhada depois da névoa e continua visível.
+    game.murkyUntil = Math.max(game.murkyUntil, now + def.durationMs);
+    game.react = { kind: 'susto', until: now + 2400 };
+    splash(game.lure.x, game.lure.y, 24, '#b9c98a');
+    sparkle(W / 2, L.waterTop + 70, 18, '#cfe0a0');
+    sfx.splash();
+    if (navigator.vibrate) navigator.vibrate([60, 40, 90]);
   } else if (item.key === 'piranhas') {
     summonPiranhas(item.from);
   } else if (item.key === 'super_gg') {
@@ -787,7 +815,7 @@ function summonManatee(from) {
   if (navigator.vibrate) navigator.vibrate([50, 40, 90]);
 }
 
-// Tubarão: piranhas aparecem misturadas entre os peixes normais por 15s,
+// Corgi: piranhas aparecem misturadas entre os peixes normais por 15s,
 // poucas e reconhecíveis (barriga vermelha e dentes), sem tumultuar.
 function summonPiranhas(from) {
   const now = performance.now();
@@ -1265,6 +1293,9 @@ function update(now) {
   // donut: nível da água desce/sobe suave
   const waterTarget = now < game.waterDropUntil ? 1 : 0;
   game.waterLevel += (waterTarget - game.waterLevel) * Math.min(1, dt * 1.4);
+  // coqueiro: água turva entra e sai suave (30s de névoa no rio)
+  const murkyTarget = now < game.murkyUntil ? 1 : 0;
+  game.murkiness += (murkyTarget - game.murkiness) * Math.min(1, dt * 1.1);
   if (game.lure.ty < effectiveLureMinY()) game.lure.ty = effectiveLureMinY();
   updateGiftEffects(now); // limite de 3 efeitos + fila
   updateChaos(now);       // invasão em bando / contador zerando
@@ -2084,7 +2115,11 @@ function drawFish(fish, now, scaleMul) {
   const depth = clamp((fish.y - L.fishMinY) / Math.max(1, L.fishMaxY - L.fishMinY), 0, 1);
   const s = fish.size * (scaleMul || 1) * (0.82 + depth * 0.3);
   const wig = Math.sin(fish.phase * 2.2) * 0.16;
+  // coqueiro: na água turva o peixe fica esmaecido (a névoa por cima
+  // completa o efeito; a isca é desenhada depois e segue bem visível)
+  const murkAlpha = 1 - game.murkiness * 0.38;
   ctx.save();
+  ctx.globalAlpha = murkAlpha;
   ctx.translate(fish.x, fish.y);
   ctx.scale(fish.dir * s, s);
   ctx.rotate(wig * 0.35);
@@ -2092,7 +2127,7 @@ function drawFish(fish, now, scaleMul) {
   ctx.fillStyle = 'rgba(3,40,44,' + (0.34 - depth * 0.14).toFixed(3) + ')';
   ellipse(2, 17 + depth * 9, 40 + depth * 8, 8 + depth * 3); ctx.fill();
   // véu azulado da água por cima do corpo
-  ctx.globalAlpha = 0.92 - (1 - depth) * 0.13;
+  ctx.globalAlpha = (0.92 - (1 - depth) * 0.13) * murkAlpha;
   if (fish.manatee) { drawManateeBody(fish, now); ctx.restore(); return; }
   // cauda
   ctx.fillStyle = fish.fin;
@@ -2131,13 +2166,13 @@ function drawFish(fish, now, scaleMul) {
   }
   // listras do tucunaré / brilho do dourado
   ctx.fillStyle = fish.stripe;
-  ctx.globalAlpha = fish.type === 'tucunare' ? 0.75 : 0.4;
+  ctx.globalAlpha = (fish.type === 'tucunare' ? 0.75 : 0.4) * murkAlpha;
   for (const sx of [-14, 2, 18]) {
     ctx.beginPath();
     ctx.ellipse(sx, 0, 4.6, 18, 0.16, 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = murkAlpha;
   ctx.fillStyle = 'rgba(255,255,255,.35)';
   ctx.beginPath();
   ctx.ellipse(4, -11, 26, 5.4, -0.08, 0, Math.PI * 2);
@@ -3363,6 +3398,55 @@ function drawRodAndLure(now, hand) {
   }
 }
 
+// Coqueiro (sabotagem): névoa turva esverdeada sobre o rio por 30s.
+// É desenhada DEPOIS dos peixes (que já vêm esmaecidos) e ANTES do
+// pescador/vara/isca, então só os peixes somem na turbidez — a isca
+// continua bem visível pra mirar.
+function drawMurkyWater(now) {
+  const m = game.murkiness;
+  if (m <= 0.01) return;
+  ctx.save();
+  // véu turvo cobrindo o rio, com a borda de cima ondulada na linha da água
+  const veil = ctx.createLinearGradient(0, L.waterTop, 0, H);
+  veil.addColorStop(0, 'rgba(112,124,70,' + (0.34 * m).toFixed(3) + ')');
+  veil.addColorStop(0.45, 'rgba(82,96,58,' + (0.48 * m).toFixed(3) + ')');
+  veil.addColorStop(1, 'rgba(52,70,44,' + (0.60 * m).toFixed(3) + ')');
+  ctx.fillStyle = veil;
+  ctx.beginPath();
+  ctx.moveTo(0, L.waterTop + 6);
+  for (let x = 0; x <= W; x += 18) {
+    ctx.lineTo(x, L.waterTop + 4 + Math.sin(x / 52 + now / 900) * 4);
+  }
+  ctx.lineTo(W, H); ctx.lineTo(0, H);
+  ctx.closePath(); ctx.fill();
+  // nuvens de sedimento derivando devagar (borram o que está atrás)
+  const rnd = seeded(90210);
+  for (let i = 0; i < 26; i++) {
+    const baseX = rnd() * (W + 240) - 120;
+    const y = L.waterTop + 26 + rnd() * Math.max(60, H - L.waterTop - 70);
+    const rx = 54 + rnd() * 92, ry = 13 + rnd() * 22;
+    const drift = ((now / 90) * (0.35 + rnd() * 0.5) + i * 37) % (W + 320);
+    const x = ((baseX + drift) % (W + 320)) - 160;
+    const blob = ctx.createRadialGradient(x, y, 2, x, y, rx);
+    blob.addColorStop(0, 'rgba(146,158,96,' + (0.30 * m).toFixed(3) + ')');
+    blob.addColorStop(1, 'rgba(146,158,96,0)');
+    ctx.fillStyle = blob;
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // pozinhos de sedimento suspensos na água
+  ctx.fillStyle = 'rgba(214,224,170,' + (0.35 * m).toFixed(3) + ')';
+  const rnd2 = seeded(42424);
+  for (let i = 0; i < 70; i++) {
+    const x = (rnd2() * W + now / 140 * (0.4 + rnd2())) % W;
+    const y = L.waterTop + 14 + rnd2() * Math.max(50, H - L.waterTop - 40) +
+      Math.sin(now / 700 + i * 1.7) * 5;
+    ellipse(x, y, 1.4 + rnd2() * 2.2, 1 + rnd2() * 1.4); ctx.fill();
+  }
+  ctx.restore();
+}
+
 // Galáxia (sabotagem): escurece quase a tela toda e só a isca brilha,
 // com halo de luz em volta dela. As estrelas e a faixa da galáxia são
 // redesenhadas por cima da escuridão no céu.
@@ -3530,6 +3614,7 @@ function draw(now) {
   drawCapybara(now);
   drawDonut(now);
   drawMiniDino(now);
+  drawMurkyWater(now); // coqueiro: névoa turva sobre os peixes (isca vem depois)
 
   // peixe voando pro cesto
   for (const f of flyingFish) {

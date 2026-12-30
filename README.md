@@ -132,7 +132,11 @@ Variáveis de ambiente (opcionais):
    notificações).
 4. No TikTok: **+ → LIVE → Mobile gaming**, entre ao vivo, aceite
    compartilhar a tela e volte para o jogo em **tela cheia**.
-5. Toque em **PESCAR!** e jogue com o dedo. Quem assiste vê o rio, os
+5. Toque em **PESCAR!** e jogue com o dedo. O primeiro toque também
+   destrava o som: fisgada, puxadas, peixe no cesto, um som próprio pra
+   cada presente, chuva/vento/nave em loop, contagem final e fanfarra do
+   herói x vilão — tudo gerado no navegador, sem arquivo de áudio. O botão
+   **Som: sim/não** liga e desliga (a escolha fica salva). Quem assiste vê o rio, os
    presentes caindo, macaco no cesto, lontra, furacão, a nave do corgi abduzindo todo mundo, arco e flecha e as
    invasões em bando do Caos do Rio.
 

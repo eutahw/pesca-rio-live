@@ -553,7 +553,21 @@ function giftSound(key) {
 let bannerTimer = null;
 function showBanner(title, sub, ms, img, opts) {
   els.banner.innerHTML = '';
-  if (img) {
+  if (opts && opts.person) {
+    // Foto de perfil de quem mandou, num CÍRCULO grande (pedido do
+    // Tahw), com a figura do presente como selo no canto do círculo.
+    // Sem foto (teste) ou foto que falhar: inicial do nome em círculo
+    // colorido (avatarHTML cuida dos dois casos).
+    const quem = document.createElement('div');
+    quem.className = 'banner-quem';
+    quem.innerHTML = avatarHTML(opts.person, 'banner-avatar');
+    if (img) {
+      const im = document.createElement('img');
+      im.className = 'gift-img banner-gift-badge'; im.src = img; im.alt = ''; im.draggable = false;
+      quem.appendChild(im);
+    }
+    els.banner.appendChild(quem);
+  } else if (img) {
     const im = document.createElement('img');
     im.className = 'gift-img banner-img'; im.src = img; im.alt = ''; im.draggable = false;
     els.banner.appendChild(im);
@@ -1020,7 +1034,8 @@ function applyGift(ev) {
         : (waiting > 1
           ? waiting + ' aguardam na fila e disparam um depois do outro, quando o anterior acabar!'
           : 'Entrou na fila (' + giftQueue.length + 'º) e dispara quando abrir vaga!'),
-      3200, def.img, { awayFromMonkey: key === 'rose' });
+      3200, def.img, { awayFromMonkey: key === 'rose',
+        person: { name: base.from, avatar: base.avatar } });
     sfx.queue();
   }
   renderEffectsPanel();
@@ -1053,7 +1068,8 @@ function startGiftEffect(item) {
   activeEffects.push({ ...item, endsAt: now + def.durationMs });
   rankGift(item); // herói/vilão: pontua na rodada em que o efeito dispara
   showBanner((def.img ? '' : def.icon + ' ') + item.from + ' mandou ' + def.label + '!',
-    def.sub, undefined, def.img, { awayFromMonkey: item.key === 'rose' });
+    def.sub, undefined, def.img, { awayFromMonkey: item.key === 'rose',
+      person: { name: item.from, avatar: item.avatar } });
   giftSound(item.key); // cada presente tem seu som próprio
   addChaos(CHAOS_PER_GIFT); // 3% por presente — cada um do combo enche o seu
   // cara do pescador: ajuda alegra, atrapalha assusta (os casos
@@ -1182,7 +1198,8 @@ function renderEffectsPanel() {
   const lines = activeEffects.map((e) => {
     const def = GIFT_DEFS[e.key];
     const secs = Math.max(0, Math.ceil((e.endsAt - now) / 1000));
-    return '<li>' + giftIconHTML(def) + ' <b>' + def.effect + '</b> · ' + secs + 's</li>';
+    return '<li>' + avatarHTML({ name: e.from, avatar: e.avatar }, 'efeito-avatar') + ' ' +
+      giftIconHTML(def) + ' <b>' + def.effect + '</b> · ' + secs + 's</li>';
   });
   if (now < game.chaosInvasionUntil && game.chaosBeast) {
     lines.push('<li>' + game.chaosBeast.icon + ' <b>INVASÃO DE ' + game.chaosBeast.plural + '</b> · ' +
@@ -1197,10 +1214,15 @@ function renderEffectsPanel() {
     // disparando um depois do outro quando o anterior acabar.
     const grouped = [];
     for (const q of giftQueue) {
-      const g = grouped.find((x) => x.key === q.key);
-      if (g) g.n += 1; else grouped.push({ key: q.key, n: 1 });
+      // Agrupa por presente E por quem mandou, pra fotinha da fila ser
+      // da pessoa certa (combo da mesma pessoa vira ×N num item só).
+      const id = q.key + '|' + (q.uniqueId || q.from || '');
+      const g = grouped.find((x) => x.id === id);
+      if (g) g.n += 1;
+      else grouped.push({ id, key: q.key, from: q.from, avatar: q.avatar, n: 1 });
     }
     html += '<div class="fila">⏳ Na fila: ' + grouped.map((g) =>
+      avatarHTML({ name: g.from, avatar: g.avatar }, 'efeito-avatar') + ' ' +
       giftIconHTML(GIFT_DEFS[g.key]) + ' ' + GIFT_DEFS[g.key].effect +
       (g.n > 1 ? ' ×' + g.n : '')).join(' · ') + '</div>';
   }
@@ -2234,7 +2256,8 @@ function connectWs() {
     } else if (data.type === 'gift') {
       applyGift(data);
     } else if (data.type === 'follow') {
-      showBanner((data.from || 'Alguém') + ' seguiu a live!', 'Bem-vindo à aldeia! Cardume de boas-vindas!', 2800);
+      showBanner((data.from || 'Alguém') + ' seguiu a live!', 'Bem-vindo à aldeia! Cardume de boas-vindas!', 2800,
+        null, { person: { name: data.from || 'Alguém', avatar: safeAvatar(data.avatar) } });
       spawnSchool('lambari', 4, 7);
       sfx.follow();
     } else if (data.type === 'like') {

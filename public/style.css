@@ -418,6 +418,28 @@ body.paisagem #efeitos-ativos { top: 150px; }
 }
 .rank-pos { font-weight: 900; color: #f2c879; font-size: 12px; min-width: 20px; text-align: center; }
 .rank-avatar { width: 28px; height: 28px; font-size: 13px; border: 2px solid rgba(255,227,174,.85); }
+/* Foto de perfil de quem mandou o presente: círculo grande no banner,
+   com a figura do presente como selo no canto; circulozinho no painel
+   de efeitos ativos/fila. */
+.banner-quem {
+  position: relative; width: 80px; height: 80px; margin: 0 auto 5px;
+  animation: banner-img-pulsa .5s cubic-bezier(.2,1.6,.4,1);
+}
+.banner-avatar {
+  width: 80px; height: 80px; font-size: 36px;
+  border: 3px solid #ffe3ae;
+  box-shadow: 0 6px 18px rgba(0,0,0,.5), 0 0 0 2px rgba(122,32,18,.65);
+}
+#banner .banner-gift-badge {
+  position: absolute; right: -16px; bottom: -8px;
+  width: 44px; height: 44px; object-fit: contain;
+  filter: drop-shadow(0 3px 5px rgba(0,0,0,.55));
+}
+.efeito-avatar {
+  width: 20px; height: 20px; font-size: 10px; vertical-align: -5px;
+  border: 1.5px solid rgba(255,227,174,.85);
+  box-shadow: 0 2px 6px rgba(0,0,0,.45);
+}
 .rank-nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
 .rank-pts { font-weight: 900; color: #ffe9bd; white-space: nowrap; }
 .rank-ninguem, .rank-vazio { color: #e8cf9f; font-size: 13.5px; }
@@ -436,6 +458,9 @@ body.paisagem #fim-resumo { margin: 6px 0 8px; font-size: 15px; }
   font-size: clamp(15px, 4.6vw, 22px); padding: 8px 12px;
 }
 #banner.banner-longe-macaco .banner-img { width: 52px; height: 52px; }
+#banner.banner-longe-macaco .banner-quem { width: 58px; height: 58px; margin-bottom: 3px; }
+#banner.banner-longe-macaco .banner-avatar { width: 58px; height: 58px; font-size: 26px; }
+#banner.banner-longe-macaco .banner-gift-badge { width: 34px; height: 34px; right: -12px; bottom: -6px; }
 body.paisagem #banner.banner-longe-macaco {
   top: auto; bottom: 76px; left: 34%; right: auto;
   width: min(42dvw, 380px);

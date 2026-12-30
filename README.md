@@ -96,7 +96,10 @@ do celular.
   termina, o contador volta a zero. Cada invasão traz um
   bicho diferente, nesta ordem: **1ª jacarés 🐊, 2ª onças pintadas 🐆,
   3ª jiboias 🐍**, depois alterna de novo.
-- Pescaria: arraste o dedo para mover a isca, quando fisgar toque em **PUXA!**
+- Pescaria: arraste o dedo para mover a isca; quando fisgar (peixe se
+  debatendo, linha tremendo, exclamação no pescador e som), **toque em
+  qualquer lugar da tela** para puxar — sem botão na tela — ou aperte o
+  **X azul** do controle.
   Peixe de menos pontos pede umas **3 puxadas**; peixe de mais pontos pede
   umas **5 puxadas rápidas**. Rodadas de 2 minutos, recorde salvo no
   celular (`localStorage`).

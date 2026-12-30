@@ -10,7 +10,7 @@ do celular.
 - O servidor (Node.js) serve o jogo e escuta os eventos da live com a
   biblioteca `tiktok-live-connector` — sem login e sem senha, só o `@` da conta.
 - Cada presente vira um efeito, com o nome de quem mandou na tela:
-  - **Rosa** — pétalas viram isca e atraem um cardume pequeno.
+  - **Rosa** — chama um Dourado de 100 pontos nadando rumo à isca.
   - **Coqueiro** — cai coco na água e chama cardume médio.
   - **Ilha** — abre um ponto dourado no rio: peixe raro vale **×5**.
   - **Galáxia** — sabotagem: cai uma **noite escura** de céu estrelado

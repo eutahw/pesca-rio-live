@@ -13,6 +13,7 @@ const els = {
   pontos: $('pontos'), cesto: $('cesto'), tempo: $('tempo'), recorde: $('recorde'),
   statusPonto: $('status-ponto'), statusTexto: $('status-texto'),
   banner: $('banner'), efeitos: $('efeitos-ativos'), puxa: $('puxa'),
+  caos: $('caos'), caosPct: $('caos-pct'), caosBarra: $('caos-preenchimento'), caosLegenda: $('caos-legenda'),
   inicio: $('inicio'), fim: $('fim'), fimTitulo: $('fim-titulo'), fimResumo: $('fim-resumo'),
   inicioStatus: $('inicio-status'), contaInput: $('conta-input'),
   painelTeste: $('painel-teste'), nomeTeste: $('nome-teste'), btnSom: $('btn-som'),
@@ -51,9 +52,7 @@ function computeLayout(landscape, aspect) {
     L.palms = [[492, 486 * k, 0.92, -1], [38, 478 * k, 0.72, 1]];
     L.ambientFish = 7;                   // peixes ambientes no rio
     L.capybaraY = 612 * k;
-    L.monkeyStart = { x: 66, y: 150 * k };
-    L.monkeyFlee = { x: 40, y: 120 * k };
-    L.jaguarY = 438 * k; L.jaguarStopX = 92;
+    L.dinoY = 500 * k;
     L.rodLen = 212;
     L.rightMargin = 96;                  // direita livre p/ botões do TikTok
   } else {
@@ -75,9 +74,7 @@ function computeLayout(landscape, aspect) {
     L.palms = [[W - 52, 288, 0.72, -1], [42, 284, 0.58, 1]];
     L.ambientFish = 11;                  // rio largo: mais peixe visível
     L.capybaraY = 372;
-    L.monkeyStart = { x: 72, y: 84 };
-    L.monkeyFlee = { x: 44, y: 66 };
-    L.jaguarY = 254; L.jaguarStopX = 136;
+    L.dinoY = 292;
     L.rodLen = 246;
     L.rightMargin = 24;
   }
@@ -104,14 +101,14 @@ const game = {
   castAt: 0,             // início da animação de arremesso
   react: null,           // reação do personagem {kind, until}
   biteCooldownUntil: 0,
-  shieldUntil: 0,
-  islandUntil: 0,
-  islandSpot: { x: 300, y: 660 },
   galaxyUntil: 0,
   scareUntil: 0,
-  fishVanishUntil: 0,    // donut: rio sem peixe até aqui
-  fishReturnNextAt: 0,   // donut: próximo peixe a voltar
-  fishReturnRemaining: 0,// donut: quantos ainda faltam voltar
+  strongUntil: 0,        // chapéu e bigode: peixes mais fortes
+  invertUntil: 0,        // controle de videogame: controles invertidos
+  waterDropUntil: 0,     // donut: nível da água cai pela metade
+  waterLevel: 0,         // 0 normal .. 1 água pela metade (animado)
+  chaos: 0,              // medidor do Caos do Rio 0..100
+  chaosInvasionUntil: 0, // invasão de jacarés ativa até aqui
   night: 0,              // 0 dia .. 1 noite da galáxia
   rodBend: 0,
   lastCatchAt: 0
@@ -131,12 +128,12 @@ let fishes = [];
 let particles = [];
 let floaters = [];   // textos flutuantes (+40)
 let petals = [];
-let coconuts = [];
 let flyingFish = []; // peixe voando pro cesto
-let monkey = null;
-let jaguar = null; // onça-pintada do chapéu de bigode
+let birds = [];      // pássaros das mãos fazendo coração
+let miniDino = null; // mini dino que espanta os peixes
 let capybara = null;
 let donutAnim = null; // donut gigante caindo / boiando no rio
+let gators = [];     // jacarés da invasão do Caos do Rio
 let ripples = [];
 
 const FISH_TYPES = {
@@ -144,25 +141,34 @@ const FISH_TYPES = {
   piau:     { name: 'Piau',     points: 20,  size: 0.85, pulls: 1, body: '#9db8a4', belly: '#e8eed2', fin: '#6d8f6a', stripe: '#49684e' },
   tucunare: { name: 'Tucunaré', points: 40,  size: 1.15, pulls: 2, body: '#7fae56', belly: '#e9e3a8', fin: '#c96a2e', stripe: '#33512e' },
   dourado:  { name: 'Dourado',  points: 100, size: 1.05, pulls: 3, body: '#f2b63c', belly: '#ffe9a8', fin: '#d97c1e', stripe: '#b35c12' },
-  raro:     { name: 'Peixe Raro', points: 60, size: 1.0, pulls: 2, body: '#37b8a6', belly: '#c9f2e4', fin: '#f2c879', stripe: '#14665a' }
+  raro:     { name: 'Peixe Raro', points: 60, size: 1.0, pulls: 2, body: '#37b8a6', belly: '#c9f2e4', fin: '#f2c879', stripe: '#14665a' },
+  lendario: { name: 'Peixe Lendário', points: 250, size: 1.32, pulls: 4, body: '#b678e8', belly: '#f3d9ff', fin: '#ffd98a', stripe: '#6b2ea6' }
 };
 
+// Donut: com a água pela metade, os peixes só nadam na metade de baixo.
+function waterDropPx() {
+  return game.waterLevel * Math.max(0, (L.fishMaxY - L.fishMinY) / 2);
+}
+function effectiveFishMinY() { return L.fishMinY + waterDropPx(); }
+function effectiveFishClampMinY() { return L.fishClampMinY + waterDropPx(); }
+function effectiveLureMinY() { return L.lureBounds.y1 + waterDropPx(); }
+function ambientTarget() {
+  return performance.now() < game.waterDropUntil
+    ? Math.ceil(L.ambientFish / 2) : L.ambientFish;
+}
 function spawnFish(type, opts) {
   opts = opts || {};
-  // Donut no rio: nenhum peixe novo entra enquanto eles estão sumidos
-  // (só os que voltam aos poucos, marcados com allowReturn).
-  if (!opts.allowReturn && performance.now() < game.fishVanishUntil) return null;
   const t = FISH_TYPES[type] || FISH_TYPES.lambari;
   const fromLeft = opts.fromLeft !== undefined ? opts.fromLeft : Math.random() < 0.5;
   const fish = {
     type, ...t,
     x: opts.x !== undefined ? opts.x : (fromLeft ? -50 : W + 50),
-    y: opts.y !== undefined ? opts.y : rand(L.fishMinY, L.fishMaxY),
+    y: opts.y !== undefined ? opts.y : rand(effectiveFishMinY(), L.fishMaxY),
     dir: fromLeft ? 1 : -1,
     speed: opts.speed || rand(36, 68) * (type === 'lambari' ? 1.3 : 1),
     phase: rand(0, Math.PI * 2),
     attracted: opts.attracted || 0, // segundos nadando rumo à isca
-    golden: type === 'dourado'
+    golden: type === 'dourado' || type === 'lendario'
   };
   fishes.push(fish);
   return fish;
@@ -201,13 +207,10 @@ function remapEntities(oldW, oldH) {
   game.lure.ty = clamp(game.lure.ty, L.lureBounds.y1, L.lureBounds.y2);
   game.lure.x = clamp(game.lure.x, L.lureBounds.x1, L.lureBounds.x2);
   game.lure.y = clamp(game.lure.y, L.lureBounds.y1, L.lureBounds.y2);
-  move(game.islandSpot);
-  for (const list of [particles, floaters, petals, ripples, flyingFish]) {
+  for (const list of [particles, floaters, petals, ripples, flyingFish, birds, gators]) {
     for (const o of list) move(o);
   }
-  for (const c of coconuts) { move(c); move(c, 'tx', 'ty'); }
-  if (monkey) move(monkey);
-  if (jaguar) { jaguar.x *= sx; jaguar.y = L.jaguarY; }
+  if (miniDino) { miniDino.x *= sx; miniDino.y = L.dinoY; }
   if (capybara) { capybara.x *= sx; capybara.y = L.capybaraY; }
   if (donutAnim) { move(donutAnim); donutAnim.ty *= sy; }
 }
@@ -227,10 +230,10 @@ function fitCanvas() {
   document.body.classList.toggle('paisagem', landscape);
   if (W !== oldW || H !== oldH) remapEntities(oldW, oldH);
   if (landscape && !wasLand) {
-    // rio largo pede mais peixe na água (sem ressuscitar peixe do donut)
+    // rio largo pede mais peixe na água
     const ambient = fishes.filter((f) => !f.golden && f.type !== 'raro').length;
-    if (performance.now() >= game.fishVanishUntil && game.fishReturnRemaining === 0) {
-      for (let i = ambient; i < L.ambientFish; i++) {
+    {
+      for (let i = ambient; i < ambientTarget(); i++) {
         const f = spawnFish(['lambari', 'lambari', 'piau', 'piau', 'tucunare'][i % 5]);
         if (f) f.x = rand(40, W - 40);
       }
@@ -265,9 +268,9 @@ const sfx = {
   catch: () => { beep(523, 0.14, 'triangle', 0.09); setTimeout(() => beep(784, 0.2, 'triangle', 0.09), 110); },
   splash: () => beep(300, 0.25, 'sine', 0.06, 90),
   gift: () => { beep(659, 0.16, 'triangle', 0.08); setTimeout(() => beep(988, 0.22, 'triangle', 0.08), 130); },
-  monkey: () => beep(700, 0.3, 'sawtooth', 0.045, 380),
-  jaguar: () => { beep(180, 0.42, 'sawtooth', 0.07, 82); setTimeout(() => beep(130, 0.34, 'sawtooth', 0.06, 70), 150); },
-  jaguarEat: () => { beep(240, 0.16, 'square', 0.05, 120); setTimeout(() => beep(190, 0.18, 'square', 0.05, 95), 150); },
+  bird: () => { beep(1560, 0.1, 'sine', 0.05, 1900); setTimeout(() => beep(1900, 0.12, 'sine', 0.045, 1500), 110); },
+  dino: () => beep(160, 0.5, 'sawtooth', 0.08, 70),
+  gator: () => { beep(110, 0.6, 'sawtooth', 0.09, 55); setTimeout(() => beep(90, 0.5, 'sawtooth', 0.08, 48), 220); },
   donutFall: () => beep(1200, 0.75, 'sine', 0.055, 180),
   donutSplash: () => { beep(220, 0.45, 'sine', 0.1, 60); setTimeout(() => beep(520, 0.22, 'triangle', 0.07, 240), 90); },
   galaxy: () => { beep(880, 0.55, 'sine', 0.055, 220); setTimeout(() => beep(1320, 0.7, 'triangle', 0.04, 330), 160); },
@@ -329,15 +332,20 @@ function startRound() {
   game.basketFish = [];
   game.timeLeft = ROUND_SECONDS;
   game.hooked = null;
-  game.shieldUntil = 0;
-  game.islandUntil = 0;
   game.galaxyUntil = 0;
   game.night = 0;
   game.scareUntil = 0;
-  game.fishVanishUntil = 0;
-  game.fishReturnRemaining = 0;
-  monkey = null;
-  jaguar = null;
+  game.strongUntil = 0;
+  game.invertUntil = 0;
+  game.waterDropUntil = 0;
+  game.waterLevel = 0;
+  game.chaos = 0;
+  game.chaosInvasionUntil = 0;
+  activeEffects = [];
+  giftQueue = [];
+  birds = [];
+  gators = [];
+  miniDino = null;
   capybara = null;
   donutAnim = null;
   els.inicio.classList.add('escondido');
@@ -372,26 +380,21 @@ function updateHud() {
   els.cesto.textContent = game.basket;
   els.tempo.textContent = fmtTime(game.timeLeft);
   els.recorde.textContent = Math.max(game.record.score, game.score);
-  const now = performance.now();
-  const chips = [];
-  if (now < game.galaxyUntil) chips.push('Noite da galáxia ' + Math.ceil((game.galaxyUntil - now) / 1000) + 's');
-  if (now < game.shieldUntil) chips.push('Cesto protegido ' + Math.ceil((game.shieldUntil - now) / 1000) + 's');
-  if (now < game.islandUntil) chips.push('Ponto dourado ×5 ' + Math.ceil((game.islandUntil - now) / 1000) + 's');
-  if (now < game.fishVanishUntil) chips.push('Peixes sumiram! ' + Math.ceil((game.fishVanishUntil - now) / 1000) + 's');
-  else if (game.fishReturnRemaining > 0) chips.push('Peixes voltando...');
-  const chipsHtml = chips.map((c) => '<span class="efeito-chip">' + c + '</span>').join('');
-  if (chipsHtml !== updateHud._chips) { updateHud._chips = chipsHtml; els.efeitos.innerHTML = chipsHtml; }
+  renderEffectsPanel();
+  renderChaos();
 }
 
 // ------------------------------------------------------------------ pesca
 function bite(fish) {
+  const strong = performance.now() < game.strongUntil;
   game.hooked = fish;
-  game.pullsNeeded = fish.pulls;
+  // Chapéu e Bigode: peixe mais forte pede uma puxada a mais.
+  game.pullsNeeded = fish.pulls + (strong ? 1 : 0);
   game.pullsDone = 0;
   game.tension = 18;
   game.struggleAt = performance.now() + rand(700, 1300);
   // Janela curta: peixe grande não espera. Demorou, escapou.
-  game.escapeAt = performance.now() + (fish.pulls >= 3 ? 3600 : fish.pulls === 2 ? 3200 : 2800);
+  game.escapeAt = performance.now() + (fish.pulls >= 3 ? 3600 : fish.pulls === 2 ? 3200 : 2800) * (strong ? 0.72 : 1);
   els.puxa.classList.remove('escondido');
   els.puxa.textContent = 'PUXA!';
   splash(game.lure.x, game.lure.y, 18);
@@ -404,7 +407,7 @@ function pull() {
   const fish = game.hooked;
   // Puxar com força demais estica a linha: se a tensão estourar, arrebenta.
   // O truque é puxar, esperar a tensão baixar um pouco e puxar de novo.
-  game.tension += 24 + fish.size * 10;
+  game.tension += (24 + fish.size * 10) * (performance.now() < game.strongUntil ? 1.45 : 1);
   game.rodBend = 1;
   splash(game.lure.x, game.lure.y, 10);
   beep(420 + game.pullsDone * 160, 0.12, 'triangle', 0.08, 700);
@@ -423,9 +426,7 @@ function pull() {
 }
 function catchFish(fish) {
   const now = performance.now();
-  const inIsland = now < game.islandUntil &&
-    dist(fish.x, fish.y, game.islandSpot.x, game.islandSpot.y) < 95;
-  const points = fish.points * (inIsland ? 5 : 1);
+  const points = fish.points;
   game.score += points;
   game.basket += 1;
   game.basketFish.push(points);
@@ -439,8 +440,8 @@ function catchFish(fish) {
   game.biteCooldownUntil = now + 700;
   els.puxa.classList.add('escondido');
   addFloater(game.lure.x, game.lure.y - 46,
-    '+' + points + (inIsland ? ' ×5!' : '') + ' ' + fish.name,
-    fish.golden || inIsland ? '#ffd98a' : '#eafff2');
+    '+' + points + ' ' + fish.name,
+    fish.golden ? '#ffd98a' : '#eafff2');
   sparkle(game.lure.x, game.lure.y - 10, fish.golden ? 30 : 14);
   sfx.catch();
   if (navigator.vibrate) navigator.vibrate([40, 40, 80]);
@@ -462,250 +463,335 @@ function escapeFish(snapped) {
 els.puxa.addEventListener('pointerdown', (e) => { e.preventDefault(); pull(); });
 
 // ------------------------------------------------------------------ presentes
-const GIFT_LABEL = {
-  rose: 'uma ROSA', palm: 'um COQUEIRO', island: 'uma ILHA', galaxy: 'uma GALÁXIA',
-  heart: 'um CORAÇÃO', capybara: 'uma CAPIVARA', donut: 'um DONUT', boy: 'um MENINO',
-  mustache: 'um CHAPÉU DE BIGODE', other: 'um presente'
+// Sistema oficial de presentes (definido pelo Tahw):
+//   🌹 Rosa 1 ajuda · ✨ GG 1 ajuda · 🦫 Capivara 30 ajuda
+//   🫰 Mãos coração 5 · 🦖 Mini Dino 10 · 🍩 Donut 30 ·
+//   🎩 Chapéu e Bigode 99 · 🎮 Controle 100 · 🌌 Galáxia 1.000 atrapalham
+// LIMITE OBRIGATÓRIO: no máximo 3 efeitos ativos ao mesmo tempo. Se
+// chegar outro presente com 3 ativos, ele aguarda na FILA (visível na
+// tela) e dispara quando abrir vaga.
+// CAOS DO RIO: cada presente enche o medidor (valores em GIFT_DEFS);
+// a 100% vem a INVASÃO DE JACARÉS por 10s e depois o contador zera.
+const MAX_ACTIVE_EFFECTS = 3;
+const CHAOS_INVASION_MS = 10000;
+const GIFT_DEFS = {
+  rose:            { label: 'uma ROSA', icon: '🌹', coins: 1, chaos: 2, durationMs: 8000,
+                     effect: 'Peixes atraídos pra isca', sub: 'Os peixes vêm nadando pra perto da isca!' },
+  gg:              { label: 'um GG', icon: '✨', coins: 1, chaos: 2, durationMs: 3000,
+                     effect: 'Peixe extra no cesto', sub: 'Um peixe extra caiu direto no cesto!' },
+  heart_hands:     { label: 'MÃOS FAZENDO CORAÇÃO', icon: '🫰', coins: 5, chaos: 8, durationMs: 4000,
+                     effect: 'Pássaros comendo do cesto', sub: 'Pássaros invadiram e comem peixes do cesto por 4s!' },
+  mini_dino:       { label: 'um MINI DINO', icon: '🦖', coins: 10, chaos: 10, durationMs: 5000,
+                     effect: 'Peixes assustados', sub: 'O mini dino rugiu: os peixes fugiram assustados!' },
+  capybara:        { label: 'uma CAPIVARA', icon: '🦫', coins: 30, chaos: 5, durationMs: 6000,
+                     effect: 'Capivara trazendo lendário', sub: 'Ela pula no rio trazendo um PEIXE LENDÁRIO!' },
+  donut:           { label: 'um DONUT', icon: '🍩', coins: 30, chaos: 12, durationMs: 10000,
+                     effect: 'Água pela metade', sub: 'A água caiu pela metade: menos peixes por 10s!' },
+  mustache:        { label: 'um CHAPÉU E BIGODE', icon: '🎩', coins: 99, chaos: 20, durationMs: 15000,
+                     effect: 'Peixes mais fortes', sub: 'Peixes de bigode: mais fortes e difíceis de capturar!' },
+  game_controller: { label: 'um CONTROLE DE VIDEOGAME', icon: '🎮', coins: 100, chaos: 18, durationMs: 12000,
+                     effect: 'Controles invertidos', sub: 'Controles invertidos! Esquerda vira direita!' },
+  galaxy:          { label: 'uma GALÁXIA', icon: '🌌', coins: 1000, chaos: 35, durationMs: GALAXY_NIGHT_MS,
+                     effect: 'Noite escura', sub: 'Noite escura por 10s: só a isca brilha!' },
+  other:           { label: 'um presente', icon: '🎁', coins: 1, chaos: 3, durationMs: 5000,
+                     effect: 'Peixes chegando', sub: 'O rio agradece: peixes chegando!' }
 };
-const GIFT_ICON = {
-  rose: '🌹', palm: '🌴', island: '🏝️', heart: '❤️', capybara: '🦫',
-  boy: '👦', mustache: '🎩', donut: '🍩', galaxy: '🌌', other: '🎁'
-};
-function applyGift(ev) {
-  const now = performance.now();
-  const key = ev.giftKey || 'other';
-  const from = ev.from || 'Alguém';
-  const repeat = Math.max(1, ev.repeatCount || 1);
-  showBanner((GIFT_ICON[key] || '🎁') + ' ' + from + ' mandou ' + (GIFT_LABEL[key] || 'um presente') + (repeat > 1 ? ' ×' + repeat : '') + '!',
-    giftSubtitle(key));
-  sfx.gift();
+let activeEffects = []; // {key, from, repeat, endsAt}
+let giftQueue = [];     // presentes aguardando vaga (máx. 3 ativos)
+const BASKET_POS = L.basket; // posição do cesto conforme a orientação
 
-  if (key === 'rose') {
+function applyGift(ev) {
+  const key = GIFT_DEFS[ev.giftKey] ? ev.giftKey : 'other';
+  const item = {
+    key,
+    from: ev.from || 'Alguém',
+    repeat: Math.max(1, ev.repeatCount || 1)
+  };
+  if (activeEffects.length >= MAX_ACTIVE_EFFECTS) {
+    giftQueue.push(item);
+    const def = GIFT_DEFS[key];
+    showBanner(def.icon + ' ' + item.from + ' mandou ' + def.label + '!',
+      'Já tem 3 efeitos ativos: entrou na fila (' + giftQueue.length + 'º) e dispara quando abrir vaga!', 3200);
+    sfx.gift();
+    renderEffectsPanel();
+    return;
+  }
+  startGiftEffect(item);
+}
+
+function startGiftEffect(item) {
+  const now = performance.now();
+  const def = GIFT_DEFS[item.key];
+  activeEffects.push({ ...item, endsAt: now + def.durationMs });
+  showBanner(def.icon + ' ' + item.from + ' mandou ' + def.label +
+    (item.repeat > 1 ? ' ×' + item.repeat : '') + '!', def.sub);
+  sfx.gift();
+  addChaos(def.chaos * Math.min(item.repeat, 5));
+
+  if (item.key === 'rose') {
     for (let i = 0; i < 24; i++) {
       petals.push({ x: rand(20, W - 60), y: rand(-160, -10), vy: rand(38, 78), sway: rand(0, 6.28), r: rand(5, 9) });
     }
-    // Rosa: chama um Dourado (100 pontos) nadando rumo à isca.
-    const golden = spawnFish('dourado', { attracted: 14, allowReturn: true });
-    if (golden) {
-      golden.x = clamp(game.lure.x + (Math.random() < 0.5 ? -260 : 260), 30, W - 30);
-      golden.y = clamp(game.lure.y + rand(-40, 60), L.fishClampMinY + 5, L.fishClampMaxY - 8);
-      golden.dir = golden.x < game.lure.x ? 1 : -1;
-      sparkle(golden.x, golden.y, 26, '#ffd98a');
+    // Rosa: atrai os peixes do rio pra perto do pescador/isca.
+    for (const fish of fishes) {
+      if (game.hooked !== fish) fish.attracted = Math.max(fish.attracted, 8);
     }
-  } else if (key === 'palm') {
-    // Coqueiro é sabotagem: o coco cai perto da isca e, no splash,
-    // espanta só os peixes que estiverem perto dela.
-    coconuts.push({ x: L.palms[0][0] - 24, y: L.palms[0][1] - 150 * L.palms[0][2], tx: clamp(game.lure.x + rand(-50, 50), L.lureBounds.x1, L.lureBounds.x2), ty: clamp(game.lure.y + rand(-20, 40), L.fishMinY, L.fishMaxY), t: 0, scare: true });
-  } else if (key === 'island') {
-    // Ilha é presente caro: sabotagem grande — a maré varre o rio e
-    // todos os peixes somem por 8s, voltando aos poucos.
-    islandWave(from);
-  } else if (key === 'galaxy') {
-    // Sabotagem: cai uma noite escura de galáxia por 10s e só a isca
-    // brilha (halo de luz), dificultando enxergar os peixes.
+    spawnSchool('lambari', 3, 8);
+    sparkle(game.lure.x, game.lure.y, 22, '#ff9ec4');
+  } else if (item.key === 'gg') {
+    // GG: peixe extra direto no cesto, com os pontos dele.
+    const count = Math.min(item.repeat, 5);
+    for (let i = 0; i < count; i++) {
+      const type = ['lambari', 'piau', 'piau', 'tucunare'][Math.floor(Math.random() * 4)];
+      addFishToBasket(type, 'GG!');
+    }
+  } else if (item.key === 'heart_hands') {
+    summonBirds(item.from);
+  } else if (item.key === 'mini_dino') {
+    summonMiniDino(item.from);
+  } else if (item.key === 'capybara') {
+    if (!capybara) capybara = { x: -90, y: L.capybaraY, phase: 'swim', t: 0, delivered: false, from: item.from };
+  } else if (item.key === 'donut') {
+    summonDonut(item.from, item.repeat);
+  } else if (item.key === 'mustache') {
+    game.strongUntil = Math.max(game.strongUntil, now + def.durationMs);
+    if (game.hooked) game.pullsNeeded += 1; // o fisgado também fica mais forte
+    game.react = { kind: 'susto', until: now + 2200 };
+    sparkle(game.lure.x, game.lure.y - 20, 18, '#ffe3ae');
+  } else if (item.key === 'game_controller') {
+    game.invertUntil = Math.max(game.invertUntil, now + def.durationMs);
+    game.react = { kind: 'susto', until: now + 2200 };
+    sparkle(L.fisherman.x + 40, L.fisherman.feetY - 130, 20, '#8ec9ff');
+  } else if (item.key === 'galaxy') {
     game.galaxyUntil = Math.max(game.galaxyUntil, now + GALAXY_NIGHT_MS);
     sparkle(W / 2 - 40, H * 0.24, 28, '#cfc4ff');
-    game.react = { kind: 'macaco', until: now + 2400 }; // cara de susto
+    game.react = { kind: 'susto', until: now + 2400 };
     sfx.galaxy();
-  } else if (key === 'heart') {
-    game.shieldUntil = now + 30000;
-    sparkle(BASKET_POS.x, BASKET_POS.y - 16, 26, '#ff9db0');
-  } else if (key === 'capybara') {
-    if (!capybara) capybara = { x: -90, y: L.capybaraY, phase: 'swim', t: 0 };
-    game.scareUntil = Math.max(game.scareUntil, now + 3000);
-  } else if (key === 'donut') {
-    summonDonut(from, repeat);
-  } else if (key === 'boy') {
-    summonMonkey(from);
-  } else if (key === 'mustache') {
-    summonJaguar(from);
   } else {
     spawnSchool('lambari', 3, 7);
     sparkle(game.lure.x, game.lure.y, 20);
   }
   updateHud();
 }
-function giftSubtitle(key) {
-  return {
-    rose: 'A rosa chamou um DOURADO de 100 pontos!',
-    palm: 'Coco caiu perto da isca: os peixes fugiram!',
-    island: 'A maré da ilha varreu o rio: os peixes sumiram por 8s!',
-    galaxy: 'Noite escura por 10s: só a isca brilha!',
-    heart: 'Cesto protegido por 30s!',
-    capybara: 'Ela pula no rio... e atrai peixão!',
-    donut: 'Donut gigante no rio: cardume faminto vindo pra isca!',
-    boy: 'O macaco desceu da árvore pra roubar 2 peixes!',
-    mustache: 'A onça-pintada vem comer TODOS os peixes do cesto!',
-    other: 'O rio agradece: peixes chegando!'
-  }[key] || '';
-}
 
-// ------------------------------------------------------------------ macaco
-const BASKET_POS = L.basket; // posição do cesto conforme a orientação
-function summonMonkey(from) {
-  if (monkey) return; // um ladrão por vez
-  monkey = {
-    x: L.monkeyStart.x, y: L.monkeyStart.y, phase: 'swing', t: 0,
-    stolen: 0, stolenPoints: 0, stolenFish: [], from: from || '', scared: false
-  };
-  game.react = { kind: 'macaco', until: performance.now() + 3200 };
-  sfx.monkey();
-}
-function scareMonkey() {
-  if (!monkey || monkey.phase === 'flee') return;
-  monkey.scared = true;
-  if (monkey.stolen > 0) {
-    const recovered = Math.ceil(monkey.stolen / 2);
-    // Devolve os peixes recuperados com o valor exato de cada um.
-    const recoveredFish = monkey.stolenFish.splice(0, recovered);
-    const pointsBack = recoveredFish.reduce((sum, p) => sum + p, 0);
-    game.basketFish.push(...recoveredFish);
-    game.basket += recovered;
-    game.score += pointsBack;
-    addFloater(BASKET_POS.x, BASKET_POS.y - 92, '+' + pointsBack + ' pontos!', '#a8f0c0');
-    showBanner('Você espantou o macaco!',
-      'Recuperou ' + recovered + (recovered === 1 ? ' peixe' : ' peixes') +
-      ' do cesto: +' + pointsBack + ' pontos!', 2800);
-    monkey.stolen -= recovered;
-    monkey.stolenPoints -= pointsBack;
-  } else {
-    showBanner('Você espantou o macaco!', 'Ele fugiu sem pegar nada!', 2600);
-  }
-  monkey.phase = 'flee';
-  monkey.t = 0;
-  sfx.monkey();
+// Peixe que entra direto no cesto (GG e lendário da capivara), guardando
+// o valor exato pra desconto futuro fechar a conta.
+function addFishToBasket(type, floaterText) {
+  const t = FISH_TYPES[type] || FISH_TYPES.lambari;
+  game.score += t.points;
+  game.basket += 1;
+  game.basketFish.push(t.points);
+  flyingFish.push({
+    fish: { type, ...t, x: game.lure.x, y: game.lure.y, dir: 1, phase: 0, golden: type === 'lendario' },
+    x: game.lure.x, y: game.lure.y, t: 0
+  });
+  addFloater(BASKET_POS.x, BASKET_POS.y - 92,
+    '+' + t.points + ' ' + (floaterText || t.name), type === 'lendario' ? '#e9c6ff' : '#a8f0c0');
+  sparkle(BASKET_POS.x, BASKET_POS.y - 30, type === 'lendario' ? 36 : 16,
+    type === 'lendario' ? '#d9a7ff' : '#ffd98a');
   updateHud();
 }
-function updateMonkey(dt) {
-  if (!monkey) return;
-  monkey.t += dt;
+
+// Expira efeitos, abre vaga e dispara o próximo da fila.
+function updateGiftEffects(now) {
+  let changed = false;
+  for (let i = activeEffects.length - 1; i >= 0; i--) {
+    if (now >= activeEffects[i].endsAt) { activeEffects.splice(i, 1); changed = true; }
+  }
+  while (activeEffects.length < MAX_ACTIVE_EFFECTS && giftQueue.length > 0) {
+    startGiftEffect(giftQueue.shift());
+    changed = true;
+  }
+  if (changed) renderEffectsPanel();
+}
+
+function renderEffectsPanel() {
+  if (!els.efeitos) return;
   const now = performance.now();
-  if (monkey.phase === 'swing') {
-    const k = Math.min(1, monkey.t / 1.5);
-    const ease = 1 - Math.pow(1 - k, 2);
-    monkey.x = L.monkeyStart.x + (BASKET_POS.x - L.monkeyStart.x) * ease;
-    monkey.y = L.monkeyStart.y + (BASKET_POS.y - 66 - L.monkeyStart.y) * ease + Math.sin(k * Math.PI) * -36;
-    if (k >= 1) {
-      if (now < game.shieldUntil) {
-        showBanner('O coração protegeu o cesto!', 'O macaco bateu no escudo e fugiu!', 3000);
-        sparkle(BASKET_POS.x, BASKET_POS.y - 30, 30, '#ff9db0');
-        monkey.phase = 'flee'; monkey.t = 0;
-      } else {
-        monkey.phase = 'grab'; monkey.t = 0;
-      }
-    }
-  } else if (monkey.phase === 'grab') {
-    monkey.y = BASKET_POS.y - 66 + Math.sin(monkey.t * 22) * 3;
-    if (monkey.t > 0.85) {
-      const steal = Math.min(game.basket, 2);
-      if (steal > 0 && game.playing) {
-        // Rouba os peixes do topo do cesto (os últimos pescados) e desconta
-        // exatamente o valor deles da pontuação principal.
-        monkey.stolenFish = game.basketFish.splice(-steal);
-        monkey.stolen = steal;
-        monkey.stolenPoints = monkey.stolenFish.reduce((sum, p) => sum + p, 0);
-        game.basket -= steal;
-        game.score -= monkey.stolenPoints;
-        addFloater(BASKET_POS.x, BASKET_POS.y - 92,
-          '-' + monkey.stolenPoints + ' pontos!', '#ffb59a');
-        showBanner('O macaco roubou ' + steal + (steal === 1 ? ' peixe' : ' peixes') + '!',
-          '-' + monkey.stolenPoints + ' pontos! Toque nele pra espantar e recuperar!', 3200);
-      } else {
-        showBanner('O macaco não achou peixe!', 'Cesto vazio, ele foi embora de mãos abanando.', 2800);
-      }
-      monkey.phase = 'flee'; monkey.t = 0;
-      updateHud();
-    }
-  } else if (monkey.phase === 'flee') {
-    const k = Math.min(1, monkey.t / 1.3);
-    monkey.x = monkey.x + (L.monkeyFlee.x - monkey.x) * dt * 3.2;
-    monkey.y = monkey.y + (L.monkeyFlee.y - monkey.y) * dt * 3.2;
-    if (k >= 1 || monkey.y < L.monkeyFlee.y + 10) monkey = null;
+  const lines = activeEffects.map((e) => {
+    const def = GIFT_DEFS[e.key];
+    const secs = Math.max(0, Math.ceil((e.endsAt - now) / 1000));
+    return '<li>' + def.icon + ' <b>' + def.effect + '</b> · ' + secs + 's</li>';
+  });
+  if (now < game.chaosInvasionUntil) {
+    lines.push('<li>🐊 <b>INVASÃO DE JACARÉS</b> · ' +
+      Math.ceil((game.chaosInvasionUntil - now) / 1000) + 's</li>');
+  }
+  let html = '<div class="efeitos-titulo"><span>EFEITOS ATIVOS NA PESCARIA</span><span>' +
+    activeEffects.length + '/' + MAX_ACTIVE_EFFECTS + ' efeitos ativos</span></div>';
+  html += lines.length ? '<ul>' + lines.join('') + '</ul>'
+    : '<ul><li>Nenhum efeito agora — manda um presente!</li></ul>';
+  if (giftQueue.length > 0) {
+    html += '<div class="fila">⏳ Na fila: ' + giftQueue.map((q) =>
+      GIFT_DEFS[q.key].icon + ' ' + GIFT_DEFS[q.key].effect).join(' · ') + '</div>';
+  }
+  if (html !== renderEffectsPanel._html) {
+    renderEffectsPanel._html = html;
+    els.efeitos.innerHTML = html;
   }
 }
 
-// ------------------------------------------------------------------ onça
-// Chapéu de Bigode: uma onça-pintada entra correndo pela margem, come
-// TODOS os peixes do cesto e sai correndo. O coração ainda protege o cesto.
-function summonJaguar(from) {
-  if (jaguar) {
-    jaguar.queue.push(from || '');
-    return;
-  }
-  jaguar = {
-    x: -125, y: L.jaguarY, phase: 'approach', t: 0,
-    from: from || '', queue: [], ate: 0, atePoints: 0, decided: false
-  };
-  game.react = { kind: 'macaco', until: performance.now() + 3600 }; // cara de susto
-  sfx.jaguar();
-}
-function jaguarEatBasket() {
-  if (!jaguar || jaguar.decided) return;
-  jaguar.decided = true;
+// ------------------------------------------------------------------ caos do rio
+function addChaos(amount) {
   const now = performance.now();
-  if (now < game.shieldUntil) {
-    showBanner('O coração protegeu o cesto!', 'A onça bateu no escudo e saiu correndo!', 3200);
-    sparkle(BASKET_POS.x, BASKET_POS.y - 34, 34, '#ff9db0');
-    sfx.jaguar();
-  } else if (game.playing && game.basket > 0) {
-    jaguar.ate = game.basket;
-    // Desconta da pontuação principal exatamente o valor dos peixes comidos.
-    jaguar.atePoints = game.basketFish.reduce((sum, p) => sum + p, 0);
-    game.basketFish = [];
-    game.basket = 0;
-    game.score -= jaguar.atePoints;
-    addFloater(BASKET_POS.x, BASKET_POS.y - 92,
-      '-' + jaguar.atePoints + ' pontos!', '#ffb59a');
-    showBanner('A onça comeu TODOS os peixes!',
-      (jaguar.from ? jaguar.from + ' chamou a onça. ' : '') +
-      '-' + jaguar.atePoints + ' pontos! Ela limpou o cesto e saiu correndo!', 3600);
-    sfx.jaguarEat();
-    if (navigator.vibrate) navigator.vibrate([80, 40, 120]);
-  } else {
-    showBanner('A onça não achou peixe!', 'Cesto vazio: ela farejou e saiu correndo.', 3000);
-    sfx.jaguar();
-  }
-  updateHud();
+  if (now < game.chaosInvasionUntil) return; // durante a invasão não acumula
+  game.chaos = clamp(game.chaos + amount, 0, 100);
+  if (game.chaos >= 100) startChaosInvasion();
+  renderChaos();
 }
-function updateJaguar(dt) {
-  if (!jaguar) return;
-  jaguar.t += dt;
-  if (jaguar.phase === 'approach') {
-    jaguar.x += 345 * dt;
-    if (Math.random() < dt * 18) {
-      particles.push({
-        x: jaguar.x - 58 + rand(-12, 18), y: jaguar.y + 64,
-        vx: rand(-75, -28), vy: rand(-42, -8), g: 95,
-        life: rand(0.35, 0.65), born: performance.now(),
-        r: rand(2.2, 4.6), color: '#d9bd8a'
-      });
+function startChaosInvasion() {
+  const now = performance.now();
+  game.chaos = 100;
+  game.chaosInvasionUntil = now + CHAOS_INVASION_MS;
+  game.scareUntil = Math.max(game.scareUntil, game.chaosInvasionUntil);
+  gators = [];
+  const count = L.land ? 7 : 5;
+  for (let i = 0; i < count; i++) {
+    const fromLeft = i % 2 === 0;
+    gators.push({
+      x: fromLeft ? -90 - i * 46 : W + 90 + i * 46,
+      y: rand(effectiveFishMinY() + 24, L.fishMaxY - 16),
+      dir: fromLeft ? 1 : -1,
+      speed: rand(52, 92),
+      phase: rand(0, Math.PI * 2),
+      size: rand(0.85, 1.25)
+    });
+  }
+  for (const fish of fishes) {
+    if (game.hooked !== fish) {
+      fish.attracted = 0;
+      fish.fleeUntil = game.chaosInvasionUntil;
     }
-    if (jaguar.x >= L.jaguarStopX) {
-      jaguar.x = L.jaguarStopX;
-      jaguar.phase = 'eat';
-      jaguar.t = 0;
+  }
+  game.react = { kind: 'susto', until: now + 3200 };
+  showBanner('🐊🐊🐊 100% — INVASÃO DE JACARÉS!',
+    'Os jacarés invadiram o rio! Os peixes fogem por 10 segundos!', 4200);
+  sfx.gator();
+  if (navigator.vibrate) navigator.vibrate([90, 60, 140]);
+  padRumble(0.9, 0.6, 320);
+  renderChaos();
+  renderEffectsPanel();
+}
+function updateChaos(now) {
+  if (game.chaosInvasionUntil && now >= game.chaosInvasionUntil) {
+    game.chaosInvasionUntil = 0;
+    game.chaos = 0; // terminou a invasão, o contador volta a zero
+    gators = [];
+    showBanner('Os jacarés foram embora!', 'O rio acalmou… por enquanto. Caos zerado!', 2800);
+    renderChaos();
+    renderEffectsPanel();
+  }
+}
+function renderChaos() {
+  if (!els.caos) return;
+  const now = performance.now();
+  const invasion = now < game.chaosInvasionUntil;
+  const pct = Math.round(game.chaos);
+  const key = pct + '|' + invasion + '|' +
+    (invasion ? Math.ceil((game.chaosInvasionUntil - now) / 1000) : '');
+  if (key === renderChaos._key) return;
+  renderChaos._key = key;
+  els.caosPct.textContent = pct + '%';
+  els.caosBarra.style.width = pct + '%';
+  els.caos.classList.toggle('invasao', invasion);
+  els.caosLegenda.textContent = invasion
+    ? '🐊🐊🐊 INVASÃO DE JACARÉS! ' + Math.ceil((game.chaosInvasionUntil - now) / 1000) + 's de caos!'
+    : 'Presentes enchem o caos… a 100% os jacarés invadem!';
+}
+function updateGators(dt) {
+  for (const g of gators) {
+    g.phase += dt * 5;
+    g.x += g.dir * g.speed * dt;
+    if (Math.random() < dt * 3) splash(g.x - g.dir * 52 * g.size, g.y + 10, 3);
+    if (g.x < -150) { g.x = W + 130; g.y = rand(effectiveFishMinY() + 24, L.fishMaxY - 16); }
+    if (g.x > W + 150) { g.x = -130; g.y = rand(effectiveFishMinY() + 24, L.fishMaxY - 16); }
+  }
+}
+
+// ------------------------------------------------------------------ pássaros
+// Mãos fazendo coração: pássaros mergulham no cesto e comem peixes por
+// 4 segundos, descontando exatamente os pontos de cada peixe comido.
+function summonBirds(from) {
+  birds = [];
+  for (let i = 0; i < 4; i++) {
+    birds.push({
+      x: rand(W * 0.35, W * 0.95), y: rand(-90, -30),
+      phase: 'dive', t: -i * 0.55, // chegam um atrás do outro
+      targetX: BASKET_POS.x + rand(-24, 24), targetY: BASKET_POS.y - 44,
+      ate: 0, from: from || ''
+    });
+  }
+  game.react = { kind: 'susto', until: performance.now() + 3000 };
+  sfx.bird();
+}
+function updateBirds(dt) {
+  const now = performance.now();
+  for (const b of birds) {
+    b.t += dt;
+    if (b.t < 0) continue;
+    if (b.phase === 'dive') {
+      const k = Math.min(1, b.t / 0.8);
+      const ease = 1 - Math.pow(1 - k, 2);
+      b.x += (b.targetX - b.x) * Math.min(1, dt * 5.2);
+      b.y += (b.targetY - b.y) * Math.min(1, dt * 5.2) + Math.sin(now / 90 + b.targetX) * 0.7;
+      if (k >= 1 && Math.abs(b.y - b.targetY) < 16) {
+        b.phase = 'eat'; b.t = 0;
+        if (game.playing && game.basket > 0) {
+          const eatenFish = game.basketFish.splice(-1);
+          const eatenPoints = eatenFish.reduce((sum, p) => sum + p, 0);
+          game.basket -= 1;
+          game.score -= eatenPoints;
+          b.ate += 1;
+          addFloater(BASKET_POS.x, BASKET_POS.y - 96,
+            '🐦 -' + eatenPoints + ' pontos!', '#ffb59a');
+          sparkle(BASKET_POS.x, BASKET_POS.y - 40, 8, '#ffffff');
+          sfx.bird();
+          updateHud();
+        }
+      }
+    } else if (b.phase === 'eat') {
+      b.y = b.targetY + Math.abs(Math.sin(now / 130 + b.targetX)) * -7; // bicando
+      if (b.t > 0.55) { b.phase = 'leave'; b.t = 0; }
+    } else {
+      b.x += dt * 190;
+      b.y -= dt * 150;
     }
-  } else if (jaguar.phase === 'eat') {
-    if (jaguar.t >= 0.38) jaguarEatBasket();
-    if (jaguar.t >= 1.0) {
-      jaguar.phase = 'flee';
-      jaguar.t = 0;
+  }
+  for (let i = birds.length - 1; i >= 0; i--) {
+    if (birds[i].phase === 'leave' && birds[i].y < -70) birds.splice(i, 1);
+  }
+}
+
+// ------------------------------------------------------------------ mini dino
+function summonMiniDino(from) {
+  const now = performance.now();
+  miniDino = { x: -80, y: L.dinoY, phase: 'enter', t: 0, from: from || '' };
+  game.scareUntil = Math.max(game.scareUntil, now + 5000);
+  for (const fish of fishes) {
+    if (game.hooked !== fish) {
+      fish.attracted = 0;
+      fish.fleeUntil = now + 5000;
+      fish.dir = fish.x < W * 0.4 ? 1 : -1;
+      addFloater(clamp(fish.x, 60, W - 110), fish.y - 34, '!', '#ffe27a');
     }
-  } else if (jaguar.phase === 'flee') {
-    jaguar.x += 455 * dt;
-    if (Math.random() < dt * 20) {
-      particles.push({
-        x: jaguar.x - 62 + rand(-12, 18), y: jaguar.y + 64,
-        vx: rand(-90, -35), vy: rand(-46, -8), g: 95,
-        life: rand(0.35, 0.65), born: performance.now(),
-        r: rand(2.2, 4.6), color: '#d9bd8a'
-      });
-    }
-    if (jaguar.x > W + 145) {
-      const nextFrom = jaguar.queue.shift();
-      jaguar = null;
-      if (nextFrom !== undefined) summonJaguar(nextFrom);
-    }
+  }
+  game.react = { kind: 'susto', until: now + 2800 };
+  sfx.dino();
+  if (navigator.vibrate) navigator.vibrate([60, 40, 90]);
+}
+function updateMiniDino(dt) {
+  if (!miniDino) return;
+  const d = miniDino;
+  d.t += dt;
+  const stopX = L.land ? 300 : 168;
+  if (d.phase === 'enter') {
+    d.x += 230 * dt;
+    if (d.x >= stopX) { d.x = stopX; d.phase = 'roar'; d.t = 0; splash(d.x + 44, L.waterTop + 26, 22); }
+  } else if (d.phase === 'roar') {
+    if (d.t > 2.6) { d.phase = 'leave'; d.t = 0; }
+  } else {
+    d.x -= 260 * dt;
+    if (d.x < -110) miniDino = null;
   }
 }
 
@@ -715,79 +801,53 @@ function updateCapybara(dt) {
   capybara.t += dt;
   capybara.x += 105 * dt;
   if (Math.random() < dt * 7) splash(capybara.x - 34, capybara.y + 16, 4);
-  if (capybara.x > W + 110) {
-    capybara = null;
-    const big = spawnFish(Math.random() < 0.45 ? 'dourado' : 'tucunare', { attracted: 12 });
-    if (big) { big.x = rand(L.lureBounds.x1, L.lureBounds.x2); big.y = rand(L.fishMinY + 30, L.fishMaxY - 40); }
-    showBanner('A capivara atraiu um peixão!', 'Fica de olho na isca...', 2600);
+  // No meio do rio ela solta o peixe lendário direto no cesto.
+  if (!capybara.delivered && capybara.x > W * 0.45) {
+    capybara.delivered = true;
+    addFishToBasket('lendario', 'PEIXE LENDÁRIO!');
+    showBanner('🦫 A capivara trouxe um PEIXE LENDÁRIO!',
+      '+' + FISH_TYPES.lendario.points + ' pontos direto no cesto!', 3400);
+    game.react = { kind: 'festa', until: performance.now() + 2200 };
+    sfx.catch();
   }
+  if (capybara.x > W + 110) capybara = null;
 }
 
 // ------------------------------------------------------------------ donut
-// Sabotagem: um donut gigante cai no rio, os peixes se assustam, fogem e
-// SOMEM todos por alguns segundos. Depois voltam aos poucos, um a um.
-const DONUT_VANISH_MS = 8000;
+// Donut: cai gigante no rio e o nível da água cai pela metade por 10s —
+// os peixes só nadam na metade de baixo e aparecem menos peixes.
 function summonDonut(from, repeat) {
   const now = performance.now();
   donutAnim = {
     x: clamp(game.lure.x + rand(-40, 40), 130, W - 130),
     y: -120,
-    ty: clamp(game.lure.y + rand(-20, 40), L.fishMinY + 30, L.fishMaxY - 60),
+    ty: clamp(game.lure.y + rand(-20, 40), effectiveFishMinY() + 30, L.fishMaxY - 60),
     t: 0,
     phase: 'fall',
     rot: rand(-0.4, 0.4),
-    from: from || '',
-    vanishMs: DONUT_VANISH_MS
+    from: from || ''
   };
-  // Donut é ajuda: os peixes percebem o cheiro e já vêm curiosos.
-  game.react = { kind: 'feliz', until: now + 2600 };
+  game.waterDropUntil = Math.max(game.waterDropUntil, now + 10000);
+  game.react = { kind: 'susto', until: now + 2600 };
   sfx.donutFall();
 }
 function donutSplash() {
-  const now = performance.now();
   const d = donutAnim;
   splash(d.x, d.ty, 38, '#e8fbff');
   splash(d.x, d.ty, 18, '#ff9ec4');
   for (let i = 0; i < 5; i++) {
     ripples.push({ x: d.x, y: d.ty, r: 18 + i * 26, alpha: 0.9 - i * 0.14 });
   }
-  // Cardume faminto: todo peixe do rio nada rumo à isca e vem reforço.
-  for (const fish of fishes) {
-    if (game.hooked !== fish) fish.attracted = Math.max(fish.attracted, 8);
+  // Metade dos peixes ambientes vai embora: rio raso tem menos peixe.
+  let ambient = fishes.filter((f) => !f.golden && f.type !== 'raro' && game.hooked !== f);
+  const excess = ambient.length - ambientTarget();
+  for (let i = 0; i < excess; i++) {
+    const fish = ambient[i];
+    splash(fish.x, fish.y, 8);
+    fishes = fishes.filter((f) => f !== fish);
   }
-  spawnSchool('piau', 4, 8);
-  spawnSchool('lambari', 4, 8);
-  showBanner('SPLASH! Cardume faminto!',
-    (d.from ? d.from + ' jogou um donut gigante. ' : '') + 'Os peixes vêm todos pra isca!', 3400);
-  sfx.donutSplash();
-  if (navigator.vibrate) navigator.vibrate([70, 50, 120]);
-  updateHud();
-}
-function islandWave(from) {
-  const now = performance.now();
-  for (let i = 0; i < 7; i++) {
-    const x = 60 + i * (W - 120) / 6;
-    splash(x, rand(L.fishMinY, L.fishMaxY), 34, '#e8fbff');
-    ripples.push({ x, y: rand(L.fishMinY, L.fishMaxY), r: 24, alpha: 0.85 });
-  }
-  for (const fish of fishes.slice(0, 8)) {
-    addFloater(clamp(fish.x, 60, W - 110), fish.y - 34, '!', '#ffe27a');
-  }
-  if (game.hooked) {
-    addFloater(game.lure.x, game.lure.y - 54, 'A maré levou o peixe!', '#ff9a7a');
-    game.hooked = null;
-    game.tension = 0;
-    els.puxa.classList.add('escondido');
-    game.biteCooldownUntil = now + DONUT_VANISH_MS;
-  }
-  fishes = [];
-  game.fishVanishUntil = now + DONUT_VANISH_MS;
-  game.fishReturnRemaining = L.ambientFish;
-  game.fishReturnNextAt = game.fishVanishUntil + 350;
-  game.scareUntil = Math.max(game.scareUntil, game.fishVanishUntil);
-  game.react = { kind: 'macaco', until: now + 2600 }; // cara de susto
-  showBanner('MARÉ DA ILHA! Os peixes sumiram todos!',
-    (from ? from + ' varreu o rio inteiro. ' : '') + 'Eles voltam aos poucos...', 3400);
+  showBanner('SPLASH! A água baixou pela metade!',
+    (d.from ? d.from + ' jogou um donut gigante. ' : '') + 'Menos peixes por 10 segundos!', 3400);
   sfx.donutSplash();
   if (navigator.vibrate) navigator.vibrate([70, 50, 120]);
   updateHud();
@@ -807,27 +867,9 @@ function updateDonut(dt) {
       donutSplash();
     }
   } else {
-    // Boia girando devagar, afundando e sumindo enquanto os peixes voltam.
     d.rot += dt * 0.55;
-    if (d.t > 7.8) {
-      donutAnim = null;
-    }
+    if (d.t > 9.4) donutAnim = null;
   }
-}
-function updateFishReturn(now) {
-  if (game.fishReturnRemaining <= 0 || now < game.fishReturnNextAt) return;
-  const types = ['lambari', 'lambari', 'piau', 'piau', 'tucunare'];
-  const fish = spawnFish(types[Math.floor(Math.random() * types.length)], { allowReturn: true });
-  if (fish) {
-    fish.attracted = 3; // volta curioso, nadando rumo à isca
-    splash(fish.x < W / 2 ? 26 : W - 26, fish.y, 8);
-  }
-  game.fishReturnRemaining -= 1;
-  game.fishReturnNextAt = now + rand(750, 1150);
-  if (game.fishReturnRemaining === 0) {
-    showBanner('Os peixes voltaram!', 'Pode pescar de novo, pescador!', 2400);
-  }
-  updateHud();
 }
 
 // ------------------------------------------------------------------ entrada
@@ -840,31 +882,35 @@ function pointerToGame(e) {
 }
 let dragging = false;
 canvas.addEventListener('pointerdown', (e) => {
-  const p = pointerToGame(e);
-  // Toque no macaco espanta o ladrão (prioridade sobre arrastar a isca).
-  if (monkey && monkey.phase !== 'flee' && dist(p.x, p.y, monkey.x, monkey.y) < 78) {
-    scareMonkey();
-    return;
-  }
   dragging = true;
-  moveLure(p);
+  moveLure(invertPoint(pointerToGame(e)));
   canvas.setPointerCapture(e.pointerId);
 });
-canvas.addEventListener('pointermove', (e) => { if (dragging) moveLure(pointerToGame(e)); });
+canvas.addEventListener('pointermove', (e) => { if (dragging) moveLure(invertPoint(pointerToGame(e))); });
 canvas.addEventListener('pointerup', () => { dragging = false; });
 canvas.addEventListener('pointercancel', () => { dragging = false; });
+// Controle de Videogame: inverte os controles (toque, mouse e controle
+// Bluetooth) espelhando o alvo no centro da área da isca.
+function invertPoint(p) {
+  if (performance.now() >= game.invertUntil) return p;
+  return {
+    x: L.lureBounds.x1 + L.lureBounds.x2 - p.x,
+    y: effectiveLureMinY() + L.lureBounds.y2 - p.y
+  };
+}
 function moveLure(p) {
   // Isca longe da direita (botões do TikTok) e de baixo (chat da live);
-  // na paisagem ela passeia pelo rio largo inteiro.
+  // na paisagem ela passeia pelo rio largo inteiro. Com a água baixa
+  // (donut), a isca também fica na metade de baixo do rio.
   game.lure.tx = clamp(p.x, L.lureBounds.x1, L.lureBounds.x2);
-  game.lure.ty = clamp(p.y, L.lureBounds.y1, L.lureBounds.y2);
+  game.lure.ty = clamp(p.y, effectiveLureMinY(), L.lureBounds.y2);
 }
 
 // ------------------------------------------------------------------ controle Bluetooth (gamepad)
 // Dá pra pescar sem tocar na tela, junto com o toque/mouse:
 //   analógico esquerdo ou D-pad  -> move a isca pelo rio
 //   A / X (botão 0)              -> PUXA! / confirmar / iniciar rodada
-//   B (botão 1)                  -> espanta o macaco (ou fecha o painel de teste)
+//   B (botão 1)                  -> fecha o painel de teste
 //   LT / RT (gatilhos 6/7)       -> isca desce / sobe (profundidade)
 //   LB / RB (botões 4/5)         -> isca devagar (precisão) / rápida
 //   Start (botão 9)              -> iniciar rodada
@@ -873,7 +919,7 @@ let padIndex = null;
 let padPrevButtons = [];
 const PAD_DEADZONE = 0.18;
 const PAD_GUIDE = '🎮 <strong>Analógico/D-pad</strong> move a isca · <strong>A/X</strong> puxa · ' +
-  '<strong>B</strong> espanta o macaco · <strong>LT/RT</strong> profundidade · <strong>LB/RB</strong> velocidade';
+  '<strong>B</strong> fecha o teste · <strong>LT/RT</strong> profundidade · <strong>LB/RB</strong> velocidade';
 
 function padCleanName(id) {
   // O navegador entrega algo como "Xbox Wireless Controller (Vendor: 045e Product: 02fd)".
@@ -904,7 +950,7 @@ window.addEventListener('gamepadconnected', (e) => {
   padPrevButtons = [];
   padShowGuide(padCleanName(e.gamepad.id));
   showBanner('🎮 Controle conectado: ' + padCleanName(e.gamepad.id),
-    'Analógico move a isca, A/X puxa, B espanta o macaco!', 3600);
+    'Analógico move a isca, A/X puxa!', 3600);
   padRumble(0.4, 0.2, 140);
 });
 window.addEventListener('gamepaddisconnected', (e) => {
@@ -966,9 +1012,10 @@ function pollGamepad(dt) {
   const depth = (lt > 0.12 ? lt : 0) - (rt > 0.12 ? rt : 0);
 
   if (!dragging && (mx !== 0 || my !== 0 || depth !== 0)) {
+    const inv = performance.now() < game.invertUntil ? -1 : 1; // controle invertido
     moveLure({
-      x: game.lure.tx + mx * speed * dt,
-      y: game.lure.ty + (my * speed + depth * speed * 0.85) * dt
+      x: game.lure.tx + inv * mx * speed * dt,
+      y: game.lure.ty + inv * (my * speed + depth * speed * 0.85) * dt
     });
   }
 
@@ -978,9 +1025,8 @@ function pollGamepad(dt) {
     else if (game.hooked) pull();
     else splash(game.lure.x, game.lure.y, 8); // mexe a isca pra chamar atenção
   }
-  if (padPressed(pad, 1)) {           // B: espantar macaco / cancelar
-    if (monkey && monkey.phase !== 'flee') scareMonkey();
-    else els.painelTeste.classList.add('fechado');
+  if (padPressed(pad, 1)) {           // B: cancelar / fechar painel de teste
+    els.painelTeste.classList.add('fechado');
   }
   // Combo discreto do dono: Select+Start abre/fecha o painel de teste.
   const comboTeste = dpad(8) && dpad(9);
@@ -1017,6 +1063,12 @@ function update(now) {
   // noite da galáxia entra e sai suave
   const nightTarget = now < game.galaxyUntil ? 1 : 0;
   game.night += (nightTarget - game.night) * Math.min(1, dt * 1.6);
+  // donut: nível da água desce/sobe suave
+  const waterTarget = now < game.waterDropUntil ? 1 : 0;
+  game.waterLevel += (waterTarget - game.waterLevel) * Math.min(1, dt * 1.4);
+  if (game.lure.ty < effectiveLureMinY()) game.lure.ty = effectiveLureMinY();
+  updateGiftEffects(now); // limite de 3 efeitos + fila
+  updateChaos(now);       // invasão de jacarés / contador zerando
 
   // peixes
   const scared = now < game.scareUntil;
@@ -1040,19 +1092,17 @@ function update(now) {
       const sp = fish.speed * (scared || now < (fish.fleeUntil || 0) ? 2.6 : 1);
       fish.x += fish.dir * sp * dt;
       fish.y += Math.sin(fish.phase * 0.7) * 9 * dt;
-      if (scared && donutAnim) fish.dir = fish.x < donutAnim.x ? -1 : 1;
-      else if (scared && capybara) fish.dir = fish.x < capybara.x ? -1 : 1;
+      if (scared && miniDino) fish.dir = fish.x < miniDino.x + 60 ? 1 : -1;
+      else if (scared && gators.length) fish.dir = fish.x < W / 2 ? -1 : 1;
     }
-    fish.y = clamp(fish.y, L.fishClampMinY, L.fishClampMaxY);
-    if (fish.x < -90) { fish.x = W + 80; fish.y = rand(L.fishMinY, L.fishMaxY); }
-    if (fish.x > W + 90) { fish.x = -80; fish.y = rand(L.fishMinY, L.fishMaxY); }
+    fish.y = clamp(fish.y, effectiveFishClampMinY(), L.fishClampMaxY);
+    if (fish.x < -90) { fish.x = W + 80; fish.y = rand(effectiveFishMinY(), L.fishMaxY); }
+    if (fish.x > W + 90) { fish.x = -80; fish.y = rand(effectiveFishMinY(), L.fishMaxY); }
   }
-  // mantém o rio povoado (mas não durante o sumiço do donut nem na
-  // volta aos poucos — senão o rio enche de uma vez e perde a graça)
+  // mantém o rio povoado (com a água baixa do donut, metade dos peixes)
   let ambient = 0;
   for (const f of fishes) if (!f.golden && f.type !== 'raro') ambient++;
-  if (ambient < L.ambientFish && now >= game.fishVanishUntil && game.fishReturnRemaining === 0 &&
-      Math.random() < dt * 0.8) {
+  if (ambient < ambientTarget() && Math.random() < dt * 0.8) {
     spawnFish(['lambari', 'lambari', 'piau', 'piau', 'tucunare'][Math.floor(Math.random() * 5)]);
   }
 
@@ -1061,7 +1111,8 @@ function update(now) {
     for (const fish of fishes) {
       const d = dist(fish.x, fish.y, game.lure.x, game.lure.y + 16);
       if (d < 50) {
-        const chance = dt * 0.52 * (fish.attracted > 0 ? 1.45 : 1);
+        const chance = dt * 0.52 * (fish.attracted > 0 ? 1.45 : 1) *
+          (now < game.chaosInvasionUntil ? 0.3 : 1); // jacarés: pescaria bem mais difícil
         if (Math.random() < chance) { bite(fish); break; }
       }
     }
@@ -1071,7 +1122,8 @@ function update(now) {
     game.tension = Math.max(0, game.tension - dt * 26);
     if (now > game.struggleAt) {
       game.struggleAt = now + rand(650, 1250);
-      game.tension += rand(10, 20) * game.hooked.size;
+      game.tension += rand(10, 20) * game.hooked.size *
+        (now < game.strongUntil ? 1.5 : 1) * (now < game.chaosInvasionUntil ? 1.35 : 1);
       splash(game.lure.x, game.lure.y, 8);
       if (game.tension >= 100) {
         addFloater(game.lure.x, game.lure.y - 52, 'A linha arrebentou!', '#ff9a7a');
@@ -1080,29 +1132,6 @@ function update(now) {
     }
     if (game.hooked && now > game.escapeAt) escapeFish();
   }
-
-  // cocos caindo
-  for (const c of coconuts) {
-    c.t += dt / 0.85;
-    if (c.t >= 1 && !c.splashed) {
-      c.splashed = true;
-      splash(c.tx, c.ty, 26);
-      sfx.splash();
-      if (c.scare) {
-        // Só quem está perto da isca se assusta e foge por ~3s.
-        for (const fish of fishes) {
-          if (game.hooked === fish) continue;
-          if (dist(fish.x, fish.y, c.tx, c.ty) < 200) {
-            fish.attracted = 0;
-            fish.fleeUntil = now + 3000;
-            fish.dir = fish.x < c.tx ? -1 : 1;
-            addFloater(clamp(fish.x, 60, W - 110), fish.y - 34, '!', '#ffe27a');
-          }
-        }
-      }
-    }
-  }
-  for (let i = coconuts.length - 1; i >= 0; i--) if (coconuts[i].t >= 1.15) coconuts.splice(i, 1);
 
   // pétalas
   for (const p of petals) {
@@ -1127,11 +1156,11 @@ function update(now) {
   for (const f of flyingFish) f.t += dt / 0.65;
   for (let i = flyingFish.length - 1; i >= 0; i--) if (flyingFish[i].t >= 1) flyingFish.splice(i, 1);
 
-  updateMonkey(dt);
-  updateJaguar(dt);
+  updateBirds(dt);
+  updateMiniDino(dt);
   updateCapybara(dt);
   updateDonut(dt);
-  updateFishReturn(now);
+  updateGators(dt);
 
   hudTick += dt;
   if (hudTick > 0.25) { hudTick = 0; updateHud(); }
@@ -1871,6 +1900,21 @@ function drawFish(fish, now, scaleMul) {
     ctx.lineTo(-52, -16 + i * 10 + Math.sin(fish.phase * 2.2) * 6);
     ctx.stroke();
   }
+  // chapéu e bigode: peixe forte ganha bigodão e sobrancelha brava
+  if (performance.now() < game.strongUntil) {
+    ctx.strokeStyle = '#241611';
+    ctx.lineWidth = 4.6; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(40, 6);
+    ctx.quadraticCurveTo(28, 13, 14, 10);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(40, 6);
+    ctx.quadraticCurveTo(34, 15, 24, 16);
+    ctx.stroke();
+    ctx.lineWidth = 3.4;
+    ctx.beginPath(); ctx.moveTo(20, -14); ctx.lineTo(34, -9); ctx.stroke();
+  }
   // olho e boca
   ctx.fillStyle = '#fff';
   ellipse(29, -5, 5.6, 5.6); ctx.fill();
@@ -2062,24 +2106,6 @@ function drawBasket(now) {
   const { x, y } = BASKET_POS;
   ctx.save();
   ctx.translate(x, y);
-  // escudo do coração
-  if (now < game.shieldUntil) {
-    const pulse = 1 + Math.sin(now / 300) * 0.05;
-    ctx.strokeStyle = 'rgba(255,120,150,.9)';
-    ctx.lineWidth = 3.4;
-    ctx.setLineDash([9, 7]);
-    ctx.beginPath();
-    ctx.ellipse(0, -16, 56 * pulse, 52 * pulse, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.fillStyle = '#ff7d9c';
-    const hy = -72 + Math.sin(now / 340) * 3;
-    ctx.beginPath();
-    ctx.moveTo(0, hy + 10);
-    ctx.bezierCurveTo(-17, hy - 4, -9, hy - 17, 0, hy - 7);
-    ctx.bezierCurveTo(9, hy - 17, 17, hy - 4, 0, hy + 10);
-    ctx.fill();
-  }
   // peixes dentro do cesto (rabinhos pra fora)
   const shown = Math.min(game.basket, 6);
   for (let i = 0; i < shown; i++) {
@@ -2127,293 +2153,289 @@ function drawBasket(now) {
   ctx.restore();
 }
 
-function drawMonkey(now) {
-  if (!monkey) return;
-  const m = monkey;
-  const swing = Math.sin(now / 190) * (m.phase === 'swing' ? 0.22 : 0.08);
-  ctx.save();
-  ctx.translate(m.x, m.y);
-  ctx.rotate(swing);
-  // rabo enrolado
-  ctx.strokeStyle = '#6e4a2a';
-  ctx.lineWidth = 7; ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(-16, 26);
-  ctx.bezierCurveTo(-46, 34, -52, 2, -34, -6);
-  ctx.bezierCurveTo(-22, -12, -18, 2, -27, 7);
-  ctx.stroke();
-  // pernas
-  ctx.lineWidth = 10;
-  for (const s of [-1, 1]) {
-    const kick = Math.sin(now / 150 + s * 2) * 8;
-    ctx.beginPath();
-    ctx.moveTo(s * 10, 30);
-    ctx.quadraticCurveTo(s * 20, 48, s * 16 + kick, 60);
-    ctx.stroke();
-  }
-  // corpo
-  const fur = ctx.createLinearGradient(0, -26, 0, 40);
-  fur.addColorStop(0, '#96683c');
-  fur.addColorStop(1, '#6e4a2a');
-  ctx.fillStyle = fur;
-  ctx.beginPath();
-  ctx.ellipse(0, 8, 27, 34, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#e8c9a0';
-  ctx.beginPath();
-  ctx.ellipse(0, 16, 17, 22, 0, 0, Math.PI * 2);
-  ctx.fill();
-  // braços: um segurando a corda/peixe, outro abanando
-  ctx.strokeStyle = '#7a532e';
-  ctx.lineWidth = 10;
-  ctx.beginPath();
-  ctx.moveTo(-20, -8);
-  ctx.quadraticCurveTo(-42, -34, -34, -58);
-  ctx.stroke();
-  const wave = Math.sin(now / 130) * 10;
-  ctx.beginPath();
-  ctx.moveTo(20, -6);
-  ctx.quadraticCurveTo(42, 4 + wave, 48, -16 + wave);
-  ctx.stroke();
-  // peixe roubado na mão
-  if (m.stolen > 0) {
+function drawBirds(now) {
+  for (const b of birds) {
+    if (b.t < 0) continue;
+    const flap = Math.sin(now / 55 + b.targetX) * 0.75;
     ctx.save();
-    ctx.translate(50, -12 + wave);
-    ctx.rotate(0.7);
-    ctx.fillStyle = '#7fb3b0';
+    ctx.translate(b.x, b.y);
+    ctx.scale(b.phase === 'leave' ? 1 : -1, 1);
+    // asas batendo
+    ctx.fillStyle = '#3a6ea8';
+    for (const s of [-1, 1]) {
+      ctx.save();
+      ctx.rotate(s * (0.5 + flap * 0.55));
+      ctx.beginPath();
+      ctx.ellipse(s * 17, -4, 19, 7, s * -0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    // corpo, cabeça e bico
+    const body = ctx.createLinearGradient(0, -12, 0, 12);
+    body.addColorStop(0, '#7fb3e8');
+    body.addColorStop(1, '#3a6ea8');
+    ctx.fillStyle = body;
+    ctx.beginPath(); ctx.ellipse(0, 0, 17, 11, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#eaf4ff';
+    ctx.beginPath(); ctx.ellipse(3, 4, 11, 6.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#5b93cc';
+    ctx.beginPath(); ctx.ellipse(15, -6, 8.5, 7.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f2a03c';
     ctx.beginPath();
-    ctx.ellipse(0, 0, 19, 8, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(-16, 0); ctx.lineTo(-28, -9); ctx.lineTo(-28, 9);
+    ctx.moveTo(22, -7); ctx.lineTo(33, -3.4); ctx.lineTo(22, -0.5);
     ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#17202a';
-    ellipse(11, -2, 2.4, 2.4); ctx.fill();
+    ellipse(17.5, -8, 2.1, 2.1); ctx.fill();
+    // rabo
+    ctx.fillStyle = '#2e5a8c';
+    ctx.beginPath();
+    ctx.moveTo(-15, 0); ctx.lineTo(-30, -7); ctx.lineTo(-27, 1); ctx.lineTo(-31, 8);
+    ctx.closePath(); ctx.fill();
+    // peixe no bico depois de comer do cesto
+    if (b.ate > 0 && b.phase !== 'dive') {
+      ctx.save();
+      ctx.translate(30, 3);
+      ctx.rotate(0.65);
+      ctx.fillStyle = '#7fb3b0';
+      ctx.beginPath(); ctx.ellipse(0, 0, 13, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-11, 0); ctx.lineTo(-20, -6); ctx.lineTo(-20, 6);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
     ctx.restore();
   }
-  // cabeça
-  ctx.fillStyle = '#96683c';
-  ellipse(-24, -38, 11, 11); ctx.fill();
-  ellipse(24, -38, 11, 11); ctx.fill();
-  ctx.fillStyle = '#e8c9a0';
-  ellipse(-24, -38, 6, 6); ctx.fill();
-  ellipse(24, -38, 6, 6); ctx.fill();
-  ctx.fillStyle = '#a47444';
-  ellipse(0, -36, 25, 24); ctx.fill();
-  ctx.fillStyle = '#f0d4ac';
-  ctx.beginPath();
-  ctx.ellipse(0, -28, 19, 16, 0, 0, Math.PI * 2);
-  ctx.fill();
-  // olhos arregalados de ladrão
-  for (const s of [-1, 1]) {
-    ctx.fillStyle = '#fff';
-    ellipse(s * 9, -40, 6.4, 7); ctx.fill();
-    ctx.fillStyle = '#1c1208';
-    ellipse(s * 9 + (m.phase === 'grab' ? 2.4 : 0), -39, 3.2, 3.6); ctx.fill();
-  }
-  // focinho e boquinha de ladrão
-  ctx.fillStyle = '#e2ba8c';
-  ctx.beginPath();
-  ctx.ellipse(0, -24, 12, 8.4, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#5d3f24';
-  ellipse(-3.6, -27, 1.7, 1.2); ctx.fill();
-  ellipse(3.6, -27, 1.7, 1.2); ctx.fill();
-  ctx.strokeStyle = '#5d3f24';
-  ctx.lineWidth = 2.6;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.arc(0, -21, 6.5, Math.PI * 0.18, Math.PI * 0.82);
-  ctx.stroke();
-  // tufo de pelo no topo da cabeça
-  ctx.strokeStyle = '#6e4a2a';
-  ctx.lineWidth = 4;
-  for (const dx of [-7, 0, 7]) {
-    ctx.beginPath();
-    ctx.moveTo(dx, -57);
-    ctx.quadraticCurveTo(dx + 3, -68, dx + 8, -70);
-    ctx.stroke();
-  }
-  ctx.restore();
 }
 
-
-function drawJaguar(now) {
-  if (!jaguar) return;
-  const j = jaguar;
-  const running = j.phase !== 'eat';
-  const stride = running ? Math.sin(now / 72) : 0;
-  const bob = running ? Math.abs(Math.sin(now / 72)) * -5 : Math.sin(now / 260) * 1.6;
-  const headDip = j.phase === 'eat' ? Math.sin(Math.min(1, j.t / 0.72) * Math.PI) * 22 : 0;
-
+function drawMiniDino(now) {
+  if (!miniDino) return;
+  const d = miniDino;
+  const running = d.phase !== 'roar';
+  const stride = running ? Math.sin(now / 80) : 0;
+  const bob = running ? Math.abs(Math.sin(now / 80)) * -4 : Math.sin(now / 300) * 1.6;
+  const roar = d.phase === 'roar' ? Math.sin(Math.min(1, d.t / 0.5) * Math.PI) : 0;
   ctx.save();
-  ctx.translate(j.x, j.y + bob);
-
-  // sombra no chão da margem
-  ctx.fillStyle = 'rgba(30,16,4,.34)';
-  ctx.beginPath();
-  ctx.ellipse(2, 72 - bob, 88, 11, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // rabo comprido com manchas e ponta escura
+  ctx.translate(d.x, d.y + bob);
+  if (d.phase === 'leave') ctx.scale(-1, 1);
+  // sombra
+  ctx.fillStyle = 'rgba(30,16,4,.32)';
+  ctx.beginPath(); ctx.ellipse(0, 46 - bob, 56, 8, 0, 0, Math.PI * 2); ctx.fill();
+  // rabo grosso
+  ctx.strokeStyle = '#4e8f4a';
   ctx.lineCap = 'round';
-  ctx.strokeStyle = '#c9852f';
-  ctx.lineWidth = 13;
+  ctx.lineWidth = 17;
   ctx.beginPath();
-  ctx.moveTo(-68, -12);
-  ctx.bezierCurveTo(-104, -28, -116, 8 + stride * 5, -96, 34);
+  ctx.moveTo(-30, 6);
+  ctx.quadraticCurveTo(-72, 2 + stride * 4, -92, 26);
   ctx.stroke();
-  ctx.strokeStyle = '#5b3418';
-  ctx.lineWidth = 5;
-  for (const [tx, ty] of [[-88, -18], [-104, 2], [-99, 24]]) {
+  // pernas fortes
+  ctx.lineWidth = 14;
+  for (const [lx, ph] of [[-16, 0], [18, Math.PI]]) {
+    const swing = running ? Math.sin(now / 80 + ph) * 17 : 0;
+    const lift = running ? Math.max(0, Math.cos(now / 80 + ph)) * 9 : 0;
+    ctx.strokeStyle = ph ? '#437c40' : '#4e8f4a';
     ctx.beginPath();
-    ctx.moveTo(tx - 5, ty);
-    ctx.lineTo(tx + 5, ty + 5);
+    ctx.moveTo(lx, 20);
+    ctx.quadraticCurveTo(lx + swing * 0.3, 36 - lift * 0.4, lx + swing, 45 - lift);
     ctx.stroke();
+    ctx.fillStyle = '#3c6e39';
+    ctx.beginPath(); ctx.ellipse(lx + swing + 6, 46 - lift, 11, 5, 0, 0, Math.PI * 2); ctx.fill();
   }
-
-  // pernas traseiras e dianteiras em corrida
-  const leg = (x, phase, shade) => {
-    const swing = running ? Math.sin(now / 72 + phase) * 25 : 0;
-    const lift = running ? Math.max(0, Math.cos(now / 72 + phase)) * 13 : 0;
-    ctx.strokeStyle = shade;
-    ctx.lineWidth = 15;
+  // corpo
+  const skin = ctx.createLinearGradient(0, -44, 0, 34);
+  skin.addColorStop(0, '#6fbf5e');
+  skin.addColorStop(0.6, '#4e9a4a');
+  skin.addColorStop(1, '#38703a');
+  ctx.fillStyle = skin;
+  ctx.beginPath(); ctx.ellipse(0, -2, 47, 34, -0.08, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(240,250,205,.85)';
+  ctx.beginPath(); ctx.ellipse(12, 17, 30, 15, -0.06, 0, Math.PI * 2); ctx.fill();
+  // placas nas costas
+  ctx.fillStyle = '#2e5f33';
+  for (let i = 0; i < 6; i++) {
+    const px = -36 + i * 14, py = -30 - Math.sin(i / 5 * Math.PI) * 9;
     ctx.beginPath();
-    ctx.moveTo(x, 22);
-    ctx.quadraticCurveTo(x + swing * 0.35, 48 - lift * 0.35, x + swing, 68 - lift);
-    ctx.stroke();
-    ctx.fillStyle = shade;
-    ctx.beginPath();
-    ctx.ellipse(x + swing + 7, 70 - lift, 13, 6.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-  };
-  leg(-48, Math.PI, '#a96c24');
-  leg(48, 0, '#a96c24');
-
-  // corpo musculoso dourado
-  const fur = ctx.createLinearGradient(0, -48, 0, 42);
-  fur.addColorStop(0, '#e8aa45');
-  fur.addColorStop(0.58, '#d18a2e');
-  fur.addColorStop(1, '#a96c24');
-  ctx.fillStyle = fur;
+    ctx.moveTo(px - 6, py + 8); ctx.lineTo(px, py - 8); ctx.lineTo(px + 7, py + 8);
+    ctx.closePath(); ctx.fill();
+  }
+  // bracinhos
+  ctx.strokeStyle = '#437c40';
+  ctx.lineWidth = 8;
   ctx.beginPath();
-  ctx.ellipse(0, 0, 76, 39, -0.03, 0, Math.PI * 2);
-  ctx.fill();
-  // peito/barriga claros
-  ctx.fillStyle = 'rgba(255,232,190,.82)';
-  ctx.beginPath();
-  ctx.ellipse(18, 25, 52, 17, -0.04, 0, Math.PI * 2);
-  ctx.fill();
-  // ombro e quadril
-  ctx.fillStyle = 'rgba(255,199,105,.48)';
-  ctx.beginPath(); ctx.ellipse(49, -8, 28, 31, -0.18, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(-50, -6, 29, 32, 0.14, 0, Math.PI * 2); ctx.fill();
-
-  // rosetas da onça-pintada: arcos escuros em volta de um centro mais escuro
-  const rosettes = [
-    [-58, -20, 10], [-35, -31, 9], [-10, -24, 11], [17, -33, 9], [43, -25, 10],
-    [-48, 3, 9], [-20, -3, 11], [8, 2, 9], [35, -2, 10], [58, 8, 8],
-    [-32, 18, 8], [0, 17, 8], [28, 18, 8]
-  ];
-  for (const [rx, ry, rr2] of rosettes) {
-    ctx.fillStyle = 'rgba(126,72,24,.72)';
-    ctx.beginPath(); ctx.ellipse(rx, ry, rr2 * 0.52, rr2 * 0.42, 0.3, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#4a2812';
-    ctx.lineWidth = 3.2;
-    for (let i = 0; i < 4; i++) {
-      const a = i * Math.PI / 2 + rx * 0.03;
+  ctx.moveTo(34, 4);
+  ctx.quadraticCurveTo(48, 10 + stride * 3, 52, 20);
+  ctx.stroke();
+  // cabeça grande com bocão
+  ctx.save();
+  ctx.translate(46, -30 - roar * 4);
+  ctx.rotate(-roar * 0.14);
+  const head = ctx.createRadialGradient(-8, -12, 6, 0, 0, 40);
+  head.addColorStop(0, '#7cc96a');
+  head.addColorStop(1, '#4e9a4a');
+  ctx.fillStyle = head;
+  ctx.beginPath(); ctx.ellipse(0, 0, 31, 24, 0, 0, Math.PI * 2); ctx.fill();
+  // focinho e mandíbula abrindo no rugido
+  ctx.fillStyle = '#5da653';
+  ctx.beginPath(); ctx.ellipse(20, 2, 19, 13, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.save();
+  ctx.translate(8, 10);
+  ctx.rotate(roar * 0.5);
+  ctx.fillStyle = '#4e9a4a';
+  ctx.beginPath(); ctx.ellipse(14, 4, 18, 8, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  if (roar > 0.12) {
+    ctx.fillStyle = '#7a2a22';
+    ctx.beginPath(); ctx.ellipse(24, 9, 15, 4 + roar * 7, 0.1, 0, Math.PI * 2); ctx.fill();
+    // ondas do rugido
+    ctx.strokeStyle = 'rgba(255,243,214,' + (0.75 * roar).toFixed(3) + ')';
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 3; i++) {
       ctx.beginPath();
-      ctx.arc(rx, ry, rr2 * 0.78, a, a + 1.05);
+      ctx.arc(42, 4, 14 + i * 15 + (now / 9) % 15, -0.75, 0.75);
       ctx.stroke();
     }
   }
+  // dentinhos
+  ctx.fillStyle = '#fff8e8';
+  for (const dx of [12, 22, 32]) {
+    ctx.beginPath();
+    ctx.moveTo(dx, 9); ctx.lineTo(dx + 5, 9); ctx.lineTo(dx + 2.5, 16);
+    ctx.closePath(); ctx.fill();
+  }
+  // narina e olho bravo
+  ctx.fillStyle = '#2e5f33';
+  ellipse(32, -6, 2.6, 2); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ellipse(8, -11, 7, 7); ctx.fill();
+  ctx.fillStyle = '#17202a';
+  ellipse(10.5, -11, 3.4, 4); ctx.fill();
+  ctx.strokeStyle = '#2e5f33';
+  ctx.lineWidth = 4; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-1, -21); ctx.lineTo(15, -16); ctx.stroke();
+  ctx.restore();
+  ctx.restore();
+}
 
-  leg(-38, 0, '#c9852f');
-  leg(58, Math.PI, '#c9852f');
-  // pintinhas nas pernas da frente
-  ctx.fillStyle = '#4a2812';
-  for (const [px, py] of [[50, 38], [63, 50], [-45, 44], [-32, 55]]) {
-    ctx.beginPath(); ctx.ellipse(px, py, 3.2, 2.4, 0.4, 0, Math.PI * 2); ctx.fill();
-  }
-
-  // cabeça abaixando no cesto quando come
-  ctx.save();
-  ctx.translate(76, -28 + headDip);
-  ctx.rotate(headDip * 0.012);
-  // orelhas redondas
-  for (const [ex, ey] of [[-17, -27], [17, -29]]) {
-    ctx.fillStyle = '#b87928';
-    ctx.beginPath(); ctx.ellipse(ex, ey, 12, 11, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#f2d5a4';
-    ctx.beginPath(); ctx.ellipse(ex, ey + 1, 6.5, 5.8, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#4a2812';
-    ctx.beginPath(); ctx.ellipse(ex, ey - 7, 4.8, 3.2, 0, 0, Math.PI * 2); ctx.fill();
-  }
-  const headFur = ctx.createRadialGradient(-10, -16, 8, 0, 0, 42);
-  headFur.addColorStop(0, '#f0b856');
-  headFur.addColorStop(1, '#c9852f');
-  ctx.fillStyle = headFur;
-  ctx.beginPath(); ctx.ellipse(0, 0, 36, 32, 0, 0, Math.PI * 2); ctx.fill();
-  // manchas da testa e bochechas
-  ctx.fillStyle = '#4a2812';
-  for (const [sx, sy, sr] of [[-18, -18, 3], [-5, -24, 2.6], [9, -22, 3], [21, -13, 2.7], [-24, -3, 2.6], [25, 2, 2.5]]) {
-    ctx.beginPath(); ctx.ellipse(sx, sy, sr, sr * 0.75, 0.3, 0, Math.PI * 2); ctx.fill();
-  }
-  // focinho claro, nariz e boca
-  ctx.fillStyle = '#ffe8bd';
-  ctx.beginPath(); ctx.ellipse(24, 13, 22, 16, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#7a3328';
-  ctx.beginPath(); ctx.ellipse(42, 5, 7, 5, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#4a2812';
-  ctx.lineWidth = 2.6;
-  ctx.beginPath();
-  ctx.moveTo(42, 10);
-  ctx.quadraticCurveTo(38, 19, 29, 20);
-  ctx.quadraticCurveTo(38, 24, 45, 19);
-  ctx.stroke();
-  // dentinhos aparecendo na mordida
-  if (j.phase === 'eat' && j.t > 0.25 && j.t < 0.82) {
-    ctx.fillStyle = '#fff8e8';
-    for (const dx of [31, 40]) {
+function drawGators(now) {
+  for (const g of gators) {
+    const s = g.size;
+    ctx.save();
+    ctx.translate(g.x, g.y + Math.sin(g.phase) * 2.4);
+    ctx.scale(g.dir * s, s);
+    // rastro e ondinhas
+    ctx.strokeStyle = 'rgba(230,255,250,.55)';
+    ctx.lineWidth = 2.6;
+    for (let i = 0; i < 3; i++) {
       ctx.beginPath();
-      ctx.moveTo(dx, 20); ctx.lineTo(dx + 4, 20); ctx.lineTo(dx + 2, 27);
+      ctx.ellipse(-58 - i * 24, 12, 20 + i * 8, 4.6 + i * 1.8, 0, Math.PI * 0.15, Math.PI * 0.85);
+      ctx.stroke();
+    }
+    // cauda ondulando
+    const tailWag = Math.sin(g.phase * 1.6) * 9;
+    ctx.strokeStyle = '#3f6b35';
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 15;
+    ctx.beginPath();
+    ctx.moveTo(-38, 2);
+    ctx.quadraticCurveTo(-72, -4 + tailWag, -98, 8 + tailWag * 1.5);
+    ctx.stroke();
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(-92, 7 + tailWag * 1.5);
+    ctx.quadraticCurveTo(-112, 12 + tailWag * 2, -124, 4 + tailWag * 2.2);
+    ctx.stroke();
+    // corpo couraçado meio submerso
+    const hide = ctx.createLinearGradient(0, -20, 0, 18);
+    hide.addColorStop(0, '#5d8f4c');
+    hide.addColorStop(0.55, '#406b36');
+    hide.addColorStop(1, '#2c4f2a');
+    ctx.fillStyle = hide;
+    ctx.beginPath(); ctx.ellipse(0, 2, 56, 19, 0, 0, Math.PI * 2); ctx.fill();
+    // placas do dorso
+    ctx.fillStyle = '#2c4f2a';
+    for (let i = 0; i < 7; i++) {
+      const px = -42 + i * 14;
+      ctx.beginPath();
+      ctx.moveTo(px - 6, -12); ctx.lineTo(px, -22 - Math.sin(i / 6 * Math.PI) * 4); ctx.lineTo(px + 7, -12);
       ctx.closePath(); ctx.fill();
     }
-  }
-  // olho âmbar bem vivo
-  ctx.fillStyle = '#fff3d6';
-  ctx.beginPath(); ctx.ellipse(13, -8, 8.5, 7.5, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#d98a1f';
-  ctx.beginPath(); ctx.ellipse(15, -8, 5.6, 6.2, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#1c1208';
-  ctx.beginPath(); ctx.ellipse(16.5, -8, 2.5, 4.8, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#fff';
-  ctx.beginPath(); ctx.ellipse(14.2, -11, 1.5, 1.5, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#4a2812';
-  ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.arc(13, -9, 9.5, Math.PI * 1.08, Math.PI * 1.72); ctx.stroke();
-  // bigodes
-  ctx.strokeStyle = 'rgba(255,248,232,.9)';
-  ctx.lineWidth = 1.7;
-  for (let i = 0; i < 3; i++) {
-    ctx.beginPath();
-    ctx.moveTo(34, 10 + i * 4);
-    ctx.quadraticCurveTo(52, 7 + i * 5, 67, 3 + i * 7);
-    ctx.stroke();
-  }
-  // rabinho de peixe na boca depois de limpar o cesto
-  if (j.ate > 0 && j.phase !== 'approach') {
-    ctx.save();
-    ctx.translate(43, 24);
-    ctx.rotate(0.55 + Math.sin(now / 120) * 0.12);
-    ctx.fillStyle = '#7fb3b0';
-    ctx.beginPath();
-    ctx.moveTo(0, 0); ctx.lineTo(20, -10); ctx.lineTo(17, 0); ctx.lineTo(21, 10);
-    ctx.closePath(); ctx.fill();
+    // patas remando
+    ctx.strokeStyle = '#35592f';
+    ctx.lineWidth = 9;
+    for (const [lx, ph] of [[-28, 0], [30, 2.2]]) {
+      const kick = Math.sin(g.phase * 1.8 + ph) * 8;
+      ctx.beginPath();
+      ctx.moveTo(lx, 14);
+      ctx.quadraticCurveTo(lx - 6, 26, lx - 14 + kick, 31);
+      ctx.stroke();
+    }
+    // cabeça e focinho comprido com dentes
+    ctx.fillStyle = '#4c7a3e';
+    ctx.beginPath(); ctx.ellipse(52, -6, 27, 15, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(82, -1, 27, 9.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#3a6130';
+    ctx.beginPath(); ctx.ellipse(84, 7, 25, 6.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff8e8';
+    for (let i = 0; i < 6; i++) {
+      const dx = 66 + i * 8;
+      ctx.beginPath();
+      ctx.moveTo(dx, 4); ctx.lineTo(dx + 4.6, 4); ctx.lineTo(dx + 2.3, 10.5);
+      ctx.closePath(); ctx.fill();
+    }
+    // narinas e olhos saltados
+    ctx.fillStyle = '#223d1f';
+    ellipse(102, -6, 2.6, 2); ctx.fill();
+    ellipse(94, -8, 2.4, 1.8); ctx.fill();
+    for (const ex of [40, 56]) {
+      ctx.fillStyle = '#4c7a3e';
+      ellipse(ex, -19, 7.5, 6.5); ctx.fill();
+      ctx.fillStyle = '#f2d24b';
+      ellipse(ex, -20, 4.6, 4.6); ctx.fill();
+      ctx.fillStyle = '#17202a';
+      ellipse(ex + 1, -20, 1.8, 3.6); ctx.fill();
+    }
     ctx.restore();
   }
-  ctx.restore();
+}
 
+// Donut: faixa de lama da margem exposta quando a água cai pela metade.
+function drawLowWater(now) {
+  if (game.waterLevel <= 0.01) return;
+  const drop = waterDropPx();
+  const top = L.waterTop;
+  const bottom = top + drop + 26;
+  ctx.save();
+  const mud = ctx.createLinearGradient(0, top - 6, 0, bottom + 30);
+  mud.addColorStop(0, '#a06a38');
+  mud.addColorStop(0.55, '#8a5a30');
+  mud.addColorStop(1, 'rgba(122,82,44,0)');
+  ctx.fillStyle = mud;
+  ctx.globalAlpha = 0.92 * game.waterLevel;
+  ctx.beginPath();
+  ctx.moveTo(0, top);
+  ctx.quadraticCurveTo(W * 0.33, top + 14, W * 0.67, top + 2);
+  ctx.quadraticCurveTo(W * 0.87, top - 4, W, top + 6);
+  ctx.lineTo(W, bottom);
+  ctx.quadraticCurveTo(W * 0.7, bottom + 18 + Math.sin(now / 700) * 3, W * 0.4, bottom + 8);
+  ctx.quadraticCurveTo(W * 0.15, bottom + 16, 0, bottom + 4);
+  ctx.closePath(); ctx.fill();
+  // lama rachada e poças
+  const rnd = seeded(31337);
+  ctx.strokeStyle = 'rgba(60,36,16,.5)';
+  ctx.lineWidth = 1.6;
+  for (let i = 0; i < 42; i++) {
+    const x = rnd() * W, y = top + 12 + rnd() * Math.max(10, drop - 8);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + 12 + rnd() * 22, y + rand(-4, 4));
+    ctx.lineTo(x + 22 + rnd() * 26, y + rand(-6, 8));
+    ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(87,196,189,.55)';
+  for (let i = 0; i < 9; i++) {
+    const x = rnd() * W, y = top + 18 + rnd() * Math.max(10, drop - 14);
+    ctx.beginPath(); ctx.ellipse(x, y, 16 + rnd() * 30, 4 + rnd() * 4, 0, 0, Math.PI * 2); ctx.fill();
+  }
   ctx.restore();
 }
 
@@ -2423,7 +2445,7 @@ function drawFisherman(now) {
   const react = game.react && now < game.react.until ? game.react.kind : null;
   const bounce = react === 'festa' ? Math.abs(Math.sin(now / 170)) * 9
     : Math.sin(now / 900) * 1.6;
-  const lean = react === 'triste' ? 0.07 : react === 'macaco' ? 0.10 : 0.02;
+  const lean = react === 'triste' ? 0.07 : react === 'susto' ? 0.10 : 0.02;
   const x = L.fisherman.x, feetY = L.fisherman.feetY - bounce;
 
   // sombra
@@ -2537,8 +2559,8 @@ function drawFisherman(now) {
     ctx.beginPath(); ctx.moveTo(19, -134); ctx.quadraticCurveTo(38, -118, handRod.x, handRod.y); ctx.stroke();
     ctx.fillStyle = skinDark;
     ellipse(-52, -190, 7.4, 7.4); ctx.fill();
-  } else if (react === 'macaco') {
-    // aponta pro cesto/macaco, de olho no ladrão
+  } else if (react === 'susto') {
+    // aponta assustado pra confusão no rio
     ctx.beginPath(); ctx.moveTo(-19, -134); ctx.quadraticCurveTo(-34, -112, -22, -92); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(19, -134); ctx.quadraticCurveTo(52, -128, 74, -112); ctx.stroke();
     ctx.fillStyle = skinDark;
@@ -2560,7 +2582,7 @@ function drawFisherman(now) {
 
   // cabeça
   const headY = -164 + (react === 'triste' ? 5 : 0);
-  const headTilt = react === 'macaco' ? 0.16 : react === 'triste' ? 0.1 : 0;
+  const headTilt = react === 'susto' ? 0.16 : react === 'triste' ? 0.1 : 0;
   ctx.save();
   ctx.translate(2, headY);
   ctx.rotate(headTilt);
@@ -2608,18 +2630,18 @@ function drawFisherman(now) {
       ctx.beginPath(); ctx.arc(s * 9, -4, 5, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke();
     }
   } else {
-    const look = react === 'macaco' ? 3 : game.hooked ? 2 : 1;
+    const look = react === 'susto' ? 3 : game.hooked ? 2 : 1;
     for (const s of [-1, 1]) {
       ctx.fillStyle = '#fff';
-      ellipse(s * 9, -5, 5.2, react === 'macaco' ? 6.4 : 5.4); ctx.fill();
+      ellipse(s * 9, -5, 5.2, react === 'susto' ? 6.4 : 5.4); ctx.fill();
       ctx.fillStyle = '#1c1208';
       ellipse(s * 9 + look, -5 + (react === 'triste' ? 1.6 : 0), 2.7, 3.1); ctx.fill();
     }
-    // sobrancelhas: concentração na fisgada, susto com o macaco
+    // sobrancelhas: concentração na fisgada, susto com a sabotagem
     ctx.strokeStyle = '#241611'; ctx.lineWidth = 3;
     for (const s of [-1, 1]) {
       ctx.beginPath();
-      const lift = react === 'macaco' ? -5 : game.hooked ? 2.4 : 0;
+      const lift = react === 'susto' ? -5 : game.hooked ? 2.4 : 0;
       ctx.moveTo(s * 4, -14 + lift + (game.hooked ? 2 : 0));
       ctx.lineTo(s * 15, -15 + lift);
       ctx.stroke();
@@ -2636,7 +2658,7 @@ function drawFisherman(now) {
     ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#fff';
     rr(-5, 13.4, 14, 3.6, 1.8); ctx.fill();
-  } else if (react === 'macaco') {
+  } else if (react === 'susto') {
     ctx.fillStyle = '#6e2a1a';
     ellipse(3, 14, 5, 6.4); ctx.fill();
   } else if (react === 'triste') {
@@ -2984,32 +3006,6 @@ function draw(now) {
   drawBankAndRiver(now, 'dynamic');
   drawAtmosphere(now, false);
 
-  // ponto dourado da ilha
-  if (now < game.islandUntil) {
-    const s = game.islandSpot;
-    const pulse = 1 + Math.sin(now / 330) * 0.07;
-    const g = ctx.createRadialGradient(s.x, s.y, 6, s.x, s.y, 96 * pulse);
-    g.addColorStop(0, 'rgba(255,224,140,.75)');
-    g.addColorStop(0.65, 'rgba(255,196,80,.34)');
-    g.addColorStop(1, 'rgba(255,196,80,0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.ellipse(s.x, s.y, 96 * pulse, 42 * pulse, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255,233,168,.95)';
-    ctx.lineWidth = 3;
-    ctx.setLineDash([12, 8]);
-    ctx.lineDashOffset = -now / 40;
-    ctx.beginPath();
-    ctx.ellipse(s.x, s.y, 82 * pulse, 35 * pulse, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.fillStyle = '#fff3d6';
-    ctx.font = '900 19px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('×5', s.x, s.y - 40);
-  }
-
   // ondinhas
   for (const r of ripples) {
     ctx.strokeStyle = 'rgba(230,255,250,' + Math.max(0, r.alpha) + ')';
@@ -3019,9 +3015,12 @@ function draw(now) {
     ctx.stroke();
   }
 
+  drawLowWater(now);
   for (const fish of fishes) drawFish(fish, now);
+  drawGators(now);
   drawCapybara(now);
   drawDonut(now);
+  drawMiniDino(now);
 
   // peixe voando pro cesto
   for (const f of flyingFish) {
@@ -3035,19 +3034,8 @@ function draw(now) {
   drawBasket(now);
   const { hand } = drawFisherman(now);
   drawRodAndLure(now, hand);
-  drawMonkey(now);
-  drawJaguar(now);
+  drawBirds(now);
 
-  // coco caindo
-  for (const c of coconuts) {
-    const t = Math.min(1, c.t);
-    const x = c.x + (c.tx - c.x) * t;
-    const y = c.y + (c.ty - c.y) * t * t;
-    ctx.fillStyle = '#5d7a2e';
-    ellipse(x, y, 13, 15); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,.3)';
-    ellipse(x - 4, y - 5, 4, 5); ctx.fill();
-  }
   // pétalas de rosa
   for (const p of petals) {
     ctx.save();

@@ -27,7 +27,16 @@
 
   <!-- Aviso de presente / acontecimento -->
   <div id="banner" class="escondido" role="status"></div>
-  <div id="efeitos-ativos"></div>
+
+  <!-- Caos do Rio: medidor que enche com presentes até a invasão de jacarés -->
+  <div id="caos" role="status" aria-label="Medidor do Caos do Rio">
+    <div id="caos-titulo"><span>🐊 Caos do Rio</span><strong id="caos-pct">0%</strong></div>
+    <div id="caos-barra"><div id="caos-preenchimento"></div></div>
+    <div id="caos-legenda">Presentes enchem o caos… a 100% os jacarés invadem!</div>
+  </div>
+
+  <!-- No máximo 3 efeitos de presente ao mesmo tempo; o resto espera na fila -->
+  <div id="efeitos-ativos" role="status" aria-label="Efeitos ativos na pescaria"></div>
 
   <!-- Mini-guia do controle Bluetooth (aparece quando ele conecta) -->
   <div id="controle-guia" class="escondido" role="status"></div>
@@ -39,15 +48,16 @@
   <aside id="presentes-guia" aria-label="O que cada presente faz">
     <strong>🎁 Presentes da live</strong>
     <ul>
-      <li>🌹 <b>Rosa</b> chama Dourado de 100 pts</li>
-      <li>❤️ <b>Coração</b> protege o cesto 30s</li>
-      <li>🦫 <b>Capivara</b> assusta e atrai peixão</li>
-      <li>🍩 <b>Donut</b> cardume faminto pra isca</li>
-      <li>🌴 <b>Coqueiro</b> coco espanta peixe perto</li>
-      <li>👦 <b>Menino</b> macaco rouba 2 peixes</li>
-      <li>🎩 <b>Chapéu</b> onça come todos do cesto</li>
-      <li>🏝️ <b>Ilha</b> maré: peixes somem por 8s</li>
-      <li>🌌 <b>Galáxia</b> noite escura, só a isca brilha</li>
+      <li>🌹 <b>Rosa</b> 1 · atrai peixes pra isca</li>
+      <li>✨ <b>GG</b> 1 · +1 peixe no cesto</li>
+      <li>🫰 <b>Mãos coração</b> 5 · pássaros comem do cesto 4s</li>
+      <li>🦖 <b>Mini Dino</b> 10 · espanta os peixes</li>
+      <li>🦫 <b>Capivara</b> 30 · traz peixe lendário</li>
+      <li>🍩 <b>Donut</b> 30 · água cai pela metade 10s</li>
+      <li>🎩 <b>Chapéu e Bigode</b> 99 · peixes mais fortes</li>
+      <li>🎮 <b>Controle</b> 100 · inverte os controles</li>
+      <li>🌌 <b>Galáxia</b> 1.000 · noite escura</li>
+      <li>🐊 <b>Caos 100%</b> · invasão de jacarés 10s</li>
     </ul>
   </aside>
 
@@ -64,18 +74,18 @@
     </label>
     <p class="grupo-presentes ajuda">Ajudam o pescador</p>
     <div class="grade-presentes">
-      <button type="button" data-presente="rose">🌹 Rosa</button>
-      <button type="button" data-presente="heart">❤️ Coração</button>
-      <button type="button" data-presente="capybara">🦫 Capivara</button>
-      <button type="button" data-presente="donut">🍩 Donut</button>
+      <button type="button" data-presente="rose">🌹 Rosa · 1</button>
+      <button type="button" data-presente="gg">✨ GG · 1</button>
+      <button type="button" data-presente="capybara">🦫 Capivara · 30</button>
     </div>
     <p class="grupo-presentes atrapalha">Atrapalham o pescador</p>
     <div class="grade-presentes sabotagem">
-      <button type="button" data-presente="palm">🌴 Coqueiro</button>
-      <button type="button" data-presente="boy">👦 Menino</button>
-      <button type="button" data-presente="mustache">🎩 Chapéu de Bigode</button>
-      <button type="button" data-presente="island">🏝️ Ilha</button>
-      <button type="button" data-presente="galaxy">🌌 Galáxia</button>
+      <button type="button" data-presente="heart_hands">🫰 Mãos coração · 5</button>
+      <button type="button" data-presente="mini_dino">🦖 Mini Dino · 10</button>
+      <button type="button" data-presente="donut">🍩 Donut · 30</button>
+      <button type="button" data-presente="mustache">🎩 Chapéu e Bigode · 99</button>
+      <button type="button" data-presente="game_controller">🎮 Controle · 100</button>
+      <button type="button" data-presente="galaxy">🌌 Galáxia · 1.000</button>
     </div>
     <p class="dica">Na live de verdade o presente entra sozinho. Estes botões são só reserva.</p>
   </section>
@@ -95,15 +105,16 @@
       <h1>Pesca no Rio<br>da Aldeia</h1>
       <p class="subtitulo">Arraste o dedo pra mover a isca. Quando o peixe fisgar, toque em <strong>PUXA!</strong> e encha o cesto em 2 minutos.</p>
       <ul class="regras">
-        <li>🌹 <strong>Rosa</strong> chama um <strong>Dourado de 100 pontos</strong> nadando pra isca.</li>
-        <li>❤️ <strong>Coração</strong> protege o cesto por 30 segundos.</li>
-        <li>🦫 <strong>Capivara</strong> assusta... e depois atrai peixão.</li>
-        <li>🍩 <strong>Donut</strong> cai gigante no rio e chama o cardume faminto pra isca!</li>
-        <li>🌴 <strong>Coqueiro</strong> derruba coco perto da isca e espanta os peixes de perto!</li>
-        <li>👦 <strong>Menino</strong> chama o macaco, que desce e rouba 2 peixes do cesto. Toque nele pra espantar!</li>
-        <li>🎩 <strong>Chapéu de Bigode</strong> chama a onça-pintada: ela come TODOS os peixes do cesto e sai correndo!</li>
-        <li>🏝️ <strong>Ilha</strong> traz a maré: TODOS os peixes somem por 8 segundos!</li>
-        <li>🌌 <strong>Galáxia</strong> apaga a luz: noite escura por 10 segundos e só a isca brilha!</li>
+        <li>🌹 <strong>Rosa</strong> (1) atrai os peixes pra perto da isca.</li>
+        <li>✨ <strong>GG</strong> (1) adiciona um peixe extra direto no cesto.</li>
+        <li>🫰 <strong>Mãos fazendo coração</strong> (5): pássaros comem peixes do cesto por 4 segundos!</li>
+        <li>🦖 <strong>Mini Dino</strong> (10) espanta os peixes por alguns segundos.</li>
+        <li>🦫 <strong>Capivara</strong> (30) pula no rio e traz um <strong>peixe lendário</strong> pro cesto.</li>
+        <li>🍩 <strong>Donut</strong> (30): a água cai pela metade e aparecem menos peixes por 10 segundos.</li>
+        <li>🎩 <strong>Chapéu e Bigode</strong> (99): os peixes ficam mais fortes e difíceis de capturar.</li>
+        <li>🎮 <strong>Controle de Videogame</strong> (100) inverte os controles do pescador!</li>
+        <li>🌌 <strong>Galáxia</strong> (1.000): a noite cai por 10 segundos e só a isca brilha.</li>
+        <li>🐊 Presentes enchem o <strong>Caos do Rio</strong>: a 100%, <strong>INVASÃO DE JACARÉS</strong> por 10 segundos! No máximo <strong>3 efeitos</strong> ao mesmo tempo — o resto espera na fila.</li>
       </ul>
 
       <div class="conta">
@@ -120,7 +131,7 @@
       </div>
 
       <button id="btn-pescar" type="button">PESCAR!</button>
-      <p id="controle-dica">🎮 Tem controle Bluetooth? Conecte no celular e aperte um botão dele: analógico move a isca, <strong>A/X</strong> puxa e <strong>B</strong> espanta o macaco.</p>
+      <p id="controle-dica">🎮 Tem controle Bluetooth? Conecte no celular e aperte um botão dele: analógico move a isca, <strong>A/X</strong> puxa e <strong>B</strong> fecha o painel de teste.</p>
       <p id="inicio-status">Conectando no servidor do jogo...</p>
     </div>
   </section>

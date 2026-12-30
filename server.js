@@ -215,13 +215,12 @@ try {
   const lib = require('tiktok-live-connector');
   TikTokLiveConnection = lib.TikTokLiveConnection;
   WebcastEvent = lib.WebcastEvent;
-  // A rota Euler de roomId exige plano Business; sem chave, desliga para
-  // não poluir o erro. A assinatura do WebSocket continua pela Euler
-  // (anônima ou com a chave gratuita SIGN_API_KEY, se definida).
-  if (!process.env.SIGN_API_KEY) {
-    if (lib.IsLiveRouteConfig) lib.IsLiveRouteConfig.skipFetchRoomIdFromEulerRoute = true;
-    if (lib.RoomIdRouteConfig) lib.RoomIdRouteConfig.skipFetchRoomIdFromEulerRoute = true;
-  }
+  // A rota Euler de roomId exige plano Business, então fica SEMPRE
+  // desligada, com ou sem chave: com SIGN_API_KEY válida ela gerava
+  // 401 intermitente. A chave gratuita serve só pra assinatura do
+  // WebSocket (options.apiKey); a sala é resolvida pelas rotas públicas.
+  if (lib.IsLiveRouteConfig) lib.IsLiveRouteConfig.skipFetchRoomIdFromEulerRoute = true;
+  if (lib.RoomIdRouteConfig) lib.RoomIdRouteConfig.skipFetchRoomIdFromEulerRoute = true;
 } catch (err) {
   console.error('[tiktok] biblioteca não carregou:', safeLogText(err && err.message));
 }

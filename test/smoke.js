@@ -3,7 +3,7 @@
  * Teste de fumaça: sobe o servidor em modo teste (sem conectar no TikTok),
  * confere a página, /health, o WebSocket recebendo demonstrações do novo
  * sistema de presentes (GG, amo você, heart me, mãos coração, mini dino,
- * perfume, coqueiro/água turva, corgi/piranhas, super GG/arco, galáxia...)
+ * perfume, coqueiro/água turva, corgi/nave espacial, super GG/arco, galáxia...)
  * e a troca de @ sem live.
  * Uso: npm test
  */
@@ -67,7 +67,7 @@ async function main() {
       jsText.includes("heart_hands:     { label: 'MÃOS FAZENDO CORAÇÃO', icon: '🫰', coins: 5, side: 'atrapalha', rank: 25") &&
       jsText.includes("perfume:         { label: 'um PERFUME', icon: '🧴', coins: 20, side: 'ajuda', rank: 20") &&
       jsText.includes("coconut_tree:    { label: 'um COQUEIRO', icon: '🌴', img: 'img/coconut_tree.png', coins: 199, side: 'atrapalha', rank: 70, durationMs: 30000") &&
-      jsText.includes("piranhas:        { label: 'um CORGI', icon: '🐶', img: 'img/corgi.png', coins: 299, side: 'atrapalha', rank: 80, durationMs: 15000") &&
+      jsText.includes("piranhas:        { label: 'um CORGI', icon: '🐶', img: 'img/corgi.png', coins: 299, side: 'atrapalha', rank: 90, durationMs: 10000") &&
       jsText.includes("super_gg:        { label: 'um SUPER GG', icon: '🏹', coins: 100, side: 'atrapalha', rank: 60, durationMs: 20000") &&
       jsText.includes("love_you:        { label: 'um AMO VOCÊ', icon: '💖', coins: 1, side: 'atrapalha', rank: 10, durationMs: 10000") &&
       jsText.includes("heart_me:        { label: 'um HEART ME', icon: '🫶', img: 'img/heart_me.png', coins: 1, side: 'ajuda', rank: 50, durationMs: 7000") &&
@@ -154,12 +154,24 @@ async function main() {
       !jsText.includes('peixe_boi') && !jsText.includes('summonManatee') &&
       html.includes('data-presente="heart_me"') &&
       html.includes('lontra traz peixe raro pro cesto'));
-    check('piranhas 15s misturadas; pescar uma tira 5 segundos',
-      jsText.includes('function summonPiranhas(from)') &&
-      jsText.includes("spawnFish('piranha'") &&
-      jsText.includes('const PIRANHA_TIME_PENALTY = 5;') &&
-      jsText.includes('game.timeLeft = Math.max(0, game.timeLeft - PIRANHA_TIME_PENALTY)') &&
-      jsText.includes('if (fish.piranha) { piranhaPenalty(fish); return; }'));
+    check('corgi: nave espacial abduz peixes e pescador por 10s e tira 5s do contador',
+      jsText.includes('function summonCorgiUfo(from)') &&
+      jsText.includes('function updateCorgiUfo(dt)') &&
+      jsText.includes('function drawCorgiUfo(now)') &&
+      jsText.includes('drawCorgiUfo(now); // nave, feixe e peixes subindo') &&
+      jsText.includes('const UFO_TIME_PENALTY = 5;') &&
+      jsText.includes('game.timeLeft = Math.max(0, game.timeLeft - UFO_TIME_PENALTY)') &&
+      jsText.includes('game.ufoUntil = Math.max(game.ufoUntil, now + 10000)') &&
+      jsText.includes('captured: fishes.map') &&
+      jsText.includes('a nave devolve todo mundo') &&
+      jsText.includes('A nave devolveu todo mundo') &&
+      jsText.includes('abductionLift(0.25)') &&
+      !jsText.includes('summonPiranhas') && !jsText.includes('piranhaPenalty') &&
+      html.includes('nave abduz peixes e pescador 10s'));
+    check('banner da rosa desce pra não tampar o macaco',
+      jsText.includes('awayFromMonkey: item.key === \'rose\'') &&
+      jsText.includes('awayFromMonkey: key === \'rose\'') &&
+      jsText.includes("classList.toggle('banner-longe-macaco'"));
     check('perfume: +5 segundos no relógio da rodada, com aviso na tela',
       jsText.includes('const PERFUME_TIME_BONUS = 5;') &&
       jsText.includes('const bonus = PERFUME_TIME_BONUS;') &&
@@ -188,10 +200,12 @@ async function main() {
       jsText.includes('function drawRainAndMud(now)') &&
       jsText.includes('drawRainAndMud(now); // coqueiro: chuva forte + lama nas bordas (30s)') &&
       jsText.includes('manchas de LAMA marrom') && jsText.includes('MUD_SPLATS'));
-    check('corgi substitui o tubarão nas piranhas (299 moedas)',
+    check('corgi é a nave espacial de 299 moedas (sem piranhas nem tubarão)',
       html.includes('data-presente="piranhas"><img class="gift-img" src="img/corgi.png"') &&
-      html.includes('<b>Corgi</b> 299 · piranhas no rio 15s') &&
-      !html.includes('Tubarão') && !jsText.includes('TUBARÃO'));
+      html.includes('<b>Corgi</b> 299 · nave abduz peixes e pescador 10s') &&
+      html.includes('Corgi/Nave Espacial · 299') &&
+      !html.includes('Tubarão') && !jsText.includes('TUBARÃO') &&
+      !html.includes('piranhas no rio'));
     check('caos do rio variado: jacarés, onças e jiboias em bando, 10s, contador zerando',
       html.includes('id="caos"') && html.includes('id="caos-preenchimento"') &&
       jsText.includes('const CHAOS_INVASION_MS = 10000;') &&
@@ -257,6 +271,9 @@ async function main() {
       jsText.includes('L.ambientFish = 11') &&
       jsText.includes('W = clamp(Math.round(H * aspect), 720, 1500)'));
     const css = await (await fetch(BASE + '/style.css')).text();
+    check('CSS do banner longe do macaco existe nas duas orientações',
+      css.includes('#banner.banner-longe-macaco') &&
+      css.includes('body.paisagem #banner.banner-longe-macaco'));
     check('palco preenche a tela toda nas duas orientações, sem faixas',
       css.includes('width: 100dvw;') && css.includes('height: 100dvh;') &&
       css.includes('position: fixed;') && !css.includes('calc(100dvh * 9 / 16)'));
@@ -356,7 +373,7 @@ async function main() {
     const coconutMsg = messages.find((m) => m.type === 'gift' && m.giftKey === 'coconut_tree');
     check('coqueiro de demonstração vale 199 moedas', !!coconutMsg && coconutMsg.diamonds === 199);
     const corgiMsg = messages.find((m) => m.type === 'gift' && m.giftKey === 'piranhas');
-    check('corgi/piranhas de demonstração vale 299 moedas', !!corgiMsg && corgiMsg.diamonds === 299);
+    check('corgi/nave de demonstração vale 299 moedas', !!corgiMsg && corgiMsg.diamonds === 299);
 
     ws.send(JSON.stringify({ type: 'setUsername', username: '@Cortes_ptx13' }));
     await sleep(350);

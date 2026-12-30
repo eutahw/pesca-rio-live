@@ -68,8 +68,11 @@ let username = cleanUsername(process.env.TIKTOK_USERNAME || 'eutahw') || 'eutahw
 let liveStatus = { state: 'aguardando', username, message: 'Procurando a live do @' + username + '...' };
 
 function cleanUsername(raw) {
-  const u = String(raw || '').trim().replace(/^@/, '');
-  return /^[A-Za-z0-9._]{2,24}$/.test(u) ? u : null;
+  // O TikTok trata o @ com maiúscula como conta inexistente na busca da
+  // live (Cortes_ptx13 = user_not_found, cortes_ptx13 resolve), então
+  // normaliza tudo para minúsculas.
+  const u = String(raw || '').trim().replace(/^@/, '').toLowerCase();
+  return /^[a-z0-9._]{2,24}$/.test(u) ? u : null;
 }
 
 const server = http.createServer((req, res) => {
@@ -317,10 +320,12 @@ async function connectTikTok() {
       setStatus('offline', 'O @' + username + ' ainda não está ao vivo. O jogo tenta de novo sozinho a cada 30s.');
     } else if (/401|api key|Anonymous access/i.test(msg)) {
       setStatus('offline', 'O TikTok pediu uma chave gratuita de assinatura (Euler Stream). Os botões de teste funcionam; tentando de novo em 30s.');
+    } else if (/user_not_found/i.test(msg)) {
+      setStatus('offline', 'Não achei a conta @' + username + ' no TikTok. Confira o @ (tudo minúsculo) e tente de novo.');
     } else if (/blocked|SIGI_STATE|Invalid response/i.test(msg)) {
-      setStatus('offline', 'O TikTok bloqueou a busca da live neste servidor agora. Tentando de novo em 15s...');
+      setStatus('offline', 'O TikTok bloqueou a busca da live neste servidor agora. Tentando de novo em 30s...');
       clearTimeout(retryTimer);
-      retryTimer = setTimeout(connectTikTok, 15000);
+      retryTimer = setTimeout(connectTikTok, 30000);
       return;
     } else {
       setStatus('offline', 'Não consegui conectar agora. Tentando de novo em 30s.');

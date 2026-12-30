@@ -116,7 +116,8 @@ const game = {
   basketShieldUntil: 0,  // Bengala Doce: cesto protegido por 7s (macaco/pássaros não roubam)
   lastShieldBlockAt: 0,  // anti-spam do aviso de bloqueio do escudo
   bowCooldownUntil: 0,   // intervalo entre flechadas
-  ufoUntil: 0,           // corgi (299): nave abduz peixes e pescador por 10s
+  ufoUntil: 0,           // corgi (299): CUTSCENE da nave por 30s (escurece, abduz tudo, devolve só o pescador)
+  roundId: 0,            // identifica a rodada (pra nave não descontar cesto de rodada nova)
   murkyUntil: 0,         // coqueiro: água turva por 30s
   murkiness: 0,          // 0 água limpa .. 1 água bem turva (animado)
   waterDropUntil: 0,     // donut: nível da água cai pela metade
@@ -152,7 +153,7 @@ let donutAnim = null; // donut gigante caindo / boiando no rio
 let monkeys = [];     // macacos da rosa, roubando peixes do cesto
 let otter = null;     // lontra do Heart Me trazendo peixe raro
 let hurricane = null; // furacão do chapéu e bigode atravessando o rio
-let ufo = null;       // nave espacial do corgi abduzindo todo mundo
+let ufo = null;       // cutscene da nave espacial do corgi
 const corgiImg = new Image(); corgiImg.src = 'img/corgi.png'; // piloto da nave
 let chaosAnimals = []; // bando da invasão do Caos do Rio
 let arrows = [];     // flechas voando (presente do arco)
@@ -268,7 +269,10 @@ function remapEntities(oldW, oldH) {
   for (const m of monkeys) move(m);
   if (otter) move(otter);
   if (hurricane) hurricane.x *= sx;
-  if (ufo) { ufo.x *= sx; for (const c of ufo.captured) { c.homeX *= sx; c.homeY *= sy; } }
+  if (ufo) {
+    for (const c of ufo.captured) { c.homeX *= sx; c.homeY *= sy; }
+    for (const c of ufo.capturedBasket || []) { c.homeX *= sx; c.homeY *= sy; }
+  }
 }
 function fitCanvas() {
   const r = canvas.getBoundingClientRect();
@@ -479,7 +483,10 @@ const sfx = {
   galaxy: () => { notes([1568, 1319, 1047, 784, 523], 'sine', 0.09, 0.16); tone(262, 1.4, 'sine', 0.05, 196, 0.2); },
   bow: () => { noiseHit(0.16, 2600, 0.07, 900, 0, 'bandpass'); tone(1500, 0.18, 'sawtooth', 0.04, 420); },
   bowDraw: () => tone(320, 0.35, 'triangle', 0.08, 760),
-  ufo: () => { tone(1240, 1.2, 'sine', 0.07, 240); tone(760, 1.0, 'triangle', 0.06, 1640, 0.45); tone(1640, 0.9, 'sine', 0.05, 520, 1.05); },
+  ufo: () => { tone(1240, 1.2, 'sine', 0.07, 240); tone(760, 1.0, 'triangle', 0.06, 1640, 0.45); tone(1640, 0.9, 'sine', 0.05, 520, 1.05); noiseHit(1.5, 900, 0.05, 2400, 0.15, 'bandpass'); },
+  ufoBeam: () => { tone(196, 1.8, 'sine', 0.1, 392); tone(587, 1.5, 'triangle', 0.06, 1175, 0.15); noiseHit(1.4, 1800, 0.045, 700, 0, 'bandpass'); },
+  ufoDepart: () => { tone(1568, 1.7, 'sine', 0.08, 220); noiseHit(1.5, 2400, 0.07, 500, 0, 'bandpass'); },
+  ufoReturn: () => { tone(440, 1.1, 'sine', 0.07, 880); tone(880, 0.9, 'triangle', 0.055, 587, 0.55); },
   monkey: () => { tone(950, 0.08, 'square', 0.07, 1500); tone(1300, 0.08, 'square', 0.07, 850, 0.09); tone(1050, 0.11, 'square', 0.07, 1600, 0.18); },
   otter: () => { tone(660, 0.13, 'sine', 0.08, 990); tone(990, 0.16, 'sine', 0.08, 1320, 0.12); noiseHit(0.3, 1000, 0.05, 400, 0.05); },
   hurricane: () => { noiseHit(1.4, 420, 0.16, 1400, 0, 'bandpass'); tone(82, 1.1, 'sawtooth', 0.1, 210); tone(55, 0.8, 'sine', 0.12, 42, 0.25); },
@@ -578,6 +585,7 @@ function sparkle(x, y, n, color) {
 // ------------------------------------------------------------------ rodada
 function startRound() {
   game.playing = true;
+  game.roundId += 1;
   roundRanking = new Map(); // herói/vilão é por rodada (presente que continua pontua ao disparar)
   game.score = 0;
   game.basket = 0;
@@ -842,8 +850,8 @@ const GIFT_DEFS = {
                      effect: 'Arco e flecha', sub: 'A vara virou ARCO E FLECHA por 20s: mire e atire nos peixes!' },
   coconut_tree:    { label: 'um COQUEIRO', icon: '🌴', img: 'img/coconut_tree.png', coins: 199, side: 'atrapalha', rank: 70, durationMs: 30000,
                      effect: 'Água turva, chuva e lama', sub: 'Chuva forte e lama: água TURVA por 30s, difícil enxergar os peixes!' },
-  piranhas:        { label: 'um CORGI', icon: '🐶', img: 'img/corgi.png', coins: 299, side: 'atrapalha', rank: 90, durationMs: 10000,
-                     effect: 'Nave do corgi abduzindo', sub: 'EVENTO MISTERIOSO: a NAVE pilotada pelo corgi abduz TODOS os peixes E o pescador por 10s e tira 5s do relógio!' },
+  piranhas:        { label: 'um CORGI', icon: '🐶', img: 'img/corgi.png', coins: 299, side: 'atrapalha', rank: 90, durationMs: 30000,
+                     effect: 'Cutscene da nave do corgi (30s)', sub: 'CUTSCENE MISTERIOSA DE 30 SEGUNDOS: a tela escurece, a NAVE do corgi cruza o céu, abduz TODOS os peixes e o pescador, vai embora levando tudo e devolve SÓ o pescador, SEM os peixes do cesto! (-5s no relógio)' },
   galaxy:          { label: 'uma GALÁXIA', icon: '🌌', img: 'img/galaxy.png', coins: 1000, side: 'atrapalha', rank: 100, durationMs: GALAXY_NIGHT_MS,
                      effect: 'Noite escura', sub: 'Noite escura por 10s: só a isca brilha!' },
   other:           { label: 'um presente', icon: '🎁', coins: 1, side: 'ajuda', rank: 5, durationMs: 5000,
@@ -1347,47 +1355,183 @@ function updateHurricane(dt) {
   if (fishes.length) { game.hooked = null; fishes = []; els.puxa.classList.add('escondido'); }
 }
 
-// ------------------------------------------------------------------ nave do corgi
-// Corgi (299 moedas): evento especial e misterioso — uma NAVE ESPACIAL
-// pilotada pelo corgi desce sobre o rio, acende o feixe de abdução e
-// leva TODOS os peixes do rio E o pescador por 10 segundos, tirando
-// 5 segundos do contador da rodada. Depois a nave devolve todo mundo
-// pro lugar e some na neblina. (Substitui as piranhas de antes.)
+// ------------------------------------------------------------------ nave do corgi (CUTSCENE)
+// Corgi (299 moedas): CUTSCENE cinematográfica de 30 SEGUNDOS.
+//   0,0–7,5s   a tela fica TODA ESCURA, estrelas acendem e a nave GRANDE,
+//              em primeiro plano, cruza o céu com o corgi pilotando;
+//   7,5–10,5s  a nave reaparece acima do rio e paira misteriosa;
+//   10,5–18s   o feixe acende e ABDUZ TUDO: peixes do rio, peixes do
+//              cesto e o pescador sobem girando, devagar;
+//   18–25,5s   a nave VAI EMBORA levando todos, some no céu escuro e o
+//              rio fica vazio, em silêncio, sem o pescador;
+//   25,5–30s   ela volta só pra DEVOLVER O PESCADOR — sem os peixes do
+//              cesto (cesto vazio, pontos descontados) e sem os do rio.
+// Mantém o -5s no contador da rodada. (Substitui as piranhas de antes.)
 const UFO_TIME_PENALTY = 5;
+const UFO_CUTSCENE_SECONDS = 30;
+// Tempos de cada ato da cutscene de 30s (segundos desde o presente).
+const UFO_T = {
+  crossEnd: 7.5, hoverEnd: 10.5, beamStart: 10.2, abductEnd: 18,
+  departEnd: 23.5, returnStart: 25.5, returnEnd: 28.5,
+  fisherReturnStart: 26, fisherLand: 29
+};
 function ufoActive() { return !!ufo; }
-function ufoShipPos() {
-  // posição da nave conforme o tempo do evento (desce, paira, sobe)
-  const t = ufo ? ufo.t : 0;
-  const hoverY = L.land ? 104 : clamp(L.waterTop * 0.34, 118, 196);
-  const descend = smooth01(t / 1.7);
-  const ascend = smooth01((t - 8.9) / 1.1);
-  return {
-    x: (L.land ? W * 0.52 : W * 0.56) + Math.sin(t * 0.9) * 14,
-    y: -96 + (hoverY + 96) * descend - ascend * (hoverY + 190) +
-      Math.sin(t * 2.1) * 5 * descend
-  };
-}
 function smooth01(v) {
   v = clamp(v, 0, 1);
   return v * v * (3 - 2 * v);
 }
-// 0 = no chão/rio, 1 = abduzido lá em cima (com atraso por criatura)
+function lerp(a, b, k) { return a + (b - a) * k; }
+// Quão escura a tela está na cutscene: fecha rápido, segura no breu e
+// só clareia quando o pescador já voltou pra margem.
+function ufoDarkness() {
+  if (!ufo) return 0;
+  return smooth01(ufo.t / 1.2) * (1 - smooth01((ufo.t - 28.8) / 1.2));
+}
+function ufoHoverPos() {
+  return {
+    x: W * (L.land ? 0.55 : 0.54),
+    y: L.land ? 112 : clamp(L.waterTop * 0.34, 122, 192)
+  };
+}
+// Posição/tamanho da nave em cada ato da cutscene.
+function ufoShipState() {
+  const t = ufo ? ufo.t : 0;
+  const hover = ufoHoverPos();
+  const fgScale = clamp(W / 285, 1.78, 2.65);      // primeiro plano, gigante
+  const hoverScale = L.land ? 1.14 : 1.04;
+  if (t < UFO_T.crossEnd) { // ato 1: cruza o céu em primeiro plano, bem grande
+    const k = smooth01((t - 0.4) / 7.1);
+    return {
+      x: lerp(-320, W + 320, k),
+      y: H * (L.land ? 0.30 : 0.235) + Math.sin(k * Math.PI * 2) * 16,
+      scale: fgScale * (0.9 + Math.sin(k * Math.PI) * 0.22),
+      alpha: smooth01((t - 0.3) / 0.8),
+      beam: 0, phase: 'cruza'
+    };
+  }
+  if (t < UFO_T.hoverEnd) { // ato 2: reaparece e paira acima do rio
+    const k = smooth01((t - UFO_T.crossEnd) / 3);
+    return {
+      x: lerp(W + 210, hover.x, k),
+      y: lerp(-130, hover.y, k),
+      scale: lerp(1.38, hoverScale, k),
+      alpha: 1, beam: 0, phase: 'paira'
+    };
+  }
+  if (t < UFO_T.abductEnd) { // ato 3: feixe ligado, abduzindo tudo
+    return {
+      x: hover.x + Math.sin(t * 1.1) * 12,
+      y: hover.y + Math.sin(t * 2.2) * 5,
+      scale: hoverScale, alpha: 1,
+      beam: smooth01((t - UFO_T.beamStart) / 1.2) * (1 - smooth01((t - 17.6) / 0.8)),
+      phase: 'abduz'
+    };
+  }
+  if (t < UFO_T.departEnd) { // ato 4: vai embora levando todos, sumindo no céu
+    const k = smooth01((t - UFO_T.abductEnd) / 5.5);
+    return {
+      x: lerp(hover.x, W + 300, k),
+      y: lerp(hover.y, -180, k * k),
+      scale: lerp(hoverScale, 0.34, k),
+      alpha: 1 - smooth01((t - 22) / 1.5),
+      beam: 0, phase: 'foge'
+    };
+  }
+  if (t < UFO_T.returnStart) { // silêncio no escuro: rio vazio, sem pescador
+    return { x: hover.x, y: -180, scale: 0.5, alpha: 0, beam: 0, phase: 'sumiu' };
+  }
+  if (t < UFO_T.returnEnd) { // ato 5: volta só pra devolver o pescador
+    const k = smooth01((t - UFO_T.returnStart) / 3);
+    return {
+      x: lerp(W * 0.74, hover.x, k),
+      y: lerp(-140, hover.y, k),
+      scale: lerp(0.62, hoverScale, k),
+      alpha: smooth01((t - UFO_T.returnStart) / 0.8),
+      beam: smooth01((t - UFO_T.fisherReturnStart) / 1),
+      phase: 'devolve'
+    };
+  }
+  // desfecho: solta o pescador e some de vez enquanto a tela clareia
+  const k = smooth01((t - UFO_T.returnEnd) / 1.5);
+  return {
+    x: lerp(hover.x, hover.x + 120, k),
+    y: lerp(hover.y, -190, k),
+    scale: lerp(hoverScale, 0.5, k),
+    alpha: 1 - smooth01((t - 29.3) / 0.7),
+    beam: 1 - smooth01((t - UFO_T.returnEnd) / 1),
+    phase: 'some'
+  };
+}
+function ufoShipPos() { const s = ufoShipState(); return { x: s.x, y: s.y }; }
+// 0 = no rio/cesto, 1 = dentro da nave (com atraso por criatura).
+// Depois da fuga continua 1: os peixes NÃO voltam.
 function abductionLift(delay) {
   if (!ufo) return 0;
-  const t = ufo.t - (delay || 0);
-  const rise = smooth01((t - 1.35) / 2.7);
-  const back = smooth01((t - 7.35) / 1.85);
-  return rise * (1 - back);
+  return smooth01((ufo.t - 11 - (delay || 0) * 3) / 5);
+}
+// Pose do pescador na cutscene: sobe no feixe, vai embora com a nave e
+// é devolvido sozinho pra margem no fim.
+function ufoFisherPose() {
+  if (!ufo) return null;
+  const t = ufo.t;
+  const ship = ufoShipState();
+  const home = { x: L.fisherman.x, feetY: L.fisherman.feetY };
+  if (t < 12) return { lift: 0, x: home.x, feetY: home.feetY, alpha: 1, scaleMul: 1, spin: 0 };
+  if (t < UFO_T.abductEnd) {
+    const lift = smooth01((t - 12) / 5);
+    return {
+      lift,
+      x: lerp(home.x, ship.x, lift),
+      feetY: lerp(home.feetY, ship.y + 158 * ship.scale, lift),
+      alpha: 1, scaleMul: 1 - lift * 0.2, spin: lift
+    };
+  }
+  if (t < UFO_T.returnStart) { // levado embora junto com a nave
+    return {
+      lift: 1, x: ship.x, feetY: ship.y + 158 * ship.scale,
+      alpha: ship.alpha, scaleMul: clamp(ship.scale, 0.34, 1) * 0.8, spin: 1
+    };
+  }
+  if (t < UFO_T.fisherLand) { // descendo de volta, sozinho, no feixe
+    const k = smooth01((t - UFO_T.fisherReturnStart) / 3);
+    return {
+      lift: 1 - k,
+      x: lerp(ship.x, home.x, k),
+      feetY: lerp(ship.y + 158 * ship.scale, home.feetY, k),
+      alpha: 1, scaleMul: lerp(0.8, 1, k), spin: 1 - k
+    };
+  }
+  return { lift: 0, x: home.x, feetY: home.feetY, alpha: 1, scaleMul: 1, spin: 0 };
+}
+function fisherAbducted() {
+  const pose = ufoFisherPose();
+  return !!pose && pose.lift > 0.04;
+}
+// Peixe visual pros peixes do cesto subirem no feixe também.
+function basketFishVisual(points, i) {
+  const type = points >= 250 ? 'lendario' : points >= 100 ? 'dourado'
+    : points >= 60 ? 'raro' : points >= 40 ? 'tucunare' : points >= 20 ? 'piau' : 'lambari';
+  const base = FISH_TYPES[type];
+  return { type, ...base, points, x: BASKET_POS.x, y: BASKET_POS.y - 38,
+    dir: i % 2 ? 1 : -1, phase: i * 1.3, golden: type === 'lendario' };
 }
 function summonCorgiUfo(from) {
   const now = performance.now();
-  game.ufoUntil = Math.max(game.ufoUntil, now + 10000);
-  // abduz TODOS os peixes do rio (inclusive o fisgado) e o pescador
+  game.ufoUntil = Math.max(game.ufoUntil, now + UFO_CUTSCENE_SECONDS * 1000);
+  // abduz TODOS os peixes do rio (inclusive o fisgado), os do cesto e o pescador
   ufo = {
-    t: 0, from: from || '', returned: false,
+    t: 0, from: from || '', roundId: game.roundId,
     captured: fishes.map((fish, i) => ({
-      fish, homeX: fish.x, homeY: fish.y, delay: (i % 7) * 0.14
-    }))
+      fish, homeX: fish.x, homeY: fish.y, delay: (i % 7) * 0.13
+    })),
+    capturedBasket: game.basketFish.map((points, i) => ({
+      fish: basketFishVisual(points, i), points,
+      homeX: BASKET_POS.x + ((i % 5) - 2) * 13,
+      homeY: BASKET_POS.y - 38 - Math.floor(i / 5) * 8,
+      delay: 0.15 + (i % 7) * 0.11
+    })),
+    basketSettled: false, basketPointsLost: 0, basketCountLost: 0,
+    beamSound: false, departSound: false, returnSound: false, landSound: false
   };
   fishes = [];
   if (game.hooked) {
@@ -1396,19 +1540,39 @@ function summonCorgiUfo(from) {
     game.tension = 0;
     els.puxa.classList.add('escondido');
   }
-  game.biteCooldownUntil = now + 10200;
+  game.biteCooldownUntil = now + 30400;
   game.timeLeft = Math.max(0, game.timeLeft - UFO_TIME_PENALTY); // -5s do contador
   addFloater(W / 2, L.waterTop + 58, '🛸 ABDUÇÃO! -' + UFO_TIME_PENALTY + 's', '#b8ffd9');
-  game.react = { kind: 'susto', until: now + 10000 };
+  game.react = { kind: 'susto', until: now + UFO_CUTSCENE_SECONDS * 1000 };
   if (navigator.vibrate) navigator.vibrate([70, 60, 120, 60, 180]);
   padRumble(0.9, 0.7, 500);
+  updateHud();
+}
+// Quando o feixe fecha, os peixes do cesto foram levados de verdade:
+// cesto esvazia e os pontos exatos deles são descontados. Peixe que
+// entrou no cesto DEPOIS do presente (outro presente) não é levado.
+function settleCorgiBasket() {
+  if (!ufo || ufo.basketSettled) return;
+  ufo.basketSettled = true;
+  if (ufo.roundId !== game.roundId) return; // rodada nova: não desconta dela
+  const take = Math.min(ufo.capturedBasket.length, game.basket, game.basketFish.length);
+  if (take <= 0) return;
+  const removed = game.basketFish.splice(0, take);
+  const points = removed.reduce((sum, p) => sum + p, 0);
+  game.basket -= take;
+  game.score -= points;
+  ufo.basketCountLost = take;
+  ufo.basketPointsLost = points;
+  addFloater(BASKET_POS.x, BASKET_POS.y - 104,
+    '🛸 Cesto levado! -' + points + ' pts', '#ffb3c2');
   updateHud();
 }
 function updateCorgiUfo(dt) {
   if (!ufo) return;
   ufo.t += dt;
-  // peixe que aparecer no meio do evento (outro presente) também é abduzido
-  if (ufo.t < 7.3 && fishes.length) {
+  const t = ufo.t;
+  // peixe que aparecer no meio da cutscene (outro presente) também é abduzido
+  if (t < UFO_T.returnStart && fishes.length) {
     for (const fish of fishes) {
       ufo.captured.push({ fish, homeX: fish.x, homeY: fish.y, delay: 0 });
     }
@@ -1416,28 +1580,38 @@ function updateCorgiUfo(dt) {
     game.hooked = null;
     els.puxa.classList.add('escondido');
   }
-  if (Math.random() < dt * 16) { // brilhos subindo no feixe
-    const ship = ufoShipPos();
-    sparkle(ship.x + rand(-90, 90), rand(L.waterTop, L.fishMaxY), 3, '#9dffd0');
+  if (t >= UFO_T.beamStart && !ufo.beamSound) { ufo.beamSound = true; sfx.ufoBeam(); padRumble(0.7, 0.9, 700); }
+  if (t >= 17.5) settleCorgiBasket(); // feixe fechou: cesto levado
+  if (t >= UFO_T.abductEnd && !ufo.departSound) { ufo.departSound = true; sfx.ufoDepart(); }
+  if (t >= UFO_T.returnStart && !ufo.returnSound) { ufo.returnSound = true; sfx.ufoReturn(); }
+  if (t >= UFO_T.fisherLand && !ufo.landSound) {
+    ufo.landSound = true;
+    sfx.splash();
+    splash(L.fisherman.x, L.fisherman.feetY + 4, 16, '#c9f2ff');
+    if (navigator.vibrate) navigator.vibrate(60);
   }
-  if (ufo.t >= 10 && !ufo.returned) {
-    // a nave devolve todo mundo: peixes de volta pro rio, pescador na margem
-    ufo.returned = true;
-    for (const c of ufo.captured) {
-      c.fish.x = clamp(c.homeX, 30, W - 30);
-      c.fish.y = clamp(c.homeY, effectiveFishClampMinY(), L.fishClampMaxY);
-      c.fish.attracted = 0;
-      fishes.push(c.fish);
-    }
+  if (t >= UFO_T.hoverEnd && t < UFO_T.abductEnd && Math.random() < dt * 18) { // brilhos subindo no feixe
+    const ship = ufoShipState();
+    sparkle(ship.x + rand(-100, 100), rand(L.waterTop, L.fishMaxY), 3, '#9dffd0');
+  }
+  if (t >= UFO_CUTSCENE_SECONDS) {
+    // a nave devolve SÓ o pescador: peixes do rio e do cesto foram levados
     const from = ufo.from;
+    const lost = ufo.basketPointsLost;
+    const lostCount = ufo.basketCountLost;
     ufo = null;
     game.biteCooldownUntil = performance.now() + 500;
-    showBanner('🛸 A nave devolveu todo mundo!',
+    showBanner('🛸 A nave devolveu só o pescador!',
       (from ? 'O corgi de ' + from + ' ' : 'O corgi ') +
-      'soltou os peixes e o pescador… e sumiu na neblina!', 3400, 'img/corgi.png');
+      'levou os peixes do rio e do cesto' +
+      (lostCount ? ' (' + lostCount + (lostCount === 1 ? ' peixe' : ' peixes') +
+        ', -' + lost + ' pts)' : '') +
+      '… cesto vazio!',
+      3800, 'img/corgi.png');
     game.react = { kind: 'susto', until: performance.now() + 1800 };
-    sfx.ufo();
+    sfx.ufoReturn();
     renderEffectsPanel();
+    updateHud();
   }
 }
 
@@ -2933,84 +3107,75 @@ function drawHurricane(now) {
   ctx.restore();
 }
 
-// Nave espacial do corgi: desce na neblina com luzes piscando, acende o
-// feixe de abdução (cone de luz com anéis subindo), os peixes sobem
-// girando no feixe, paira misteriosa e depois devolve todo mundo.
-function drawCorgiUfo(now) {
+// CUTSCENE do corgi, parte 1: a tela fica TODA ESCURA (breu + estrelas
+// + lua + neblina) por cima do cenário, antes dos personagens — assim o
+// pescador e os peixes aparecem recortados no escuro, esperando o feixe.
+function drawCorgiDarkness(now) {
   if (!ufo) return;
-  const t = ufo.t;
-  const ship = ufoShipPos();
-  const beamOn = smooth01((t - 1.15) / 0.7) * (1 - smooth01((t - 9.15) / 0.7));
-  const mystery = smooth01(t / 1.4) * (1 - smooth01((t - 9.2) / 0.8));
+  const dark = ufoDarkness();
+  if (dark <= 0.01) return;
   ctx.save();
-  // escuridão misteriosa + neblina sobre o rio
-  ctx.fillStyle = 'rgba(8,14,38,' + (0.42 * mystery).toFixed(3) + ')';
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, 'rgba(1,2,14,' + (0.96 * dark).toFixed(3) + ')');
+  sky.addColorStop(0.55, 'rgba(3,6,26,' + (0.93 * dark).toFixed(3) + ')');
+  sky.addColorStop(1, 'rgba(2,10,18,' + (0.90 * dark).toFixed(3) + ')');
+  ctx.fillStyle = sky;
   ctx.fillRect(0, 0, W, H);
-  for (let i = 0; i < 7; i++) {
-    const fx = ((i * 173 + now / 26) % (W + 260)) - 130;
-    const fy = L.waterTop + 26 + (i % 3) * 44 + Math.sin(now / 700 + i * 2) * 8;
-    const fog = ctx.createRadialGradient(fx, fy, 6, fx, fy, 130);
-    fog.addColorStop(0, 'rgba(190,230,220,' + (0.20 * mystery).toFixed(3) + ')');
-    fog.addColorStop(1, 'rgba(190,230,220,0)');
+  // estrelas piscando no breu
+  const rnd = seeded(424242);
+  for (let i = 0; i < 170; i++) {
+    const x = rnd() * W, y = rnd() * H * 0.72, r = 0.7 + rnd() * 1.9;
+    const tw = 0.45 + 0.55 * Math.abs(Math.sin(now / 420 + i * 1.7));
+    ctx.globalAlpha = dark * tw;
+    ctx.fillStyle = i % 9 === 0 ? '#b8ffd9' : '#eaf6ff';
+    ellipse(x, y, r, r); ctx.fill();
+    if (i % 23 === 0) { // estrela maior, com brilho em cruz
+      ctx.strokeStyle = 'rgba(210,245,255,.8)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(x - r * 5, y); ctx.lineTo(x + r * 5, y);
+      ctx.moveTo(x, y - r * 5); ctx.lineTo(x, y + r * 5);
+      ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+  // lua crescente no canto
+  const mx = W - 74, my = L.land ? 74 : 104;
+  ctx.globalAlpha = dark;
+  ctx.fillStyle = '#f4ecd2';
+  ellipse(mx, my, 30, 30); ctx.fill();
+  ctx.fillStyle = 'rgba(3,6,26,1)';
+  ellipse(mx + 15, my - 8, 26, 26); ctx.fill();
+  ctx.globalAlpha = 1;
+  // neblina misteriosa rolando sobre o rio
+  for (let i = 0; i < 8; i++) {
+    const fx = ((i * 197 + now / 22) % (W + 320)) - 160;
+    const fy = L.waterTop + 18 + (i % 3) * 46 + Math.sin(now / 650 + i * 2.1) * 9;
+    const fog = ctx.createRadialGradient(fx, fy, 8, fx, fy, 150);
+    fog.addColorStop(0, 'rgba(170,225,215,' + (0.17 * dark).toFixed(3) + ')');
+    fog.addColorStop(1, 'rgba(170,225,215,0)');
     ctx.fillStyle = fog;
-    ctx.beginPath(); ctx.ellipse(fx, fy, 130, 34, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(fx, fy, 150, 36, 0, 0, Math.PI * 2); ctx.fill();
   }
-  // feixe de abdução: cone de luz da nave até o rio
-  if (beamOn > 0.02) {
-    const topY = ship.y + 26;
-    const botY = Math.min(H - 24, L.fishMaxY + 42);
-    const topHalf = 54, botHalf = L.land ? 250 : 196;
-    const beam = ctx.createLinearGradient(0, topY, 0, botY);
-    beam.addColorStop(0, 'rgba(190,255,220,' + (0.62 * beamOn).toFixed(3) + ')');
-    beam.addColorStop(0.55, 'rgba(120,255,200,' + (0.30 * beamOn).toFixed(3) + ')');
-    beam.addColorStop(1, 'rgba(90,240,190,' + (0.10 * beamOn).toFixed(3) + ')');
-    ctx.fillStyle = beam;
-    ctx.beginPath();
-    ctx.moveTo(ship.x - topHalf, topY);
-    ctx.lineTo(ship.x + topHalf, topY);
-    ctx.lineTo(ship.x + botHalf, botY);
-    ctx.lineTo(ship.x - botHalf, botY);
-    ctx.closePath(); ctx.fill();
-    // anéis de luz subindo pelo feixe
-    ctx.lineWidth = 3;
-    for (let i = 0; i < 6; i++) {
-      const k = ((now / 1150 + i / 6) % 1);
-      const y = botY - k * (botY - topY);
-      const half = botHalf - k * (botHalf - topHalf);
-      ctx.strokeStyle = 'rgba(210,255,235,' + (0.55 * beamOn * (1 - k * 0.5)).toFixed(3) + ')';
-      ctx.beginPath(); ctx.ellipse(ship.x, y, half, 13 - k * 6, 0, 0, Math.PI * 2); ctx.stroke();
-    }
-    // clarão onde o feixe toca a água
-    const glow = ctx.createRadialGradient(ship.x, botY - 18, 8, ship.x, botY - 18, botHalf);
-    glow.addColorStop(0, 'rgba(200,255,230,' + (0.5 * beamOn).toFixed(3) + ')');
-    glow.addColorStop(1, 'rgba(200,255,230,0)');
-    ctx.fillStyle = glow;
-    ctx.beginPath(); ctx.ellipse(ship.x, botY - 18, botHalf, 42, 0, 0, Math.PI * 2); ctx.fill();
-  }
-  // peixes abduzidos subindo girando no feixe (e descendo na devolução)
-  ufo.captured.forEach((c, i) => {
-    const lift = abductionLift(c.delay);
-    if (lift <= 0.01) { // ainda no rio, esperando o feixe
-      drawFish({ ...c.fish, phase: c.fish.phase + now / 160 }, now);
-      return;
-    }
-    const spread = ((i * 67) % 150) - 75;
-    const tx = ship.x + spread + Math.sin(now / 300 + i * 1.7) * 22 * lift;
-    const ty = ship.y + 92 + (i % 4) * 34 + Math.sin(now / 380 + i) * 6;
-    const x = c.homeX + (tx - c.homeX) * lift;
-    const y = c.homeY + (ty - c.homeY) * lift;
-    drawFish({ ...c.fish, x, y, dir: i % 2 ? 1 : -1,
-      phase: c.fish.phase + now / 90 }, now, 1 - lift * 0.22);
-  });
-  // ---- a nave ----
+  ctx.restore();
+}
+
+// A nave em si (disco + cúpula com o corgi pilotando), desenhada na
+// escala do ato: gigante em primeiro plano cruzando o céu, normal
+// pairando sobre o rio, pequenininha sumindo na fuga.
+function drawUfoShip(now, ship) {
+  if (ship.alpha <= 0.01) return;
+  ctx.save();
+  ctx.globalAlpha = ship.alpha;
   ctx.translate(ship.x, ship.y);
-  ctx.rotate(Math.sin(t * 1.4) * 0.035);
+  ctx.scale(ship.scale, ship.scale);
+  ctx.rotate(Math.sin(ufo.t * 1.4) * 0.035);
   // halo misterioso atrás da nave
-  const halo = ctx.createRadialGradient(0, 0, 20, 0, 0, 190);
-  halo.addColorStop(0, 'rgba(150,255,215,' + (0.34 * mystery).toFixed(3) + ')');
+  const halo = ctx.createRadialGradient(0, 0, 20, 0, 0, 200);
+  halo.addColorStop(0, 'rgba(150,255,215,.36)');
   halo.addColorStop(1, 'rgba(150,255,215,0)');
   ctx.fillStyle = halo;
-  ctx.beginPath(); ctx.ellipse(0, 0, 190, 96, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, 0, 200, 100, 0, 0, Math.PI * 2); ctx.fill();
   // cúpula de vidro com o CORGI pilotando dentro
   const dome = ctx.createLinearGradient(0, -74, 0, -6);
   dome.addColorStop(0, 'rgba(205,245,255,.92)');
@@ -3058,23 +3223,124 @@ function drawCorgiUfo(now) {
     }
   }
   // boca do feixe embaixo da nave
-  ctx.fillStyle = 'rgba(190,255,220,' + (0.35 + 0.55 * beamOn).toFixed(3) + ')';
+  ctx.fillStyle = 'rgba(190,255,220,' + (0.35 + 0.55 * ship.beam).toFixed(3) + ')';
   ctx.beginPath(); ctx.ellipse(0, 30, 54, 13, 0, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
-  // contagem misteriosa do evento
-  if (t > 1.2 && t < 9.4) {
-    const secs = Math.max(0, Math.ceil(10 - t));
-    const label = '🛸 ABDUÇÃO DO CORGI · ' + secs + 's';
-    ctx.font = '900 17px system-ui, sans-serif';
-    const tw = ctx.measureText(label).width;
-    const bx = clamp(ship.x - tw / 2 - 14, 10, W - tw - 38);
-    const by = Math.max(12, ship.y - 138);
-    ctx.fillStyle = 'rgba(10,20,44,.86)';
-    rr(bx, by, tw + 28, 36, 13); ctx.fill();
-    ctx.strokeStyle = 'rgba(125,255,196,.75)'; ctx.lineWidth = 2; ctx.stroke();
-    ctx.fillStyle = '#c9ffe2'; ctx.textAlign = 'left';
-    ctx.fillText(label, bx + 14, by + 24);
+}
+
+// CUTSCENE do corgi, parte 2 (primeiro plano): feixe de abdução, peixes
+// do rio e do cesto subindo, a nave cruzando/pairando/fugindo/voltando,
+// tarjas de cinema e a legenda de cada ato.
+function drawCorgiUfo(now) {
+  if (!ufo) return;
+  const t = ufo.t;
+  const ship = ufoShipState();
+  const dark = ufoDarkness();
+  ctx.save();
+  // véu leve por cima de tudo pra cena continuar no breu
+  ctx.fillStyle = 'rgba(2,4,18,' + (0.20 * dark).toFixed(3) + ')';
+  ctx.fillRect(0, 0, W, H);
+
+  // rastros de velocidade quando a nave cruza o céu ou foge
+  if ((ship.phase === 'cruza' || ship.phase === 'foge') && ship.alpha > 0.05) {
+    ctx.strokeStyle = 'rgba(180,255,225,' + (0.4 * ship.alpha).toFixed(3) + ')';
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 7; i++) {
+      const sy = ship.y + (i - 3) * 26 * ship.scale + Math.sin(now / 90 + i) * 4;
+      const len = (90 + (i % 3) * 55) * ship.scale;
+      ctx.lineWidth = 2.5 + (i % 3);
+      ctx.beginPath();
+      ctx.moveTo(ship.x - 120 * ship.scale, sy);
+      ctx.lineTo(ship.x - 120 * ship.scale - len, sy);
+      ctx.stroke();
+    }
   }
+
+  // feixe de abdução: cone de luz da nave até o rio (e na devolução)
+  if (ship.beam > 0.02) {
+    const topY = ship.y + 30 * ship.scale;
+    const botY = Math.min(H - 24, L.fishMaxY + 42);
+    const topHalf = 54 * ship.scale, botHalf = L.land ? 260 : 205;
+    const beam = ctx.createLinearGradient(0, topY, 0, botY);
+    beam.addColorStop(0, 'rgba(190,255,220,' + (0.66 * ship.beam).toFixed(3) + ')');
+    beam.addColorStop(0.55, 'rgba(120,255,200,' + (0.32 * ship.beam).toFixed(3) + ')');
+    beam.addColorStop(1, 'rgba(90,240,190,' + (0.12 * ship.beam).toFixed(3) + ')');
+    ctx.fillStyle = beam;
+    ctx.beginPath();
+    ctx.moveTo(ship.x - topHalf, topY);
+    ctx.lineTo(ship.x + topHalf, topY);
+    ctx.lineTo(ship.x + botHalf, botY);
+    ctx.lineTo(ship.x - botHalf, botY);
+    ctx.closePath(); ctx.fill();
+    // anéis de luz subindo pelo feixe
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 6; i++) {
+      const k = ((now / 1150 + i / 6) % 1);
+      const y = botY - k * (botY - topY);
+      const half = botHalf - k * (botHalf - topHalf);
+      ctx.strokeStyle = 'rgba(210,255,235,' + (0.55 * ship.beam * (1 - k * 0.5)).toFixed(3) + ')';
+      ctx.beginPath(); ctx.ellipse(ship.x, y, half, 13 - k * 6, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    // clarão onde o feixe toca a água
+    const glow = ctx.createRadialGradient(ship.x, botY - 18, 8, ship.x, botY - 18, botHalf);
+    glow.addColorStop(0, 'rgba(200,255,230,' + (0.52 * ship.beam).toFixed(3) + ')');
+    glow.addColorStop(1, 'rgba(200,255,230,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.ellipse(ship.x, botY - 18, botHalf, 42, 0, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // peixes abduzidos (rio + cesto): sobem girando no feixe, vão embora
+  // com a nave e NÃO voltam — só o pescador é devolvido.
+  const drawCaptured = (c, i) => {
+    const lift = abductionLift(c.delay);
+    if (lift <= 0.01) { // ainda no rio/cesto, esperando o feixe
+      drawFish({ ...c.fish, x: c.homeX, y: c.homeY, phase: c.fish.phase + now / 160 }, now);
+      return;
+    }
+    if (t >= UFO_T.departEnd) return; // já foram levados pra longe
+    const spread = ((i * 67) % 170) - 85;
+    const tx = ship.x + spread * ship.scale + Math.sin(now / 300 + i * 1.7) * 20 * lift;
+    const ty = ship.y + (86 + (i % 4) * 32) * ship.scale + Math.sin(now / 380 + i) * 6;
+    const x = lerp(c.homeX, tx, lift);
+    const y = lerp(c.homeY, ty, lift);
+    ctx.save();
+    ctx.globalAlpha = t < UFO_T.abductEnd ? 1 : ship.alpha;
+    drawFish({ ...c.fish, x, y, dir: i % 2 ? 1 : -1,
+      phase: c.fish.phase + now / 90 }, now,
+      (1 - lift * 0.2) * (t < UFO_T.abductEnd ? 1 : clamp(ship.scale, 0.34, 1)));
+    ctx.restore();
+  };
+  ufo.captured.forEach(drawCaptured);
+  ufo.capturedBasket.forEach((c, i) => drawCaptured(c, i + 3));
+
+  drawUfoShip(now, ship);
+
+  // tarjas de cinema entrando por cima e por baixo
+  const barH = Math.round(H * 0.055 * dark);
+  if (barH > 0) {
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, W, barH);
+    ctx.fillRect(0, H - barH, W, barH);
+  }
+  // legenda de cada ato + contagem da cutscene
+  const caption = t < UFO_T.crossEnd ? '👽 Algo está vindo pelo céu…'
+    : t < UFO_T.hoverEnd ? '🛸 É a nave do corgi!'
+    : t < UFO_T.abductEnd ? '🛸 ABDUÇÃO! Levando tudo!'
+    : t < UFO_T.returnStart ? '🌌 A nave foi embora levando todos…'
+    : t < UFO_T.fisherLand ? '🛸 Ela voltou… só com o pescador!'
+    : '🎣 Pescador devolvido… cesto vazio!';
+  const secs = Math.max(0, Math.ceil(UFO_CUTSCENE_SECONDS - t));
+  const label = caption + ' · ' + secs + 's';
+  ctx.font = '900 ' + (L.land ? 16 : 17) + 'px system-ui, sans-serif';
+  const tw = ctx.measureText(label).width;
+  const bx = clamp(W / 2 - tw / 2 - 16, 10, W - tw - 42);
+  const by = H - barH - 52;
+  ctx.fillStyle = 'rgba(6,12,34,.88)';
+  rr(bx, by, tw + 32, 38, 13); ctx.fill();
+  ctx.strokeStyle = 'rgba(125,255,196,.8)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#c9ffe2'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText(label, bx + 16, by + 20);
+  ctx.restore();
 }
 
 function drawFish(fish, now, scaleMul) {
@@ -3363,8 +3629,11 @@ function drawBasket(now) {
   const { x, y } = BASKET_POS;
   ctx.save();
   ctx.translate(x, y);
-  // peixes dentro do cesto (rabinhos pra fora)
-  const shown = Math.min(game.basket, 6);
+  // peixes dentro do cesto (rabinhos pra fora); na cutscene do corgi os
+  // peixes capturados saem do cesto pro feixe e não voltam
+  const hiddenByUfo = (ufo && ufo.t >= UFO_T.hoverEnd && !ufo.basketSettled && ufo.roundId === game.roundId)
+    ? Math.min(game.basket, ufo.capturedBasket.length) : 0;
+  const shown = Math.min(Math.max(0, game.basket - hiddenByUfo), 6);
   for (let i = 0; i < shown; i++) {
     const a = -0.7 + i * 0.28;
     ctx.save();
@@ -3871,14 +4140,13 @@ function drawFisherman(now) {
   const bounce = react === 'festa' ? Math.abs(Math.sin(now / 170)) * 9
     : Math.sin(now / 900) * 1.6;
   const lean = react === 'triste' ? 0.07 : react === 'susto' ? 0.10 : 0.02;
-  // NAVE DO CORGI: o pescador é ABDUZIDO junto — sobe girando de leve no
-  // feixe até embaixo da nave e depois é devolvido pra margem.
-  const lift = abductionLift(0.25);
-  const ship = lift > 0 ? ufoShipPos() : null;
-  const x = ship ? L.fisherman.x + (ship.x - L.fisherman.x) * lift : L.fisherman.x;
-  const feetY = ship
-    ? (L.fisherman.feetY - bounce) * (1 - lift) + (ship.y + (L.land ? 158 : 196)) * lift +
-      Math.sin(now / 320) * 7 * lift
+  // CUTSCENE DO CORGI: o pescador é ABDUZIDO junto — sobe girando no
+  // feixe, vai embora com a nave e no fim é devolvido SOZINHO pra margem.
+  const pose = ufoFisherPose();
+  const lift = pose ? pose.lift : 0;
+  const x = pose ? pose.x : L.fisherman.x;
+  const feetY = pose && lift > 0
+    ? pose.feetY + Math.sin(now / 320) * 7 * lift
     : L.fisherman.feetY - bounce;
 
   const flip = L.fisherman.flip || 1; // -1: virado pro rio no retrato
@@ -3887,9 +4155,11 @@ function drawFisherman(now) {
   ellipse(x + 6 * flip, L.fisherman.feetY + 4, 52 * (1 - lift * 0.5), 9); ctx.fill();
 
   ctx.save();
+  if (pose) ctx.globalAlpha = pose.alpha;
   ctx.translate(x, feetY);
-  ctx.scale(L.fisherman.scale * flip, L.fisherman.scale); // protagonista da cena
-  ctx.rotate(lean * flip + lift * Math.sin(now / 420) * 0.16); // girando no feixe
+  const poseScale = pose ? pose.scaleMul : 1;
+  ctx.scale(L.fisherman.scale * flip * poseScale, L.fisherman.scale * poseScale); // protagonista da cena
+  ctx.rotate(lean * flip + (pose ? pose.spin : 0) * Math.sin(now / 420) * 0.16); // girando no feixe
 
   const skin = ctx.createLinearGradient(0, -150, 0, 0);
   skin.addColorStop(0, '#b5794a');
@@ -4671,6 +4941,7 @@ function draw(now) {
   for (const [ox, oy, os] of L.ocas) drawOca(ox, oy, os, now, 'dynamic');
   drawBankAndRiver(now, 'dynamic');
   drawAtmosphere(now, false);
+  drawCorgiDarkness(now); // cutscene do corgi: tela toda escura + estrelas
 
   // ondinhas
   for (const r of ripples) {
@@ -4702,10 +4973,9 @@ function draw(now) {
 
   drawBasket(now);
   const { hand } = drawFisherman(now);
-  if (abductionLift(0.25) < 0.04) drawRodAndLure(now, hand); // abduzido: sem vara
+  if (!fisherAbducted()) drawRodAndLure(now, hand); // abduzido: sem vara
   drawBirds(now);
   drawMonkeys(now);
-  drawCorgiUfo(now); // nave, feixe e peixes subindo por cima da cena
   drawBasketShield(now); // escudo da bengala doce por cima dos ladrões
   drawRainAndMud(now); // coqueiro: chuva forte + lama nas bordas (30s)
 
@@ -4761,6 +5031,7 @@ function draw(now) {
 
   drawForeground(now);
   drawAtmosphere(now, true);
+  drawCorgiUfo(now); // cutscene do corgi em primeiro plano, por cima de tudo
 }
 
 function frame(now) {

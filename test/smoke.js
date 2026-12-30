@@ -138,7 +138,23 @@ async function main() {
       jsText.includes('if (bowActive()) shootArrow(); // …e solta pra atirar a flecha') &&
       jsText.includes('else if (bowActive()) shootArrow(); // X azul atira a flecha') &&
       jsText.includes('game.bowUntil = Math.max(game.bowUntil, now + def.durationMs)') &&
-      jsText.includes('function drawBowAndArrows(now, hand)'));
+      jsText.includes('function drawBowAndArrows(now, hand, bowPose)'));
+    check('super GG sem vara: arte sem vara e braços animados puxando a corda',
+      fs.existsSync(path.join(__dirname, '..', 'public', 'img', 'pescador_arco.png')) &&
+      jsText.includes("pescadorArcoImg.src = 'img/pescador_arco.png'") &&
+      jsText.includes('const arte = bowActive() && lift <= 0.04 && pescadorArcoImg.complete') &&
+      jsText.includes('ctx.drawImage(arte,') &&
+      jsText.includes('function bowPullState(now)') &&
+      jsText.includes("phase: t < 1 ? 'puxando' : 'mirando'") && jsText.includes("phase: 'soltou'") &&
+      jsText.includes('game.bowDrawAt = now + 120; // larga a vara, pega o arco e já puxa a corda') &&
+      jsText.includes('game.bowShotAt = now;              // soltou a corda!') &&
+      jsText.includes('function drawBowArm(from, joint, to, s, braceletAt)') &&
+      jsText.includes('function drawBowFist(x, y, s, angle)') &&
+      jsText.includes('drawBowArm(elbowBack, drawJoint, nock, s, true);') &&
+      jsText.includes('drawBowArm(elbowFront, frontJoint, grip, s, true);') &&
+      jsText.includes('elbowBack: point(-0.120, 0.441)') &&
+      jsText.includes('elbowFront: point(0.096, 0.471)') &&
+      html.includes('<link rel="preload" as="image" href="img/pescador_arco.png">'));
     check('amo você: peixes mais rápidos por 10s, difícil de pescar',
       jsText.includes('game.fastUntil = Math.max(game.fastUntil, now + def.durationMs)') &&
       jsText.includes('const fastFish = now < game.fastUntil;') &&
@@ -192,10 +208,10 @@ async function main() {
       fs.existsSync(path.join(__dirname, '..', 'public', 'img', 'pescador.png')) &&
       jsText.includes("pescadorImg.src = 'img/pescador.png'") &&
       jsText.includes('function drawFishermanArte(now)') &&
-      jsText.includes('ctx.drawImage(pescadorImg,') &&
+      jsText.includes('ctx.drawImage(arte,') &&
       jsText.includes('function drawFisherExpressionFx(now, react, head, flip, height)') &&
-      jsText.includes('const { hand, rodTip } = drawFisherman(now);') &&
-      jsText.includes('drawRodAndLure(now, hand, rodTip)') &&
+      jsText.includes('const { hand, rodTip, bowPose } = drawFisherman(now);') &&
+      jsText.includes('drawRodAndLure(now, hand, rodTip, bowPose)') &&
       html.includes('<link rel="preload" as="image" href="img/pescador.png">'));
     check('pescador acompanha a isca com os olhos e faz expressões',
       jsText.includes('let fisherLook = { x: 0, y: 0 };') &&

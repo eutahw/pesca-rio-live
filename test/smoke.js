@@ -44,12 +44,14 @@ async function main() {
   try {
     const health = await waitHealth();
     check('GET /health responde ok', health.ok === true, JSON.stringify(health.status));
-    check('conta inicial é @eutahw', health.username === 'eutahw');
+    check('health não expõe a conta conectada nem a sala',
+      !('username' in health) && !JSON.stringify(health).includes('eutahw') &&
+      !JSON.stringify(health).toLowerCase().includes('sala'));
 
     const page = await fetch(BASE + '/');
     const html = await page.text();
     check('GET / responde 200', page.status === 200);
-    check('página é o jogo de pesca', html.includes('Pesca no Rio') && html.includes('Cortes_ptx13'));
+    check('página é o jogo de pesca', html.includes('Pesca no Rio'));
     check('página tem botões do novo sistema de presentes',
       ['rose','gg','candy_cane','love_you','heart_me','heart_hands','mini_dino','perfume','capybara','donut','mustache','super_gg','coconut_tree','piranhas','galaxy']
         .every((k) => html.includes('data-presente="' + k + '"')));
@@ -297,6 +299,14 @@ async function main() {
       html.includes('Qualquer pessoa pode jogar! Coloque seu @ do TikTok') &&
       html.includes('placeholder="seuusuario"') &&
       jsText.includes("els.contaInput.addEventListener('keydown'"));
+    check('segurança: tela não mostra @ conectado nem sala, só AO VIVO',
+      !html.includes('value="eutahw"') &&
+      html.includes('>Conta principal</button>') && html.includes('>Conta de teste</button>') &&
+      !html.includes('>@eutahw') && !html.includes('>@Cortes_ptx13') &&
+      jsText.includes("els.contaInput.value = '';") &&
+      jsText.includes("if (state === 'online') return 'AO VIVO';") &&
+      jsText.includes('function safeStatusMessage(state, message)') &&
+      !jsText.includes('live do @') && !jsText.includes('sala '));
     check('caos sobe de 3% em 3% por presente, cada um do combo conta o seu',
       jsText.includes('const CHAOS_PER_GIFT = 3;') &&
       jsText.includes('addChaos(CHAOS_PER_GIFT);') &&
@@ -436,8 +446,10 @@ async function main() {
       ws.once('error', reject);
     });
     await sleep(250);
-    check('WebSocket recebe status inicial',
-      messages.some((m) => m.type === 'status' && m.username === 'eutahw'));
+    check('WebSocket recebe status inicial sem expor conta/sala',
+      messages.some((m) => m.type === 'status' && !('username' in m) &&
+        !String(m.message || '').includes('@') &&
+        !String(m.message || '').toLowerCase().includes('sala')));
 
     for (const gift of ['rose', 'gg', 'candy_cane', 'love_you', 'heart_me', 'heart_hands', 'mini_dino', 'perfume', 'capybara', 'donut', 'mustache', 'super_gg', 'coconut_tree', 'piranhas', 'galaxy']) {
       ws.send(JSON.stringify({ type: 'demo', gift, from: 'Yara' }));
@@ -460,13 +472,20 @@ async function main() {
     const corgiMsg = messages.find((m) => m.type === 'gift' && m.giftKey === 'piranhas');
     check('corgi/nave de demonstração vale 299 moedas', !!corgiMsg && corgiMsg.diamonds === 299);
 
+    const beforeSwitch = messages.length;
     ws.send(JSON.stringify({ type: 'setUsername', username: '@Cortes_ptx13' }));
     await sleep(350);
-    check('troca de @ para Cortes_ptx13 sem live',
-      messages.some((m) => m.type === 'status' && m.username === 'cortes_ptx13'));
+    const switchStatuses = messages.slice(beforeSwitch).filter((m) => m.type === 'status');
+    check('troca de @ funciona sem expor a nova conta/sala no status',
+      switchStatuses.length > 0 && switchStatuses.every((m) =>
+        !('username' in m) && !String(m.message || '').includes('@') &&
+        !String(m.message || '').toLowerCase().includes('cortes_ptx13') &&
+        !String(m.message || '').toLowerCase().includes('sala')));
 
     const health2 = await (await fetch(BASE + '/health')).json();
-    check('/health reflete a nova conta', health2.username === 'cortes_ptx13');
+    check('/health continua sem expor conta/sala depois da troca',
+      !('username' in health2) && !JSON.stringify(health2).toLowerCase().includes('cortes_ptx13') &&
+      !JSON.stringify(health2).toLowerCase().includes('sala'));
 
     // POST /api/demo também dispara presente
     const demo = await fetch(BASE + '/api/demo', {

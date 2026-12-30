@@ -910,7 +910,8 @@ function moveLure(p) {
 // Dá pra pescar sem tocar na tela, junto com o toque/mouse:
 //   analógico esquerdo ou D-pad  -> move a isca pelo rio
 //   A / X (botão 0)              -> PUXA! / confirmar / iniciar rodada
-//   B (botão 1)                  -> fecha o painel de teste
+//   B / Círculo (botão 1)        -> fecha o painel de teste
+//   Quadrado rosa (botão 2)      -> abre/fecha o painel de teste
 //   LT / RT (gatilhos 6/7)       -> isca desce / sobe (profundidade)
 //   LB / RB (botões 4/5)         -> isca devagar (precisão) / rápida
 //   Start (botão 9)              -> iniciar rodada
@@ -919,7 +920,7 @@ let padIndex = null;
 let padPrevButtons = [];
 const PAD_DEADZONE = 0.18;
 const PAD_GUIDE = '🎮 <strong>Analógico/D-pad</strong> move a isca · <strong>A/X</strong> puxa · ' +
-  '<strong>B</strong> fecha o teste · <strong>LT/RT</strong> profundidade · <strong>LB/RB</strong> velocidade';
+  '<strong>Quadrado rosa</strong> abre/fecha o teste · <strong>B/Círculo</strong> fecha o teste · <strong>LT/RT</strong> profundidade · <strong>LB/RB</strong> velocidade';
 
 function padCleanName(id) {
   // O navegador entrega algo como "Xbox Wireless Controller (Vendor: 045e Product: 02fd)".
@@ -1025,8 +1026,11 @@ function pollGamepad(dt) {
     else if (game.hooked) pull();
     else splash(game.lure.x, game.lure.y, 8); // mexe a isca pra chamar atenção
   }
-  if (padPressed(pad, 1)) {           // B: cancelar / fechar painel de teste
+  if (padPressed(pad, 1)) {           // B / Círculo: cancelar / fechar painel de teste
     els.painelTeste.classList.add('fechado');
+  }
+  if (padPressed(pad, 2)) {           // Quadrado rosa: abre/fecha o painel de teste
+    els.painelTeste.classList.toggle('fechado');
   }
   // Combo discreto do dono: Select+Start abre/fecha o painel de teste.
   const comboTeste = dpad(8) && dpad(9);
@@ -1038,7 +1042,7 @@ function pollGamepad(dt) {
   }
   // Mantém o estado dos demais botões em dia pra não disparar atrasado.
   for (let i = 0; i < pad.buttons.length; i++) {
-    if (i !== 0 && i !== 1 && i !== 9) padPrevButtons[i] = pad.buttons[i].pressed;
+    if (i !== 0 && i !== 1 && i !== 2 && i !== 9) padPrevButtons[i] = pad.buttons[i].pressed;
   }
 }
 
@@ -1246,7 +1250,7 @@ document.querySelectorAll('[data-conta]').forEach((btn) => {
 });
 // Painel de teste escondido do público (sem botão visível na tela).
 // GESTO DO DONO: segurar o canto superior esquerdo da tela por 1,2s
-// abre/fecha o painel. No controle: Select+Start juntos.
+// abre/fecha o painel. No controle: Quadrado rosa (botão 2) ou Select+Start juntos.
 // O público da live não vê botão nenhum; só o Tahw sabe o gesto.
 (function gestoSecretoTeste() {
   const zona = els.cantoSecreto;

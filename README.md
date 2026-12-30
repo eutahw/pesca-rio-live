@@ -54,16 +54,21 @@ do celular.
     peixes do rio, os peixes do cesto e o pescador** por 20s, tirando
     **5 segundos** do contador da rodada. A nave **vai embora levando
     todos** e depois **volta só com o pescador, sem os peixes do cesto**
-    (cesto vazio, com os pontos exatos deles descontados).
+    (cesto vazio, com os pontos exatos deles descontados). A nave é a
+    arte do corgi pilotando em **PNG recortada** (`public/img/corgi_nave.png`,
+    só a nave e o corgi, sem o fundo espacial).
   - **Galáxia** (1.000) — noite escura por 10s, só a isca brilha.
 - **Personagem principal**: arte do menino indígena de cocar azul com
   centro vermelho, colares de sementes, pintura no rosto, grafismos e
   saia de palha (`public/img/pescador.png`, fundo recortado), segurando a
   própria vara — a linha do jogo sai da ponta dela até a isca. Ele
   balança, inclina na direção da isca, dá pulinho de festa, treme de
-  raiva/pânico (inclusive subindo no feixe da nave) e as **expressões**
-  são efeitos sobre a arte (exclamação, suor, veia, corações) conforme o
-  que acontece. No arco e flecha, o arco é desenhado por cima, na mão dele.
+  raiva/pânico (inclusive subindo no feixe da nave) e faz **expressões
+  no rosto** desenhadas sobre a arte: as **pupilas seguem o anzol/isca**,
+  ele **pisca**, e sobrancelhas/boca mudam conforme o que acontece
+  (surpresa, festa, frustração, raiva de dentes cerrados, grito de
+  pânico), com efeitos de reforço (exclamação, suor, veia, corações).
+  No arco e flecha, o arco é desenhado por cima, na mão dele.
 - **Fim de rodada — Herói x Vilão**: a tela de fim mostra quem mais
   **ajudou** (herói) e quem mais **atrapalhou** (vilão) na rodada, com nome
   e **fotinha redonda** do TikTok, mais um mini ranking (top 5 de cada lado,

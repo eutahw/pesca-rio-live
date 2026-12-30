@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#07332e">
+<title>Pesca no Rio da Aldeia</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="stage">
+  <canvas id="game" aria-label="Jogo Pesca no Rio da Aldeia"></canvas>
+
+  <!-- Placar: topo, longe dos botões da direita do TikTok -->
+  <header id="hud">
+    <div class="placar">
+      <div class="placar-item"><span class="rotulo">Pontos</span><strong id="pontos">0</strong></div>
+      <div class="placar-item"><span class="rotulo">Cesto</span><strong id="cesto">0</strong></div>
+      <div class="placar-item"><span class="rotulo">Tempo</span><strong id="tempo">2:00</strong></div>
+      <div class="placar-item recorde"><span class="rotulo">Recorde</span><strong id="recorde">0</strong></div>
+    </div>
+    <div id="status-linha">
+      <span id="status-ponto" class="ponto aguardando"></span>
+      <span id="status-texto">Conectando no servidor do jogo...</span>
+    </div>
+  </header>
+
+  <!-- Aviso de presente / acontecimento -->
+  <div id="banner" class="escondido" role="status"></div>
+  <div id="efeitos-ativos"></div>
+
+  <!-- Botão de fisgar: acima da área do chat da live -->
+  <button id="puxa" class="escondido" type="button">PUXA!</button>
+
+  <!-- Painel de teste (presentes de demonstração) -->
+  <section id="painel-teste" class="fechado" aria-label="Botões de demonstração de presentes">
+    <div class="painel-cabecalho">
+      <strong>Testar presente</strong>
+      <button id="fechar-teste" type="button" aria-label="Fechar painel de teste">×</button>
+    </div>
+    <label class="campo-nome">Quem mandou
+      <input id="nome-teste" type="text" value="Yara" maxlength="40" autocomplete="off">
+    </label>
+    <div class="grade-presentes">
+      <button type="button" data-presente="rose">Rosa</button>
+      <button type="button" data-presente="palm">Coqueiro</button>
+      <button type="button" data-presente="island">Ilha</button>
+      <button type="button" data-presente="galaxy">Galáxia</button>
+      <button type="button" data-presente="heart">Coração</button>
+      <button type="button" data-presente="capybara">Capivara</button>
+      <button type="button" data-presente="donut">Donut</button>
+      <button type="button" data-presente="mustache">Chapéu de Bigode</button>
+    </div>
+    <p class="dica">Na live de verdade o presente entra sozinho. Estes botões são só reserva.</p>
+  </section>
+
+  <!-- Controles laterais esquerdos -->
+  <nav id="controles" aria-label="Controles do jogo">
+    <button id="btn-teste" type="button">Teste</button>
+    <button id="btn-som" type="button">Som: sim</button>
+    <button id="btn-tela" type="button">Tela cheia</button>
+  </nav>
+
+  <!-- Tela inicial -->
+  <section id="inicio">
+    <div class="cartao">
+      <h1>Pesca no Rio<br>da Aldeia</h1>
+      <p class="subtitulo">Arraste o dedo pra mover a isca. Quando o peixe fisgar, toque em <strong>PUXA!</strong> e encha o cesto em 2 minutos.</p>
+      <ul class="regras">
+        <li><strong>Rosa e Coqueiro</strong> chamam cardume pra perto da isca.</li>
+        <li><strong>Ilha</strong> abre ponto dourado: peixe raro vale ×5.</li>
+        <li><strong>Galáxia</strong> traz peixe dourado e vara dourada.</li>
+        <li><strong>Capivara</strong> assusta... e depois atrai peixão.</li>
+        <li><strong>Donut</strong> cai gigante no rio e TODOS os peixes somem por uns segundos!</li>
+        <li><strong>Chapéu de Bigode</strong> solta o macaco ladrão de peixe. Toque nele pra espantar!</li>
+        <li><strong>Coração</strong> protege o cesto do macaco.</li>
+      </ul>
+
+      <div class="conta">
+        <span class="rotulo">Live que o jogo acompanha</span>
+        <div class="conta-linha">
+          <span class="arroba">@</span>
+          <input id="conta-input" type="text" value="eutahw" maxlength="24" autocomplete="off" autocapitalize="none" spellcheck="false">
+          <button id="conta-aplicar" type="button">Usar</button>
+        </div>
+        <div class="conta-rapida">
+          <button type="button" data-conta="eutahw">@eutahw (principal)</button>
+          <button type="button" data-conta="Cortes_ptx13">@Cortes_ptx13 (teste)</button>
+        </div>
+      </div>
+
+      <button id="btn-pescar" type="button">PESCAR!</button>
+      <p id="inicio-status">Conectando no servidor do jogo...</p>
+    </div>
+  </section>
+
+  <!-- Fim de rodada -->
+  <section id="fim" class="escondido">
+    <div class="cartao">
+      <h2 id="fim-titulo">Fim da pescaria!</h2>
+      <p id="fim-resumo"></p>
+      <button id="btn-de-novo" type="button">Pescar de novo</button>
+    </div>
+  </section>
+</main>
+<script src="game.js"></script>
+</body>
+</html>

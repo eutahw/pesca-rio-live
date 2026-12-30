@@ -2265,25 +2265,42 @@ function update(now) {
 let ws = null;
 let wsRetry = null;
 let currentUsername = localStorage.getItem('pescaRioConta') || 'eutahw';
-els.contaInput.value = currentUsername;
+// Segurança na transmissão: o campo começa vazio e não mostra a conta
+// conectada; ele só serve para digitar uma troca.
+els.contaInput.value = '';
 
+function safeStatusMessage(state, message) {
+  // Segurança na transmissão: conectado mostra só AO VIVO. Qualquer outro
+  // status é genérico e nunca ecoa @ nem sala, mesmo se um servidor antigo
+  // mandar esses dados na mensagem.
+  if (state === 'online') return 'AO VIVO';
+  let safe = String(message || '')
+    .replace(/\s*\(sala[^)]*\)/gi, '')
+    .replace(/\bsala\s+[A-Za-z0-9_-]+/gi, 'live')
+    .replace(/@[A-Za-z0-9._]+/g, 'a conta');
+  if (currentUsername) {
+    const escaped = currentUsername.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    safe = safe.replace(new RegExp('\\b' + escaped + '\\b', 'gi'), 'a conta');
+  }
+  return safe || 'Procurando a live...';
+}
 function setStatusUi(state, message) {
+  const safeMessage = safeStatusMessage(state, message);
   els.statusPonto.className = 'ponto ' + (state || 'aguardando');
-  els.statusTexto.textContent = message;
-  els.inicioStatus.textContent = message;
+  els.statusTexto.textContent = safeMessage;
+  els.inicioStatus.textContent = safeMessage;
 }
 function connectWs() {
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   ws = new WebSocket(proto + '//' + location.host);
   ws.addEventListener('open', () => {
-    setStatusUi('conectando', 'Servidor do jogo conectado. Procurando a live do @' + currentUsername + '...');
+    setStatusUi('conectando', 'Servidor do jogo conectado. Procurando a live...');
     ws.send(JSON.stringify({ type: 'setUsername', username: currentUsername }));
   });
   ws.addEventListener('message', (e) => {
     let data;
     try { data = JSON.parse(e.data); } catch (err) { return; }
     if (data.type === 'status') {
-      if (data.username) currentUsername = data.username;
       setStatusUi(data.state, data.message || '');
     } else if (data.type === 'gift') {
       applyGift(data);
@@ -2319,9 +2336,10 @@ function switchAccount(username) {
     return;
   }
   currentUsername = clean;
-  els.contaInput.value = clean;
+  els.contaInput.value = '';
+  els.contaInput.blur();
   try { localStorage.setItem('pescaRioConta', clean); } catch (e) {}
-  setStatusUi('conectando', 'Trocando para a live do @' + clean + '...');
+  setStatusUi('conectando', 'Trocando de conta. Procurando a live...');
   sendWs({ type: 'setUsername', username: clean });
 }
 

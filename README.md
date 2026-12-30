@@ -16,11 +16,16 @@ do celular.
   Caos do Rio continuam na próxima rodada (o efeito segue contando o tempo
   que falta; presente que chega na tela de fim fica guardado na fila e
   dispara na rodada nova):
-  - **Rosa** (1) — atrai os peixes pra perto da isca (8s).
+  - **Rosa** (1) — **atrapalha**: um **macaco** desce de cipó e **rouba
+    2 peixes do cesto**, descontando exatamente os pontos deles. Tocar
+    nele (ou apertar B/Círculo no controle) espanta e recupera parte do
+    roubo (1 peixe volta pro cesto).
   - **GG** (1) — adiciona um peixe extra direto no cesto, com os pontos dele.
-  - **Amo você** (1) — os peixes ficam mais **rápidos por 5s**, difícil de pescar.
-  - **Heart Me** (1) — aparece um **peixe-boi valendo 100 pontos** no rio
-    (fica nadando por 20s; pescar ele rende os 100 pontos pro cesto).
+  - **Amo você** (1) — os peixes ficam mais **rápidos por 10s**, difícil de pescar.
+  - **Heart Me** (1) — uma **lontra** aparece nadando e traz um **peixe
+    raro de nome real** direto pro cesto (pirarucu 180, jaú 160, pirarara
+    150, surubim 140, tucunaré-açu 130 ou tambaqui 120 pontos), com o
+    nome do peixe na tela.
   - **Mãos fazendo coração** (5) — pássaros comem peixes do cesto por 4s,
     descontando exatamente os pontos de cada peixe comido.
   - **Mini Dino** (10) — o dinossauro aparece na margem e **todos os
@@ -31,8 +36,9 @@ do celular.
     direto pro cesto.
   - **Donut** (30) — o nível da água cai pela metade e aparecem menos
     peixes por 10s.
-  - **Chapéu e Bigode** (99) — peixes mais fortes e difíceis de capturar
-    por 15s (uma puxada a mais, linha estica mais rápido).
+  - **Chapéu e Bigode** (99) — evento climático: um **FURACÃO** treme a
+    tela toda, passa pelo rio e **leva todos os peixes por 20s**; depois
+    ele vai embora e os peixes voltam.
   - **Super GG** (100) — a vara vira **arco e flecha** por 20s: tem que
     mirar e atirar nos peixes (toque: arrasta pra mirar, solta pra atirar;
     controle Bluetooth: analógico mira, X azul atira).
@@ -48,21 +54,23 @@ do celular.
   **ajudou** (herói) e quem mais **atrapalhou** (vilão) na rodada, com nome
   e **fotinha redonda** do TikTok, mais um mini ranking (top 5 de cada lado,
   com uma linha no meio separando). Cada presente vale um peso pelo efeito
-  (ajuda: rosa/GG 10, perfume 20, Heart Me 50, capivara 60; atrapalha: amo
-  você 10, mini dino 20, mãos coração 25, donut 30, chapéu 50, Super GG 60,
-  coqueiro 70, corgi 80, galáxia 100), multiplicado pelo combo (teto ×10) e
-  contando quando o efeito dispara na rodada. A fotinha vem do
+  (ajuda: GG 10, perfume 20, Heart Me 50, capivara 60; atrapalha: rosa 10,
+  amo você 10, mini dino 20, mãos coração 25, donut 30, chapéu 50, Super
+  GG 60, coqueiro 70, corgi 80, galáxia 100), com **cada presente do combo
+  contando separado**, um de cada vez, quando o efeito dispara na rodada. A fotinha vem do
   `profilePictureUrl` do evento, repassado pelo servidor; sem foto (teste),
   aparece a inicial do nome num círculo colorido.
 - **Caos do Rio**: **todo presente enche o medidor de 3% em 3%** (+3% por
-  presente, sem valor diferente por tipo; combo multiplica até ×5, teto de
-  +15% por disparo), pra não encher tão rápido. A **100%** vem uma **INVASÃO EM BANDO**
+  presente, sem valor diferente por tipo; cada presente do combo enche o
+  seu +3% quando dispara), pra não encher tão rápido. A **100%** vem uma **INVASÃO EM BANDO**
   por 10s — peixes fogem e a pescaria fica bem mais difícil; quando
   termina, o contador volta a zero. Cada invasão traz um
   bicho diferente, nesta ordem: **1ª jacarés 🐊, 2ª onças pintadas 🐆,
   3ª jiboias 🐍**, depois alterna de novo.
 - Pescaria: arraste o dedo para mover a isca, quando fisgar toque em **PUXA!**
-  Rodadas de 2 minutos, recorde salvo no celular (`localStorage`).
+  Peixe de menos pontos pede umas **3 puxadas**; peixe de mais pontos pede
+  umas **5 puxadas rápidas**. Rodadas de 2 minutos, recorde salvo no
+  celular (`localStorage`).
   A pesca é um pouquinho desafiadora: peixe rápido, janela de fisgada curta e
   **tensão da linha** — puxar sem parar arrebenta a linha; puxe, espere a
   tensão baixar e puxe de novo.
@@ -120,7 +128,7 @@ Variáveis de ambiente (opcionais):
 4. No TikTok: **+ → LIVE → Mobile gaming**, entre ao vivo, aceite
    compartilhar a tela e volte para o jogo em **tela cheia**.
 5. Toque em **PESCAR!** e jogue com o dedo. Quem assiste vê o rio, os
-   presentes caindo, pássaros no cesto, piranhas, arco e flecha e as
+   presentes caindo, macaco no cesto, lontra, furacão, piranhas, arco e flecha e as
    invasões em bando do Caos do Rio.
 
 ## Limitações reais
@@ -133,4 +141,8 @@ Variáveis de ambiente (opcionais):
   tentando conectar a cada 30 segundos e mostra o status no topo da tela.
 - No plano gratuito do Render o servidor dorme após ficar parado; acordar
   antes da live (passo 1 acima) resolve.
-- Presentes em combo disparam uma vez, no fim do combo, com a contagem total.
+- Presentes em combo **não contam como um só**: o servidor entrega a
+  contagem total no fim do combo e o jogo enfileira cada presente
+  separado — as contagens disparam **uma depois da outra**, cada uma só
+  começando quando a anterior acabar (presente do mesmo tipo nunca roda
+  junto consigo), respeitando o limite de 3 efeitos ativos.

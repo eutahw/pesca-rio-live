@@ -116,7 +116,7 @@ const game = {
   basketShieldUntil: 0,  // Bengala Doce: cesto protegido por 7s (macaco/pássaros não roubam)
   lastShieldBlockAt: 0,  // anti-spam do aviso de bloqueio do escudo
   bowCooldownUntil: 0,   // intervalo entre flechadas
-  ufoUntil: 0,           // corgi (299): CUTSCENE da nave por 20s (escurece, abduz tudo, devolve só o pescador)
+  ufoUntil: 0,           // corgi (299): nave desce sobre o rio por 20s, abduz tudo e devolve só o pescador
   roundId: 0,            // identifica a rodada (pra nave não descontar cesto de rodada nova)
   murkyUntil: 0,         // coqueiro: água turva por 30s
   murkiness: 0,          // 0 água limpa .. 1 água bem turva (animado)
@@ -141,6 +141,15 @@ function saveRecord() {
   }
 }
 
+// Expressões do pescador: cada acontecimento muda o rosto/pose por uns
+// segundos e depois volta ao normal (olhando pra isca).
+//   surpresa (fisgou) · feliz/festa (ajuda/peixe no cesto) ·
+//   frustrado/triste (escapou/fim ruim) · raiva (macaco/pássaros) ·
+//   susto (presente que atrapalha) · panico (abdução) · aliviado.
+function setFisherExpression(kind, durationMs) {
+  game.react = { kind, until: performance.now() + (durationMs || 1800) };
+}
+
 let fishes = [];
 let particles = [];
 let floaters = [];   // textos flutuantes (+40)
@@ -153,11 +162,12 @@ let donutAnim = null; // donut gigante caindo / boiando no rio
 let monkeys = [];     // macacos da rosa, roubando peixes do cesto
 let otter = null;     // lontra do Heart Me trazendo peixe raro
 let hurricane = null; // furacão do chapéu e bigode atravessando o rio
-let ufo = null;       // cutscene da nave espacial do corgi
+let ufo = null;       // nave espacial do corgi sobre o rio (sem cutscene)
+let fisherLook = { x: 0, y: 0 }; // olhar do pescador, suavizado, seguindo a isca
 const corgiImg = new Image(); corgiImg.src = 'img/corgi.png'; // figura do presente
-// Arte do Tahw: corgi pilotando a nave — estrela da cutscene, em
-// primeiro plano. As bordas são esfumadas (máscara elíptica) pra foto
-// fundir no céu escuro da cena, sem retângulo aparecendo.
+// Arte do Tahw: corgi pilotando a nave que desce sobre o rio.
+// As bordas são esfumadas (máscara elíptica) pra foto fundir no céu,
+// sem retângulo aparecendo.
 const corgiNaveImg = new Image();
 let corgiNaveCanvas = null; // versão com bordas esfumadas, pronta pra desenhar
 corgiNaveImg.onload = () => {
@@ -639,6 +649,7 @@ function startRound() {
   showBanner('Valendo! Encha o cesto!', padIndex !== null
     ? 'Analógico move a isca, A/X puxa. Puxa com calma: linha esticada arrebenta!'
     : 'Arraste o dedo pra mover a isca. Puxa com calma: linha esticada arrebenta!', 3000);
+  setFisherExpression('feliz', 1800);
   sfx.start();
   updateHud();
 }
@@ -657,6 +668,9 @@ function endRound() {
       ? ' Os presentes não acabaram: efeitos, fila e Caos do Rio continuam na próxima rodada!'
       : '');
   renderEndRanking();
+  // fim de rodada: a cara acompanha o resultado
+  setFisherExpression(isRecord || game.score >= 300 ? 'festa'
+    : game.score > 0 ? 'feliz' : 'frustrado', 5000);
   sfx.endRound(isRecord); // fanfarra do herói + sting do vilão
   els.fim.classList.remove('escondido');
   updateHud();
@@ -688,6 +702,7 @@ function bite(fish) {
   els.puxa.classList.remove('escondido');
   els.puxa.textContent = game.pullsNeeded > 1
     ? 'PUXA! · ' + game.pullsNeeded + ' puxadas' : 'PUXA!';
+  setFisherExpression('surpresa', 1700); // fisgou!
   splash(game.lure.x, game.lure.y, 18);
   sfx.bite();
   if (navigator.vibrate) navigator.vibrate(60);
@@ -732,7 +747,7 @@ function catchFish(fish) {
   game.hookedDifficulty = null;
   game.tension = 0;
   game.castAt = now + 350; // arremessa de novo depois de guardar o peixe
-  game.react = { kind: fish.golden ? 'festa' : 'feliz', until: now + 1500 };
+  setFisherExpression(fish.golden || points >= 100 ? 'festa' : 'feliz', 1900); // peixe no cesto: comemora
   game.biteCooldownUntil = now + 700;
   els.puxa.classList.add('escondido');
   addFloater(game.lure.x, game.lure.y - 46,
@@ -748,7 +763,7 @@ function escapeFish(snapped) {
   if (!game.hooked) return;
   if (!snapped) addFloater(game.lure.x, game.lure.y - 40, 'Escapou!', '#ffb59a');
   game.tension = 0;
-  game.react = { kind: 'triste', until: performance.now() + 1400 };
+  setFisherExpression('frustrado', 1900); // escapou…
   game.hooked.attracted = 0;
   game.hooked.speed *= 2.2;
   game.hooked = null;
@@ -779,7 +794,7 @@ function shootArrow() {
     vx: dx / d * speed, vy: dy / d * speed,
     tx: game.lure.x, ty: game.lure.y, born: now
   });
-  game.react = { kind: 'feliz', until: now + 500 };
+  setFisherExpression('surpresa', 500); // mira e atira!
   sfx.bow();
   padRumble(0.35, 0.2, 90);
 }
@@ -809,6 +824,7 @@ function updateArrows(dt) {
       flyingFish.push({ fish: hit, x: hit.x, y: hit.y, t: 0 });
       fishes = fishes.filter((f) => f !== hit);
       addFloater(hit.x, hit.y - 48, '🏹 +' + points + ' ' + hit.name, hit.golden ? '#ffd98a' : '#eafff2');
+      setFisherExpression(hit.golden || points >= 100 ? 'festa' : 'feliz', 1700);
       splash(hit.x, hit.y, 20);
       sparkle(hit.x, hit.y - 8, hit.golden ? 30 : 14);
       sfx.catch(points);
@@ -820,6 +836,7 @@ function updateArrows(dt) {
     // chegou no alvo ou saiu do rio: splash de erro e some
     if (dist(a.x, a.y, a.tx, a.ty) < 26 || a.x < -40 || a.x > W + 40 || a.y > H + 40 || now - a.born > 1400) {
       splash(clamp(a.x, 20, W - 20), clamp(a.y, L.waterTop + 16, H - 30), 12);
+      setFisherExpression('frustrado', 900); // flecha errou
       sfx.splash();
       arrows.splice(i, 1);
     }
@@ -878,7 +895,7 @@ const GIFT_DEFS = {
   coconut_tree:    { label: 'um COQUEIRO', icon: '🌴', img: 'img/coconut_tree.png', coins: 199, side: 'atrapalha', rank: 70, durationMs: 30000,
                      effect: 'Água turva, chuva e lama', sub: 'Chuva forte e lama: água TURVA por 30s, difícil enxergar os peixes!' },
   piranhas:        { label: 'um CORGI', icon: '🐶', img: 'img/corgi.png', coins: 299, side: 'atrapalha', rank: 90, durationMs: 20000,
-                     effect: 'Cutscene da nave do corgi (20s)', sub: 'CUTSCENE MISTERIOSA DE 20 SEGUNDOS: a tela escurece, a NAVE do corgi cruza o céu, abduz TODOS os peixes e o pescador, vai embora levando tudo e devolve SÓ o pescador, SEM os peixes do cesto! (-5s no relógio)' },
+                     effect: 'Nave do corgi abduzindo (20s)', sub: 'A NAVE do corgi desce sobre o rio, abduz TODOS os peixes e o pescador, vai embora levando tudo e depois volta só com o pescador, SEM os peixes do cesto! (-5s no relógio)' },
   galaxy:          { label: 'uma GALÁXIA', icon: '🌌', img: 'img/galaxy.png', coins: 1000, side: 'atrapalha', rank: 100, durationMs: GALAXY_NIGHT_MS,
                      effect: 'Noite escura', sub: 'Noite escura por 10s: só a isca brilha!' },
   other:           { label: 'um presente', icon: '🎁', coins: 1, side: 'ajuda', rank: 5, durationMs: 5000,
@@ -1054,6 +1071,9 @@ function startGiftEffect(item) {
     def.sub, undefined, def.img, { awayFromMonkey: item.key === 'rose' });
   giftSound(item.key); // cada presente tem seu som próprio
   addChaos(CHAOS_PER_GIFT); // 3% por presente — cada um do combo enche o seu
+  // cara do pescador: ajuda alegra, atrapalha assusta (os casos
+  // especiais abaixo refinam: raiva, pânico, festa…)
+  setFisherExpression(def.side === 'ajuda' ? 'feliz' : 'susto', 2000);
 
   if (item.key === 'rose') {
     // Rosa agora ATRAPALHA: um macaco desce pela margem e rouba 2 peixes
@@ -1074,7 +1094,7 @@ function startGiftEffect(item) {
     game.basketShieldUntil = Math.max(game.basketShieldUntil, now + def.durationMs);
     addFloater(BASKET_POS.x, BASKET_POS.y - 104, '🍬 CESTO PROTEGIDO! 7s', '#a8f0ff');
     sparkle(BASKET_POS.x, BASKET_POS.y - 40, 24, '#a8f0ff');
-    game.react = { kind: 'feliz', until: now + 1800 };
+    setFisherExpression('feliz', 1800);
     if (navigator.vibrate) navigator.vibrate([40, 40, 80]);
   } else if (item.key === 'love_you') {
     // Amo você: peixes mais rápidos por 10s, difícil de pescar.
@@ -1083,7 +1103,7 @@ function startGiftEffect(item) {
       petals.push({ x: rand(20, W - 60), y: rand(-140, -10), vy: rand(46, 92), sway: rand(0, 6.28), r: rand(5, 9) });
     }
     sparkle(game.lure.x, game.lure.y, 22, '#ff9ec4');
-    game.react = { kind: 'susto', until: now + 1800 };
+    setFisherExpression('susto', 1800);
   } else if (item.key === 'heart_me') {
     summonOtter(item.from);
   } else if (item.key === 'heart_hands') {
@@ -1097,7 +1117,7 @@ function startGiftEffect(item) {
     addFloater(W / 2, L.waterTop + 54, '🧴 PERFUME! +' + bonus + 's', '#ffd9f2');
     sparkle(W / 2, L.waterTop + 42, 26, '#ff9ec4');
     sparkle(game.lure.x, game.lure.y - 18, 16, '#ffe3ae');
-    game.react = { kind: 'feliz', until: now + 1800 };
+    setFisherExpression('feliz', 1800);
     if (navigator.vibrate) navigator.vibrate([40, 40, 80]);
   } else if (item.key === 'capybara') {
     if (!capybara) capybara = { x: -90, y: L.capybaraY, phase: 'swim', t: 0, delivered: false, from: item.from };
@@ -1112,7 +1132,7 @@ function startGiftEffect(item) {
     // manchas de lama sobre o rio, peixes esmaecidos, chuva caindo e
     // respingando; a isca é desenhada depois da névoa e continua visível.
     game.murkyUntil = Math.max(game.murkyUntil, now + def.durationMs);
-    game.react = { kind: 'susto', until: now + 2400 };
+    setFisherExpression('susto', 2400);
     splash(game.lure.x, game.lure.y, 24, '#a9824f'); // respingo de lama
     splash(W / 2, L.waterTop + 40, 18, '#c9d8e8');    // chuva batendo no rio
     if (navigator.vibrate) navigator.vibrate([60, 40, 90]);
@@ -1126,12 +1146,12 @@ function startGiftEffect(item) {
       game.tension = 0;
       els.puxa.classList.add('escondido');
     }
-    game.react = { kind: 'susto', until: now + 2200 };
+    setFisherExpression('surpresa', 2200); // a vara virou arco!
     sparkle(L.fisherman.x + 60 * (L.fisherman.flip || 1), L.fisherman.feetY - 130, 24, '#ffd98a');
   } else if (item.key === 'galaxy') {
     game.galaxyUntil = Math.max(game.galaxyUntil, now + GALAXY_NIGHT_MS);
     sparkle(W / 2 - 40, H * 0.24, 28, '#cfc4ff');
-    game.react = { kind: 'susto', until: now + 2400 };
+    setFisherExpression('susto', 2400);
   } else {
     spawnSchool('lambari', 3, 7);
     sparkle(game.lure.x, game.lure.y, 20);
@@ -1154,6 +1174,7 @@ function addFishToBasket(type, floaterText) {
     '+' + t.points + ' ' + (floaterText || t.name), type === 'lendario' ? '#e9c6ff' : '#a8f0c0');
   sparkle(BASKET_POS.x, BASKET_POS.y - 30, type === 'lendario' ? 36 : 16,
     type === 'lendario' ? '#d9a7ff' : '#ffd98a');
+  setFisherExpression(type === 'lendario' || t.points >= 100 ? 'festa' : 'feliz', 1900);
   updateHud();
 }
 
@@ -1218,6 +1239,7 @@ function shieldBlockFloater(text) {
   game.lastShieldBlockAt = now;
   addFloater(BASKET_POS.x, BASKET_POS.y - 104, text, '#a8f0ff');
   sparkle(BASKET_POS.x, BASKET_POS.y - 48, 14, '#a8f0ff');
+  setFisherExpression('aliviado', 1600); // escudo segurou o roubo
 }
 
 // ------------------------------------------------------------------ macaco
@@ -1231,7 +1253,7 @@ function summonMonkey(from) {
     x: clamp(BASKET_POS.x + rand(-70, 70), 60, W - 60), y: -70,
     phase: 'descend', t: 0, stolen: [], scared: false, from: from || ''
   });
-  game.react = { kind: 'susto', until: performance.now() + 2600 };
+  setFisherExpression('raiva', 2600); // macaco vindo roubar o cesto!
   if (navigator.vibrate) navigator.vibrate([50, 40, 90]);
 }
 function scareMonkey(m) {
@@ -1248,8 +1270,10 @@ function scareMonkey(m) {
     addFloater(BASKET_POS.x, BASKET_POS.y - 104,
       '🐵 Espantou! Recuperou 1 peixe (+' + back + ' pts)', '#a8f0c0');
     sparkle(BASKET_POS.x, BASKET_POS.y - 44, 16, '#a8f0c0');
+    setFisherExpression('festa', 1800); // recuperou o peixe!
   } else {
     addFloater(m.x, Math.max(70, m.y - 44), '🐵 Macaco espantado!', '#a8f0c0');
+    setFisherExpression('feliz', 1500);
   }
   sfx.monkey();
   if (navigator.vibrate) navigator.vibrate(60);
@@ -1279,6 +1303,7 @@ function updateMonkeys(dt) {
             '🐵 O macaco roubou ' + take + (take === 1 ? ' peixe' : ' peixes') +
             ' (-' + stolenPoints + ' pts)!', '#ffb59a');
           sparkle(BASKET_POS.x, BASKET_POS.y - 40, 12, '#ffd98a');
+          setFisherExpression('raiva', 2800); // roubou os peixes!
           sfx.monkey();
           updateHud();
         } else {
@@ -1306,7 +1331,7 @@ function summonOtter(from) {
   const type = OTTER_RARE_FISH[Math.floor(Math.random() * OTTER_RARE_FISH.length)];
   otter = { x: -90, y: clamp(L.fishMinY + 70, L.fishClampMinY + 30, L.fishMaxY - 30),
     phase: 'swim', t: 0, delivered: false, fishType: type, from: from || '' };
-  game.react = { kind: 'feliz', until: performance.now() + 2200 };
+  setFisherExpression('feliz', 2200);
   if (navigator.vibrate) navigator.vibrate([50, 40, 90]);
 }
 function updateOtter(dt) {
@@ -1322,7 +1347,7 @@ function updateOtter(dt) {
     addFishToBasket(o.fishType, t.name.toUpperCase() + '!');
     showBanner('🦦 A lontra trouxe um ' + t.name.toUpperCase() + '!',
       'Peixe raro de verdade: +' + t.points + ' pontos direto no cesto!', 3600, 'img/heart_me.png');
-    game.react = { kind: 'festa', until: performance.now() + 2400 };
+    setFisherExpression('festa', 2400);
     sfx.catch(t.points);
   }
   if (o.x > W + 120) otter = null;
@@ -1347,7 +1372,7 @@ function summonHurricane(from) {
   fishes = []; // levou TODOS os peixes do rio
   game.biteCooldownUntil = now + 20000;
   addFloater(W / 2, L.waterTop + 60, '🌪️ O FURACÃO LEVOU OS PEIXES!', '#cfe8ff');
-  game.react = { kind: 'susto', until: now + 3200 };
+  setFisherExpression('panico', 3200); // furacão!
   if (navigator.vibrate) navigator.vibrate([90, 60, 140, 60, 140]);
   padRumble(1, 0.8, 500);
 }
@@ -1360,6 +1385,7 @@ function updateHurricane(dt) {
     spawnSchool('lambari', 4, 5);
     spawnSchool('piau', 2, 5);
     showBanner('🌪️ O furacão passou!', 'Os peixes voltaram pro rio. Bora pescar!', 3000);
+    setFisherExpression('aliviado', 2000);
     sfx.hurricaneEnd();
     renderEffectsPanel();
     return;
@@ -1382,25 +1408,25 @@ function updateHurricane(dt) {
   if (fishes.length) { game.hooked = null; fishes = []; els.puxa.classList.add('escondido'); }
 }
 
-// ------------------------------------------------------------------ nave do corgi (CUTSCENE)
-// Corgi (299 moedas): CUTSCENE cinematográfica de 20 SEGUNDOS.
-//   0,0–5s     a tela fica TODA ESCURA, estrelas acendem e a nave GRANDE,
-//              em primeiro plano, cruza o céu com o corgi pilotando;
-//   5–7s       a nave reaparece acima do rio e paira misteriosa;
-//   7–12s      o feixe acende e ABDUZ TUDO: peixes do rio, peixes do
-//              cesto e o pescador sobem girando, devagar;
-//   12–17s     a nave VAI EMBORA levando todos, some no céu escuro e o
-//              rio fica vazio, em silêncio, sem o pescador;
-//   17–20s     ela volta só pra DEVOLVER O PESCADOR — sem os peixes do
-//              cesto (cesto vazio, pontos descontados) e sem os do rio.
+// ------------------------------------------------------------------ nave do corgi
+// Corgi (299 moedas): SEM cutscene — como era antes. A nave só DESCE
+// sobre o rio, acende o feixe e ABDUZ os peixes do rio, os do cesto e
+// o pescador, VAI EMBORA levando tudo e depois VOLTA só com o pescador
+// (cesto vazio, pontos descontados). Duração total: 20 SEGUNDOS.
+//   0–2,5s     a nave desce e paira acima do rio;
+//   2,5–7,5s   feixe ligado: peixes, cesto e pescador sobem;
+//   7,5–11s    a nave vai embora levando todos;
+//   11–14s     rio sem pescador (a nave sumiu com todo mundo);
+//   14–16,5s   a nave volta e paira de novo sobre o rio;
+//   16,5–20s   devolve só o pescador e sobe embora.
 // Mantém o -5s no contador da rodada. (Substitui as piranhas de antes.)
 const UFO_TIME_PENALTY = 5;
-const UFO_CUTSCENE_SECONDS = 20;
-// Tempos de cada ato da cutscene de 20s (segundos desde o presente).
+const UFO_SECONDS = 20;
+// Tempos de cada fase dos 20s (segundos desde o presente).
 const UFO_T = {
-  crossEnd: 5, hoverEnd: 7, beamStart: 6.8, abductEnd: 12,
-  departEnd: 15.7, returnStart: 17, returnEnd: 19,
-  fisherReturnStart: 17.3, fisherLand: 19.3
+  descendEnd: 2.5, beamStart: 2.5, abductEnd: 7.5,
+  departEnd: 11, returnStart: 14, returnEnd: 16.5,
+  fisherReturnStart: 16.5, fisherLand: 19.3
 };
 function ufoActive() { return !!ufo; }
 function smooth01(v) {
@@ -1408,67 +1434,51 @@ function smooth01(v) {
   return v * v * (3 - 2 * v);
 }
 function lerp(a, b, k) { return a + (b - a) * k; }
-// Quão escura a tela está na cutscene: fecha rápido, segura no breu e
-// só clareia quando o pescador já voltou pra margem.
-function ufoDarkness() {
-  if (!ufo) return 0;
-  return smooth01(ufo.t / 0.8) * (1 - smooth01((ufo.t - 19.2) / 0.8));
-}
 function ufoHoverPos() {
   return {
     x: W * (L.land ? 0.55 : 0.54),
     y: L.land ? 158 : clamp(L.waterTop * 0.34, 122, 192)
   };
 }
-// Posição/tamanho da nave em cada ato da cutscene.
+// Posição/tamanho da nave em cada fase: desce, paira, foge, volta.
 function ufoShipState() {
   const t = ufo ? ufo.t : 0;
   const hover = ufoHoverPos();
-  const fgScale = clamp(W / 285, 1.78, 2.65);      // primeiro plano, gigante
-  const hoverScale = L.land ? 1.14 : 1.04;
-  if (t < UFO_T.crossEnd) { // ato 1: cruza o céu em primeiro plano, bem grande
-    const k = smooth01((t - 0.3) / 4.7);
+  const hoverScale = L.land ? 1.02 : 0.94;
+  if (t < UFO_T.descendEnd) { // desce sobre o rio
+    const k = smooth01(t / UFO_T.descendEnd);
     return {
-      x: lerp(-320, W + 320, k),
-      y: H * (L.land ? 0.30 : 0.235) + Math.sin(k * Math.PI * 2) * 16,
-      scale: fgScale * (0.9 + Math.sin(k * Math.PI) * 0.22),
-      alpha: smooth01((t - 0.2) / 0.5),
-      beam: 0, phase: 'cruza'
+      x: hover.x,
+      y: lerp(-150, hover.y, k),
+      scale: lerp(0.72, hoverScale, k),
+      alpha: smooth01(t / 0.6),
+      beam: 0, phase: 'desce'
     };
   }
-  if (t < UFO_T.hoverEnd) { // ato 2: reaparece e paira acima do rio
-    const k = smooth01((t - UFO_T.crossEnd) / 2);
-    return {
-      x: lerp(W + 210, hover.x, k),
-      y: lerp(-130, hover.y, k),
-      scale: lerp(1.38, hoverScale, k),
-      alpha: 1, beam: 0, phase: 'paira'
-    };
-  }
-  if (t < UFO_T.abductEnd) { // ato 3: feixe ligado, abduzindo tudo
+  if (t < UFO_T.abductEnd) { // feixe ligado, abduzindo tudo
     return {
       x: hover.x + Math.sin(t * 1.1) * 12,
       y: hover.y + Math.sin(t * 2.2) * 5,
       scale: hoverScale, alpha: 1,
-      beam: smooth01((t - UFO_T.beamStart) / 0.8) * (1 - smooth01((t - 11.7) / 0.5)),
+      beam: smooth01((t - UFO_T.beamStart) / 0.7) * (1 - smooth01((t - 7.1) / 0.5)),
       phase: 'abduz'
     };
   }
-  if (t < UFO_T.departEnd) { // ato 4: vai embora levando todos, sumindo no céu
-    const k = smooth01((t - UFO_T.abductEnd) / 3.7);
+  if (t < UFO_T.departEnd) { // vai embora levando todos
+    const k = smooth01((t - UFO_T.abductEnd) / 3.5);
     return {
       x: lerp(hover.x, W + 300, k),
       y: lerp(hover.y, -180, k * k),
       scale: lerp(hoverScale, 0.34, k),
-      alpha: 1 - smooth01((t - 14.7) / 1),
+      alpha: 1 - smooth01((t - 10.1) / 0.9),
       beam: 0, phase: 'foge'
     };
   }
-  if (t < UFO_T.returnStart) { // silêncio no escuro: rio vazio, sem pescador
+  if (t < UFO_T.returnStart) { // sumiu com todo mundo: rio sem pescador
     return { x: hover.x, y: -180, scale: 0.5, alpha: 0, beam: 0, phase: 'sumiu' };
   }
-  if (t < UFO_T.returnEnd) { // ato 5: volta só pra devolver o pescador
-    const k = smooth01((t - UFO_T.returnStart) / 2);
+  if (t < UFO_T.returnEnd) { // volta pra devolver o pescador
+    const k = smooth01((t - UFO_T.returnStart) / 2.5);
     return {
       x: lerp(W * 0.74, hover.x, k),
       y: lerp(-140, hover.y, k),
@@ -1478,14 +1488,14 @@ function ufoShipState() {
       phase: 'devolve'
     };
   }
-  // desfecho: solta o pescador e some de vez enquanto a tela clareia
-  const k = smooth01((t - UFO_T.returnEnd) / 1);
+  // desfecho: solta o pescador e sobe embora
+  const k = smooth01((t - UFO_T.returnEnd) / 3.5);
   return {
-    x: lerp(hover.x, hover.x + 120, k),
+    x: lerp(hover.x, hover.x + 140, k),
     y: lerp(hover.y, -190, k),
     scale: lerp(hoverScale, 0.5, k),
-    alpha: 1 - smooth01((t - 19.5) / 0.5),
-    beam: 1 - smooth01((t - UFO_T.returnEnd) / 0.7),
+    alpha: 1 - smooth01((t - 19.4) / 0.6),
+    beam: 1 - smooth01((t - UFO_T.fisherLand) / 0.7),
     phase: 'some'
   };
 }
@@ -1494,18 +1504,18 @@ function ufoShipPos() { const s = ufoShipState(); return { x: s.x, y: s.y }; }
 // Depois da fuga continua 1: os peixes NÃO voltam.
 function abductionLift(delay) {
   if (!ufo) return 0;
-  return smooth01((ufo.t - 7.3 - (delay || 0) * 2) / 3.3);
+  return smooth01((ufo.t - 2.9 - (delay || 0) * 1.6) / 3.6);
 }
-// Pose do pescador na cutscene: sobe no feixe, vai embora com a nave e
-// é devolvido sozinho pra margem no fim.
+// Pose do pescador: sobe no feixe, vai embora com a nave e é
+// devolvido sozinho pra margem no fim.
 function ufoFisherPose() {
   if (!ufo) return null;
   const t = ufo.t;
   const ship = ufoShipState();
   const home = { x: L.fisherman.x, feetY: L.fisherman.feetY };
-  if (t < 8) return { lift: 0, x: home.x, feetY: home.feetY, alpha: 1, scaleMul: 1, spin: 0 };
+  if (t < 3.4) return { lift: 0, x: home.x, feetY: home.feetY, alpha: 1, scaleMul: 1, spin: 0 };
   if (t < UFO_T.abductEnd) {
-    const lift = smooth01((t - 8) / 3.3);
+    const lift = smooth01((t - 3.4) / 3.6);
     return {
       lift,
       x: lerp(home.x, ship.x, lift),
@@ -1520,7 +1530,7 @@ function ufoFisherPose() {
     };
   }
   if (t < UFO_T.fisherLand) { // descendo de volta, sozinho, no feixe
-    const k = smooth01((t - UFO_T.fisherReturnStart) / 2);
+    const k = smooth01((t - UFO_T.fisherReturnStart) / 2.8);
     return {
       lift: 1 - k,
       x: lerp(ship.x, home.x, k),
@@ -1544,7 +1554,7 @@ function basketFishVisual(points, i) {
 }
 function summonCorgiUfo(from) {
   const now = performance.now();
-  game.ufoUntil = Math.max(game.ufoUntil, now + UFO_CUTSCENE_SECONDS * 1000);
+  game.ufoUntil = Math.max(game.ufoUntil, now + UFO_SECONDS * 1000);
   // abduz TODOS os peixes do rio (inclusive o fisgado), os do cesto e o pescador
   ufo = {
     t: 0, from: from || '', roundId: game.roundId,
@@ -1570,7 +1580,7 @@ function summonCorgiUfo(from) {
   game.biteCooldownUntil = now + 20400;
   game.timeLeft = Math.max(0, game.timeLeft - UFO_TIME_PENALTY); // -5s do contador
   addFloater(W / 2, L.waterTop + 58, '🛸 ABDUÇÃO! -' + UFO_TIME_PENALTY + 's', '#b8ffd9');
-  game.react = { kind: 'susto', until: now + UFO_CUTSCENE_SECONDS * 1000 };
+  setFisherExpression('panico', UFO_SECONDS * 1000); // pânico a abdução toda
   if (navigator.vibrate) navigator.vibrate([70, 60, 120, 60, 180]);
   padRumble(0.9, 0.7, 500);
   updateHud();
@@ -1598,7 +1608,7 @@ function updateCorgiUfo(dt) {
   if (!ufo) return;
   ufo.t += dt;
   const t = ufo.t;
-  // peixe que aparecer no meio da cutscene (outro presente) também é abduzido
+  // peixe que aparecer no meio da abdução (outro presente) também é levado
   if (t < UFO_T.returnStart && fishes.length) {
     for (const fish of fishes) {
       ufo.captured.push({ fish, homeX: fish.x, homeY: fish.y, delay: 0 });
@@ -1608,7 +1618,7 @@ function updateCorgiUfo(dt) {
     els.puxa.classList.add('escondido');
   }
   if (t >= UFO_T.beamStart && !ufo.beamSound) { ufo.beamSound = true; sfx.ufoBeam(); padRumble(0.7, 0.9, 700); }
-  if (t >= 11.7) settleCorgiBasket(); // feixe fechou: cesto levado
+  if (t >= 7.1) settleCorgiBasket(); // feixe fechou: cesto levado
   if (t >= UFO_T.abductEnd && !ufo.departSound) { ufo.departSound = true; sfx.ufoDepart(); }
   if (t >= UFO_T.returnStart && !ufo.returnSound) { ufo.returnSound = true; sfx.ufoReturn(); }
   if (t >= UFO_T.fisherLand && !ufo.landSound) {
@@ -1617,11 +1627,11 @@ function updateCorgiUfo(dt) {
     splash(L.fisherman.x, L.fisherman.feetY + 4, 16, '#c9f2ff');
     if (navigator.vibrate) navigator.vibrate(60);
   }
-  if (t >= UFO_T.hoverEnd && t < UFO_T.abductEnd && Math.random() < dt * 18) { // brilhos subindo no feixe
+  if (t >= UFO_T.beamStart && t < UFO_T.abductEnd && Math.random() < dt * 18) { // brilhos subindo no feixe
     const ship = ufoShipState();
     sparkle(ship.x + rand(-100, 100), rand(L.waterTop, L.fishMaxY), 3, '#9dffd0');
   }
-  if (t >= UFO_CUTSCENE_SECONDS) {
+  if (t >= UFO_SECONDS) {
     // a nave devolve SÓ o pescador: peixes do rio e do cesto foram levados
     const from = ufo.from;
     const lost = ufo.basketPointsLost;
@@ -1635,7 +1645,7 @@ function updateCorgiUfo(dt) {
         ', -' + lost + ' pts)' : '') +
       '… cesto vazio!',
       3800, 'img/corgi.png');
-    game.react = { kind: 'susto', until: performance.now() + 1800 };
+    setFisherExpression('aliviado', 2200); // voltou pra margem!
     sfx.ufoReturn();
     renderEffectsPanel();
     updateHud();
@@ -1685,7 +1695,7 @@ function startChaosInvasion() {
       fish.fleeUntil = game.chaosInvasionUntil;
     }
   }
-  game.react = { kind: 'susto', until: now + 3200 };
+  setFisherExpression('susto', 3200); // invasão do caos!
   const beast = game.chaosBeast;
   showBanner(beast.icon + beast.icon + beast.icon + ' 100% — INVASÃO DE ' + beast.plural + '!',
     'Os ' + beast.name + ' invadiram o rio em bando! Os peixes fogem por 10 segundos!', 4200);
@@ -1705,6 +1715,7 @@ function updateChaos(now) {
     showBanner('Os ' + (beast ? beast.name : 'bichos') + ' foram embora!',
       'O rio acalmou… por enquanto. Caos zerado — o próximo bando é de ' +
       nextChaosBeast().name + '!', 2800);
+    setFisherExpression('aliviado', 2000);
     sfx.chaosEnd();
     renderChaos();
     renderEffectsPanel();
@@ -1751,7 +1762,7 @@ function summonBirds(from) {
       ate: 0, from: from || ''
     });
   }
-  game.react = { kind: 'susto', until: performance.now() + 3000 };
+  setFisherExpression('raiva', 3000); // pássaros vindo comer do cesto!
 }
 function updateBirds(dt) {
   const now = performance.now();
@@ -1777,6 +1788,7 @@ function updateBirds(dt) {
           addFloater(BASKET_POS.x, BASKET_POS.y - 96,
             '🐦 -' + eatenPoints + ' pontos!', '#ffb59a');
           sparkle(BASKET_POS.x, BASKET_POS.y - 40, 8, '#ffffff');
+          setFisherExpression('raiva', 2400); // comeram um peixe!
           sfx.bird();
           updateHud();
         }
@@ -1815,7 +1827,7 @@ function summonMiniDino(from) {
     fish.dir = fish.x >= 168 ? 1 : -1; // foge pra longe do dino, na margem esquerda
     addFloater(clamp(fish.x, 60, W - 110), fish.y - 34, '!', '#ffe27a');
   }
-  game.react = { kind: 'susto', until: now + 2800 };
+  setFisherExpression('susto', 2800);
   if (navigator.vibrate) navigator.vibrate([60, 40, 90]);
 }
 function updateMiniDino(dt) {
@@ -1846,7 +1858,7 @@ function updateCapybara(dt) {
     addFishToBasket('lendario', 'PEIXE LENDÁRIO!');
     showBanner('A capivara trouxe um PEIXE LENDÁRIO!',
       '+' + FISH_TYPES.lendario.points + ' pontos direto no cesto!', 3400, 'img/capybara.png');
-    game.react = { kind: 'festa', until: performance.now() + 2200 };
+    setFisherExpression('festa', 2200);
     sfx.catch(FISH_TYPES.lendario.points);
   }
   if (capybara.x > W + 110) capybara = null;
@@ -1867,7 +1879,7 @@ function summonDonut(from) {
     from: from || ''
   };
   game.waterDropUntil = Math.max(game.waterDropUntil, now + 10000);
-  game.react = { kind: 'susto', until: now + 2600 };
+  setFisherExpression('susto', 2600);
 }
 function donutSplash() {
   const d = donutAnim;
@@ -3134,62 +3146,8 @@ function drawHurricane(now) {
   ctx.restore();
 }
 
-// CUTSCENE do corgi, parte 1: a tela fica TODA ESCURA (breu + estrelas
-// + lua + neblina) por cima do cenário, antes dos personagens — assim o
-// pescador e os peixes aparecem recortados no escuro, esperando o feixe.
-function drawCorgiDarkness(now) {
-  if (!ufo) return;
-  const dark = ufoDarkness();
-  if (dark <= 0.01) return;
-  ctx.save();
-  const sky = ctx.createLinearGradient(0, 0, 0, H);
-  sky.addColorStop(0, 'rgba(1,2,14,' + (0.96 * dark).toFixed(3) + ')');
-  sky.addColorStop(0.55, 'rgba(3,6,26,' + (0.93 * dark).toFixed(3) + ')');
-  sky.addColorStop(1, 'rgba(2,10,18,' + (0.90 * dark).toFixed(3) + ')');
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, W, H);
-  // estrelas piscando no breu
-  const rnd = seeded(424242);
-  for (let i = 0; i < 170; i++) {
-    const x = rnd() * W, y = rnd() * H * 0.72, r = 0.7 + rnd() * 1.9;
-    const tw = 0.45 + 0.55 * Math.abs(Math.sin(now / 420 + i * 1.7));
-    ctx.globalAlpha = dark * tw;
-    ctx.fillStyle = i % 9 === 0 ? '#b8ffd9' : '#eaf6ff';
-    ellipse(x, y, r, r); ctx.fill();
-    if (i % 23 === 0) { // estrela maior, com brilho em cruz
-      ctx.strokeStyle = 'rgba(210,245,255,.8)';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(x - r * 5, y); ctx.lineTo(x + r * 5, y);
-      ctx.moveTo(x, y - r * 5); ctx.lineTo(x, y + r * 5);
-      ctx.stroke();
-    }
-  }
-  ctx.globalAlpha = 1;
-  // lua crescente no canto
-  const mx = W - 74, my = L.land ? 74 : 104;
-  ctx.globalAlpha = dark;
-  ctx.fillStyle = '#f4ecd2';
-  ellipse(mx, my, 30, 30); ctx.fill();
-  ctx.fillStyle = 'rgba(3,6,26,1)';
-  ellipse(mx + 15, my - 8, 26, 26); ctx.fill();
-  ctx.globalAlpha = 1;
-  // neblina misteriosa rolando sobre o rio
-  for (let i = 0; i < 8; i++) {
-    const fx = ((i * 197 + now / 22) % (W + 320)) - 160;
-    const fy = L.waterTop + 18 + (i % 3) * 46 + Math.sin(now / 650 + i * 2.1) * 9;
-    const fog = ctx.createRadialGradient(fx, fy, 8, fx, fy, 150);
-    fog.addColorStop(0, 'rgba(170,225,215,' + (0.17 * dark).toFixed(3) + ')');
-    fog.addColorStop(1, 'rgba(170,225,215,0)');
-    ctx.fillStyle = fog;
-    ctx.beginPath(); ctx.ellipse(fx, fy, 150, 36, 0, 0, Math.PI * 2); ctx.fill();
-  }
-  ctx.restore();
-}
-
-// A nave em si (disco + cúpula com o corgi pilotando), desenhada na
-// escala do ato: gigante em primeiro plano cruzando o céu, normal
-// pairando sobre o rio, pequenininha sumindo na fuga.
+// A nave em si (arte do corgi pilotando; reserva desenhada com cúpula
+// enquanto a foto carrega), descendo e pairando sobre o rio.
 function drawUfoShip(now, ship) {
   if (ship.alpha <= 0.01) return;
   ctx.save();
@@ -3203,9 +3161,8 @@ function drawUfoShip(now, ship) {
   halo.addColorStop(1, 'rgba(150,255,215,0)');
   ctx.fillStyle = halo;
   ctx.beginPath(); ctx.ellipse(0, 0, 200, 100, 0, 0, Math.PI * 2); ctx.fill();
-  // ESTRELA DA CENA: a arte do corgi pilotando a nave, grandona em
-  // primeiro plano (cruza o céu, paira sobre o rio, foge e volta com
-  // ela). Bobbing leve + brilho dos propulsores por baixo.
+  // A arte do corgi pilotando a nave sobre o rio. Bobbing leve +
+  // brilho dos propulsores por baixo.
   if (corgiNaveCanvas) {
     const iw = L.land ? 305 : 332, ih = iw * 0.8; // foto 900x720
     const bob = Math.sin(now / 340) * 4;
@@ -3275,33 +3232,14 @@ function drawUfoShip(now, ship) {
   ctx.restore();
 }
 
-// CUTSCENE do corgi, parte 2 (primeiro plano): feixe de abdução, peixes
-// do rio e do cesto subindo, a nave cruzando/pairando/fugindo/voltando,
-// tarjas de cinema e a legenda de cada ato.
+// Nave do corgi sobre o rio (sem cutscene): feixe de abdução, peixes
+// do rio e do cesto subindo, a nave descendo/fugindo/voltando e um
+// aviso discreto com a contagem dos 20s.
 function drawCorgiUfo(now) {
   if (!ufo) return;
   const t = ufo.t;
   const ship = ufoShipState();
-  const dark = ufoDarkness();
   ctx.save();
-  // véu leve por cima de tudo pra cena continuar no breu
-  ctx.fillStyle = 'rgba(2,4,18,' + (0.20 * dark).toFixed(3) + ')';
-  ctx.fillRect(0, 0, W, H);
-
-  // rastros de velocidade quando a nave cruza o céu ou foge
-  if ((ship.phase === 'cruza' || ship.phase === 'foge') && ship.alpha > 0.05) {
-    ctx.strokeStyle = 'rgba(180,255,225,' + (0.4 * ship.alpha).toFixed(3) + ')';
-    ctx.lineCap = 'round';
-    for (let i = 0; i < 7; i++) {
-      const sy = ship.y + (i - 3) * 26 * ship.scale + Math.sin(now / 90 + i) * 4;
-      const len = (90 + (i % 3) * 55) * ship.scale;
-      ctx.lineWidth = 2.5 + (i % 3);
-      ctx.beginPath();
-      ctx.moveTo(ship.x - 120 * ship.scale, sy);
-      ctx.lineTo(ship.x - 120 * ship.scale - len, sy);
-      ctx.stroke();
-    }
-  }
 
   // feixe de abdução: cone de luz da nave até o rio (e na devolução)
   if (ship.beam > 0.02) {
@@ -3362,26 +3300,18 @@ function drawCorgiUfo(now) {
 
   drawUfoShip(now, ship);
 
-  // tarjas de cinema entrando por cima e por baixo
-  const barH = Math.round(H * 0.055 * dark);
-  if (barH > 0) {
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, W, barH);
-    ctx.fillRect(0, H - barH, W, barH);
-  }
-  // legenda de cada ato + contagem da cutscene
-  const caption = t < UFO_T.crossEnd ? '👽 Algo está vindo pelo céu…'
-    : t < UFO_T.hoverEnd ? '🛸 É a nave do corgi!'
+  // aviso discreto do que está acontecendo + contagem dos 20s
+  const caption = t < UFO_T.descendEnd ? '🛸 A nave do corgi desceu sobre o rio!'
     : t < UFO_T.abductEnd ? '🛸 ABDUÇÃO! Levando tudo!'
-    : t < UFO_T.returnStart ? '🌌 A nave foi embora levando todos…'
+    : t < UFO_T.returnStart ? '🛸 A nave foi embora levando todos…'
     : t < UFO_T.fisherLand ? '🛸 Ela voltou… só com o pescador!'
     : '🎣 Pescador devolvido… cesto vazio!';
-  const secs = Math.max(0, Math.ceil(UFO_CUTSCENE_SECONDS - t));
+  const secs = Math.max(0, Math.ceil(UFO_SECONDS - t));
   const label = caption + ' · ' + secs + 's';
   ctx.font = '900 ' + (L.land ? 16 : 17) + 'px system-ui, sans-serif';
   const tw = ctx.measureText(label).width;
   const bx = clamp(W / 2 - tw / 2 - 16, 10, W - tw - 42);
-  const by = H - barH - 52;
+  const by = H - 52;
   ctx.fillStyle = 'rgba(6,12,34,.88)';
   rr(bx, by, tw + 32, 38, 13); ctx.fill();
   ctx.strokeStyle = 'rgba(125,255,196,.8)'; ctx.lineWidth = 2; ctx.stroke();
@@ -3676,9 +3606,9 @@ function drawBasket(now) {
   const { x, y } = BASKET_POS;
   ctx.save();
   ctx.translate(x, y);
-  // peixes dentro do cesto (rabinhos pra fora); na cutscene do corgi os
+  // peixes dentro do cesto (rabinhos pra fora); na abdução do corgi os
   // peixes capturados saem do cesto pro feixe e não voltam
-  const hiddenByUfo = (ufo && ufo.t >= UFO_T.hoverEnd && !ufo.basketSettled && ufo.roundId === game.roundId)
+  const hiddenByUfo = (ufo && ufo.t >= UFO_T.beamStart && !ufo.basketSettled && ufo.roundId === game.roundId)
     ? Math.min(game.basket, ufo.capturedBasket.length) : 0;
   const shown = Math.min(Math.max(0, game.basket - hiddenByUfo), 6);
   for (let i = 0; i < shown; i++) {
@@ -4183,20 +4113,36 @@ function drawLowWater(now) {
 // Pescador Pataxó: cocar azul escuro detalhado, pintura com grafismos,
 // colar de sementes de pau-brasil (vermelhas) e tento (pretas).
 function drawFisherman(now) {
-  const react = game.react && now < game.react.until ? game.react.kind : null;
-  const bounce = react === 'festa' ? Math.abs(Math.sin(now / 170)) * 9
-    : Math.sin(now / 900) * 1.6;
-  const lean = react === 'triste' ? 0.07 : react === 'susto' ? 0.10 : 0.02;
-  // CUTSCENE DO CORGI: o pescador é ABDUZIDO junto — sobe girando no
+  // ABDUÇÃO DO CORGI: o pescador é levado junto — sobe girando no
   // feixe, vai embora com a nave e no fim é devolvido SOZINHO pra margem.
   const pose = ufoFisherPose();
   const lift = pose ? pose.lift : 0;
+  // expressão vigente; subindo no feixe é pânico, aconteça o que acontecer
+  const react = lift > 0.04 ? 'panico'
+    : (game.react && now < game.react.until ? game.react.kind : null);
+  const bounce = react === 'festa' ? Math.abs(Math.sin(now / 170)) * 9
+    : react === 'panico' ? Math.abs(Math.sin(now / 90)) * 3
+    : Math.sin(now / 900) * 1.6;
+  const lean = (react === 'triste' || react === 'frustrado') ? 0.07
+    : react === 'susto' ? 0.10
+    : react === 'raiva' ? -0.05
+    : react === 'panico' ? Math.sin(now / 110) * 0.08
+    : 0.02;
   const x = pose ? pose.x : L.fisherman.x;
   const feetY = pose && lift > 0
     ? pose.feetY + Math.sin(now / 320) * 7 * lift
     : L.fisherman.feetY - bounce;
 
   const flip = L.fisherman.flip || 1; // -1: virado pro rio no retrato
+  // OLHAR NA ISCA: as pupilas acompanham o anzol/isca na água (na
+  // abdução, olham pra nave). Suavizado pra não tremer a cada frame.
+  const lookTarget = lift > 0.04 ? ufoShipPos() : game.lure;
+  const headWorldX = x + 2 * flip * L.fisherman.scale;
+  const headWorldY = feetY - 164 * L.fisherman.scale;
+  const lookGoalX = clamp((lookTarget.x - headWorldX) * flip / 95, -2.7, 2.7);
+  const lookGoalY = clamp((lookTarget.y - headWorldY) / 120, -2.0, 2.6);
+  fisherLook.x += (lookGoalX - fisherLook.x) * 0.18;
+  fisherLook.y += (lookGoalY - fisherLook.y) * 0.18;
   // sombra (some conforme ele sobe no feixe)
   ctx.fillStyle = 'rgba(30,16,4,' + (0.35 * (1 - lift)).toFixed(3) + ')';
   ellipse(x + 6 * flip, L.fisherman.feetY + 4, 52 * (1 - lift * 0.5), 9); ctx.fill();
@@ -4310,13 +4256,28 @@ function drawFisherman(now) {
     ctx.beginPath(); ctx.moveTo(19, -134); ctx.quadraticCurveTo(38, -118, handRod.x, handRod.y); ctx.stroke();
     ctx.fillStyle = skinDark;
     ellipse(-52, -190, 7.4, 7.4); ctx.fill();
+  } else if (react === 'panico' || react === 'surpresa') {
+    // braços pra cima, se debatendo (pânico) ou de surpresa (fisgou!)
+    const flail = react === 'panico' ? Math.sin(now / 70) * 16 : Math.sin(now / 160) * 5;
+    ctx.beginPath(); ctx.moveTo(-19, -134); ctx.quadraticCurveTo(-48, -158, -56, -188 + flail); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(19, -134); ctx.quadraticCurveTo(48, -158, 56, -188 - flail); ctx.stroke();
+    ctx.fillStyle = skinDark;
+    ellipse(-56, -192 + flail, 7.4, 7.4); ctx.fill();
+    ellipse(56, -192 - flail, 7.4, 7.4); ctx.fill();
+  } else if (react === 'raiva') {
+    // punho tremendo pro ladrão do cesto (macaco/pássaros)
+    const shake = Math.sin(now / 45) * 3;
+    ctx.beginPath(); ctx.moveTo(-19, -134); ctx.quadraticCurveTo(-40, -118, -34, -96); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(19, -134); ctx.quadraticCurveTo(54, -140, 72 + shake, -156); ctx.stroke();
+    ctx.fillStyle = skinDark;
+    ellipse(74 + shake, -158, 8, 8); ctx.fill();
   } else if (react === 'susto') {
     // aponta assustado pra confusão no rio
     ctx.beginPath(); ctx.moveTo(-19, -134); ctx.quadraticCurveTo(-34, -112, -22, -92); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(19, -134); ctx.quadraticCurveTo(52, -128, 74, -112); ctx.stroke();
     ctx.fillStyle = skinDark;
     ellipse(78, -110, 7.4, 7.4); ctx.fill();
-  } else if (react === 'triste') {
+  } else if (react === 'triste' || react === 'frustrado') {
     ctx.beginPath(); ctx.moveTo(-19, -134); ctx.quadraticCurveTo(-34, -108, -28, -82); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(19, -134); ctx.quadraticCurveTo(34, -112, handRod.x, handRod.y); ctx.stroke();
   } else {
@@ -4332,8 +4293,11 @@ function drawFisherman(now) {
   ellipse(handRod.x, handRod.y, 8, 8); ctx.fill();
 
   // cabeça
-  const headY = -164 + (react === 'triste' ? 5 : 0);
-  const headTilt = react === 'susto' ? 0.16 : react === 'triste' ? 0.1 : 0;
+  const headY = -164 + ((react === 'triste' || react === 'frustrado') ? 5 : 0);
+  const headTilt = react === 'susto' ? 0.16
+    : (react === 'triste' || react === 'frustrado') ? 0.1
+    : react === 'raiva' ? -0.06
+    : fisherLook.x * 0.022; // cabecinha acompanha o olhar pra isca
   ctx.save();
   ctx.translate(2, headY);
   ctx.rotate(headTilt);
@@ -4373,53 +4337,107 @@ function drawFisherman(now) {
   }
   ctx.strokeStyle = '#c1272d';
   ctx.beginPath(); ctx.moveTo(-9, -17); ctx.lineTo(0, -22); ctx.lineTo(9, -17); ctx.stroke();
-  // olhos conforme a reação
-  ctx.fillStyle = '#1c1208';
-  if (react === 'festa') {
-    ctx.strokeStyle = '#1c1208'; ctx.lineWidth = 3;
-    for (const s of [-1, 1]) {
-      ctx.beginPath(); ctx.arc(s * 9, -4, 5, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke();
-    }
-  } else {
-    const look = react === 'susto' ? 3 : game.hooked ? 2 : 1;
-    for (const s of [-1, 1]) {
-      ctx.fillStyle = '#fff';
-      ellipse(s * 9, -5, 5.2, react === 'susto' ? 6.4 : 5.4); ctx.fill();
-      ctx.fillStyle = '#1c1208';
-      ellipse(s * 9 + look, -5 + (react === 'triste' ? 1.6 : 0), 2.7, 3.1); ctx.fill();
-    }
-    // sobrancelhas: concentração na fisgada, susto com a sabotagem
-    ctx.strokeStyle = '#241611'; ctx.lineWidth = 3;
+  // olhos conforme a reação — pupilas seguindo a isca (fisherLook),
+  // com piscadinha de vez em quando pra ele parecer vivo
+  const blinking = !react && (now % 3400) < 115;
+  if (react === 'festa' || react === 'aliviado' || blinking) {
+    // olhinhos fechados de alegria/alívio (ou piscando)
+    ctx.strokeStyle = '#1c1208'; ctx.lineWidth = 3; ctx.lineCap = 'round';
     for (const s of [-1, 1]) {
       ctx.beginPath();
-      const lift = react === 'susto' ? -5 : game.hooked ? 2.4 : 0;
-      ctx.moveTo(s * 4, -14 + lift + (game.hooked ? 2 : 0));
-      ctx.lineTo(s * 15, -15 + lift);
+      if (blinking) { ctx.moveTo(s * 9 - 4.6, -5); ctx.lineTo(s * 9 + 4.6, -5); }
+      else ctx.arc(s * 9, -4, 5, Math.PI * 1.12, Math.PI * 1.88);
       ctx.stroke();
     }
+  } else {
+    const wide = (react === 'panico' || react === 'surpresa') ? 1.35
+      : react === 'susto' ? 1.18 : 1;
+    const narrow = react === 'raiva' ? 0.55 : 1; // olho apertado de raiva
+    for (const s of [-1, 1]) {
+      ctx.fillStyle = '#fff';
+      ellipse(s * 9, -5, 5.2 * wide, 5.4 * wide * narrow); ctx.fill();
+      ctx.fillStyle = '#1c1208';
+      ellipse(s * 9 + fisherLook.x,
+        -5 + fisherLook.y + ((react === 'triste' || react === 'frustrado') ? 1.2 : 0),
+        2.7, 3.1 * narrow); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.9)';
+      ellipse(s * 9 + fisherLook.x + 0.9, -6.2 + fisherLook.y, 0.9, 0.9); ctx.fill();
+    }
+  }
+  // sobrancelhas: cada expressão tem a sua
+  ctx.strokeStyle = '#241611'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  for (const s of [-1, 1]) {
+    ctx.beginPath();
+    if (react === 'raiva') { // V de bravo, descendo pro meio
+      ctx.moveTo(s * 3.4, -10.5); ctx.lineTo(s * 15, -16);
+    } else if (react === 'panico' || react === 'surpresa' || react === 'susto') { // erguidas
+      ctx.moveTo(s * 4, -19); ctx.lineTo(s * 15, -20);
+    } else if (react === 'triste' || react === 'frustrado') { // caídas, pontinha pra cima no meio
+      ctx.moveTo(s * 4, -16.5); ctx.lineTo(s * 15, -12.5);
+    } else if (react === 'festa' || react === 'feliz' || react === 'aliviado') {
+      ctx.moveTo(s * 4, -16); ctx.lineTo(s * 15, -17);
+    } else if (game.hooked) { // concentração puxando o peixe
+      ctx.moveTo(s * 4, -11.6); ctx.lineTo(s * 15, -14.6);
+    } else {
+      ctx.moveTo(s * 4, -14); ctx.lineTo(s * 15, -15);
+    }
+    ctx.stroke();
+  }
+  // gotinhas de suor no pânico/frustração; veiazinha de raiva na testa
+  if (react === 'panico' || react === 'frustrado') {
+    ctx.fillStyle = 'rgba(150,220,255,.92)';
+    for (const s of [-1, 1]) {
+      const dy = ((now / 9 + (s > 0 ? 14 : 0)) % 26);
+      ctx.beginPath();
+      ctx.ellipse(s * 25, -12 + dy, 2.6, 3.8, s * 0.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  if (react === 'raiva') {
+    ctx.strokeStyle = '#c1272d'; ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(15, -24); ctx.lineTo(19, -19); ctx.lineTo(15, -14);
+    ctx.moveTo(23, -24); ctx.lineTo(19, -19); ctx.lineTo(23, -14);
+    ctx.stroke();
   }
   // nariz e boca
   ctx.strokeStyle = 'rgba(70,40,18,.8)';
   ctx.lineWidth = 2.4;
   ctx.beginPath(); ctx.moveTo(2, -1); ctx.quadraticCurveTo(5, 5, 1, 7); ctx.stroke();
   if (react === 'festa') {
+    // bocão aberto comemorando
     ctx.fillStyle = '#6e2a1a';
     ctx.beginPath();
     ctx.ellipse(2, 14, 8.4, 6.4, 0, 0, Math.PI);
     ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#fff';
     rr(-5, 13.4, 14, 3.6, 1.8); ctx.fill();
-  } else if (react === 'susto') {
+  } else if (react === 'panico') {
+    // grito de pânico na abdução
+    ctx.fillStyle = '#5e2113';
+    ellipse(3, 15, 6.4, 8.6); ctx.fill();
+    ctx.fillStyle = '#e88a9a';
+    ellipse(3, 19.5, 4, 3); ctx.fill();
+  } else if (react === 'surpresa' || react === 'susto') {
     ctx.fillStyle = '#6e2a1a';
     ellipse(3, 14, 5, 6.4); ctx.fill();
-  } else if (react === 'triste') {
+  } else if (react === 'raiva') {
+    // dentes cerrados
+    ctx.fillStyle = '#fff';
+    rr(-4, 11.5, 13, 6, 2); ctx.fill();
+    ctx.strokeStyle = '#4a2a16'; ctx.lineWidth = 2;
+    rr(-4, 11.5, 13, 6, 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(2.5, 11.5); ctx.lineTo(2.5, 17.5); ctx.stroke();
+  } else if (react === 'triste' || react === 'frustrado') {
     ctx.strokeStyle = '#4a2a16'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(2, 20, 7, Math.PI * 1.18, Math.PI * 1.82); ctx.stroke();
+  } else if (react === 'feliz' || react === 'aliviado') {
+    ctx.strokeStyle = '#4a2a16'; ctx.lineWidth = 3.2;
+    ctx.beginPath(); ctx.arc(2, 9, 9, Math.PI * 0.14, Math.PI * 0.86); ctx.stroke();
   } else {
     ctx.strokeStyle = '#4a2a16'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(2, 10, 8, Math.PI * 0.18, Math.PI * 0.82); ctx.stroke();
   }
-
   // cocar azul escuro em camadas: leque de trás mais escuro e alto
   for (let i = 0; i < 11; i++) {
     const t = i / 10;
@@ -4988,7 +5006,6 @@ function draw(now) {
   for (const [ox, oy, os] of L.ocas) drawOca(ox, oy, os, now, 'dynamic');
   drawBankAndRiver(now, 'dynamic');
   drawAtmosphere(now, false);
-  drawCorgiDarkness(now); // cutscene do corgi: tela toda escura + estrelas
 
   // ondinhas
   for (const r of ripples) {
@@ -5078,7 +5095,7 @@ function draw(now) {
 
   drawForeground(now);
   drawAtmosphere(now, true);
-  drawCorgiUfo(now); // cutscene do corgi em primeiro plano, por cima de tudo
+  drawCorgiUfo(now); // nave do corgi sobre o rio, por cima de tudo
 }
 
 function frame(now) {

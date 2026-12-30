@@ -154,38 +154,57 @@ async function main() {
       !jsText.includes('peixe_boi') && !jsText.includes('summonManatee') &&
       html.includes('data-presente="heart_me"') &&
       html.includes('lontra traz peixe raro pro cesto'));
-    check('corgi: CUTSCENE escurece tudo, nave cruza o céu, abduz tudo e devolve só o pescador sem o cesto',
+    check('corgi: SEM cutscene — nave desce sobre o rio, abduz tudo, vai embora e volta só com o pescador sem o cesto',
       jsText.includes('function summonCorgiUfo(from)') &&
       jsText.includes('function updateCorgiUfo(dt)') &&
-      jsText.includes('function drawCorgiDarkness(now)') &&
       jsText.includes('function drawCorgiUfo(now)') &&
-      jsText.includes('drawCorgiDarkness(now); // cutscene do corgi: tela toda escura + estrelas') &&
-      jsText.includes('drawCorgiUfo(now); // cutscene do corgi em primeiro plano, por cima de tudo') &&
+      !jsText.includes('function drawCorgiDarkness') &&
+      !jsText.includes('ufoDarkness') &&
+      !jsText.includes('UFO_CUTSCENE_SECONDS') &&
+      !jsText.includes("phase: 'cruza'") &&
+      jsText.includes('drawCorgiUfo(now); // nave do corgi sobre o rio, por cima de tudo') &&
       jsText.includes('const UFO_TIME_PENALTY = 5;') &&
-      jsText.includes('const UFO_CUTSCENE_SECONDS = 20;') &&
-      jsText.includes('crossEnd: 5, hoverEnd: 7, beamStart: 6.8, abductEnd: 12') &&
-      jsText.includes('departEnd: 15.7, returnStart: 17, returnEnd: 19') &&
+      jsText.includes('const UFO_SECONDS = 20;') &&
+      jsText.includes('descendEnd: 2.5, beamStart: 2.5, abductEnd: 7.5') &&
+      jsText.includes('departEnd: 11, returnStart: 14, returnEnd: 16.5') &&
+      jsText.includes("phase: 'desce'") && jsText.includes("phase: 'foge'") &&
+      jsText.includes("phase: 'devolve'") &&
       jsText.includes('game.timeLeft = Math.max(0, game.timeLeft - UFO_TIME_PENALTY)') &&
-      jsText.includes('game.ufoUntil = Math.max(game.ufoUntil, now + UFO_CUTSCENE_SECONDS * 1000)') &&
+      jsText.includes('game.ufoUntil = Math.max(game.ufoUntil, now + UFO_SECONDS * 1000)') &&
       jsText.includes('captured: fishes.map') &&
       jsText.includes('capturedBasket: game.basketFish.map') &&
       jsText.includes('function settleCorgiBasket()') &&
       jsText.includes('game.score -= points;') &&
       jsText.includes('A nave devolveu só o pescador!') &&
       jsText.includes('cesto vazio!') &&
-      jsText.includes("phase: 'cruza'") && jsText.includes("phase: 'foge'") &&
-      jsText.includes("phase: 'devolve'") &&
       jsText.includes('function ufoFisherPose()') &&
       !jsText.includes('summonPiranhas') && !jsText.includes('piranhaPenalty') &&
       !jsText.includes('devolveu todo mundo') &&
-      html.includes('CUTSCENE 20s: nave abduz tudo e devolve só o pescador, sem o cesto!') &&
-      html.includes('CUTSCENE</strong> misteriosa de 20 segundos'));
-    check('cutscene usa a arte do corgi pilotando a nave em primeiro plano',
+      html.includes('nave desce, abduz tudo por 20s e devolve só o pescador, sem o cesto!') &&
+      !html.includes('CUTSCENE'));
+    check('nave usa a arte do corgi pilotando sobre o rio',
       fs.existsSync(path.join(__dirname, '..', 'public', 'img', 'corgi_nave.jpg')) &&
       jsText.includes("corgiNaveImg.src = 'img/corgi_nave.jpg'") &&
       jsText.includes('corgiNaveCanvas') &&
       jsText.includes('ctx.drawImage(corgiNaveCanvas') &&
       html.includes('<link rel="preload" as="image" href="img/corgi_nave.jpg">'));
+    check('pescador acompanha a isca com os olhos e faz expressões',
+      jsText.includes('let fisherLook = { x: 0, y: 0 };') &&
+      jsText.includes('const lookTarget = lift > 0.04 ? ufoShipPos() : game.lure;') &&
+      jsText.includes('fisherLook.x += (lookGoalX - fisherLook.x) * 0.18;') &&
+      jsText.includes('ellipse(s * 9 + fisherLook.x,') &&
+      jsText.includes('function setFisherExpression(kind, durationMs)') &&
+      jsText.includes("setFisherExpression('surpresa', 1700); // fisgou!") &&
+      jsText.includes("setFisherExpression(fish.golden || points >= 100 ? 'festa' : 'feliz', 1900)") &&
+      jsText.includes("setFisherExpression('frustrado', 1900); // escapou") &&
+      jsText.includes("setFisherExpression('raiva', 2800); // roubou os peixes!") &&
+      jsText.includes("setFisherExpression('raiva', 2400); // comeram um peixe!") &&
+      jsText.includes("setFisherExpression(def.side === 'ajuda' ? 'feliz' : 'susto', 2000)") &&
+      jsText.includes("setFisherExpression('panico', UFO_SECONDS * 1000)") &&
+      jsText.includes("const react = lift > 0.04 ? 'panico'") &&
+      jsText.includes("setFisherExpression(isRecord || game.score >= 300 ? 'festa'") &&
+      jsText.includes("react === 'raiva'") && jsText.includes("react === 'panico'") &&
+      jsText.includes("react === 'surpresa'") && jsText.includes("react === 'aliviado'"));
     check('banner da rosa desce pra não tampar o macaco',
       jsText.includes('awayFromMonkey: item.key === \'rose\'') &&
       jsText.includes('awayFromMonkey: key === \'rose\'') &&
@@ -220,7 +239,7 @@ async function main() {
       jsText.includes('manchas de LAMA marrom') && jsText.includes('MUD_SPLATS'));
     check('corgi é a nave espacial de 299 moedas (sem piranhas nem tubarão)',
       html.includes('data-presente="piranhas"><img class="gift-img" src="img/corgi.png"') &&
-      html.includes('<b>Corgi</b> 299 · CUTSCENE 20s: nave abduz tudo e devolve só o pescador, sem o cesto!') &&
+      html.includes('<b>Corgi</b> 299 · nave desce, abduz tudo por 20s e devolve só o pescador, sem o cesto!') &&
       html.includes('Corgi/Nave Espacial · 299') &&
       !html.includes('Tubarão') && !jsText.includes('TUBARÃO') &&
       !html.includes('piranhas no rio'));

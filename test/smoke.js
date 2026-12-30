@@ -67,13 +67,13 @@ async function main() {
       jsText.includes("heart_hands:     { label: 'MÃOS FAZENDO CORAÇÃO', icon: '🫰', coins: 5") &&
       jsText.includes("perfume:         { label: 'um PERFUME', icon: '🧴', coins: 20") &&
       jsText.includes("coconut_tree:    { label: 'um COQUEIRO', icon: '🌴', img: 'img/coconut_tree.png', coins: 199, durationMs: 30000") &&
-      jsText.includes("piranhas:        { label: 'um CORGI', icon: '🐶', coins: 299, durationMs: 15000") &&
+      jsText.includes("piranhas:        { label: 'um CORGI', icon: '🐶', img: 'img/corgi.png', coins: 299, durationMs: 15000") &&
       jsText.includes("super_gg:        { label: 'um SUPER GG', icon: '🏹', coins: 100, durationMs: 20000") &&
       jsText.includes("love_you:        { label: 'um AMO VOCÊ', icon: '💖', coins: 1, durationMs: 5000") &&
       jsText.includes("heart_me:        { label: 'um HEART ME', icon: '🫶', img: 'img/heart_me.png', coins: 1, durationMs: 20000") &&
       jsText.includes("galaxy:          { label: 'uma GALÁXIA', icon: '🌌', img: 'img/galaxy.png', coins: 1000"));
     check('figuras dos presentes em PNG existem e são usadas',
-      ['galaxy', 'mustache', 'mini_dino', 'coconut_tree', 'heart_me'].every((n) =>
+      ['galaxy', 'mustache', 'mini_dino', 'coconut_tree', 'heart_me', 'rose', 'gg', 'capybara', 'donut', 'corgi'].every((n) =>
         fs.existsSync(path.join(__dirname, '..', 'public', 'img', n + '.png')) &&
         jsText.includes("img: 'img/" + n + ".png'") &&
         html.includes('src="img/' + n + '.png"')) &&
@@ -83,10 +83,10 @@ async function main() {
       !jsText.includes('invertPoint') && !html.includes('data-presente="game_controller"'));
     check('limite obrigatório de 3 efeitos simultâneos com fila visível',
       jsText.includes('const MAX_ACTIVE_EFFECTS = 3;') &&
-      jsText.includes('if (activeEffects.length >= MAX_ACTIVE_EFFECTS)') &&
+      jsText.includes('if (!game.playing || activeEffects.length >= MAX_ACTIVE_EFFECTS)') &&
       jsText.includes('giftQueue.push(item)') &&
       jsText.includes('function updateGiftEffects(now)') &&
-      jsText.includes('while (activeEffects.length < MAX_ACTIVE_EFFECTS && giftQueue.length > 0)') &&
+      jsText.includes('while (game.playing && activeEffects.length < MAX_ACTIVE_EFFECTS && giftQueue.length > 0)') &&
       jsText.includes('EFEITOS ATIVOS NA PESCARIA') &&
       jsText.includes("activeEffects.length + '/' + MAX_ACTIVE_EFFECTS + ' efeitos ativos</span>") &&
       jsText.includes('⏳ Na fila: '));
@@ -98,9 +98,22 @@ async function main() {
       jsText.includes('durationMs: 4000') && jsText.includes('function summonBirds(from)') &&
       jsText.includes('const eatenFish = game.basketFish.splice(-1)') &&
       jsText.includes('game.score -= eatenPoints'));
-    check('mini dino espanta os peixes',
+    check('mini dino aparece no cenário e TODOS os peixes fogem de medo por 5s',
       jsText.includes('function summonMiniDino(from)') &&
-      jsText.includes('fish.fleeUntil = now + 5000'));
+      jsText.includes('function drawMiniDino(now)') &&
+      jsText.includes('drawMiniDino(now);') &&
+      jsText.includes('game.scareUntil = Math.max(game.scareUntil, now + 5000)') &&
+      jsText.includes('fish.fleeUntil = now + 5000') &&
+      jsText.includes('TODOS os peixes fugiram de medo por 5s') &&
+      jsText.includes('inclusive o que estiver fisgado, que se solta e foge junto'));
+    check('presente não acaba com a rodada: efeitos, fila e caos continuam na próxima',
+      jsText.includes('PRESENTE NÃO ACABA COM A RODADA') &&
+      !jsText.includes('activeEffects = [];\n  giftQueue = [];') &&
+      jsText.includes('while (game.playing && activeEffects.length < MAX_ACTIVE_EFFECTS && giftQueue.length > 0)') &&
+      jsText.includes('if (!game.playing || activeEffects.length >= MAX_ACTIVE_EFFECTS)') &&
+      jsText.includes('Guardado! Dispara na próxima rodada') &&
+      jsText.includes('efeitos, fila e Caos do Rio continuam na próxima rodada') &&
+      html.includes('não acaba com a rodada'));
     check('capivara traz peixe lendário direto pro cesto',
       jsText.includes("lendario: { name: 'Peixe Lendário', points: 250") &&
       jsText.includes("addFishToBasket('lendario', 'PEIXE LENDÁRIO!')"));
@@ -154,7 +167,7 @@ async function main() {
       jsText.includes('drawRainAndMud(now); // coqueiro: chuva forte + lama nas bordas (30s)') &&
       jsText.includes('manchas de LAMA marrom') && jsText.includes('MUD_SPLATS'));
     check('corgi substitui o tubarão nas piranhas (299 moedas)',
-      html.includes('data-presente="piranhas">🐶 Corgi/Piranhas · 299') &&
+      html.includes('data-presente="piranhas"><img class="gift-img" src="img/corgi.png"') &&
       html.includes('<b>Corgi</b> 299 · piranhas no rio 15s') &&
       !html.includes('Tubarão') && !jsText.includes('TUBARÃO'));
     check('caos do rio variado: jacarés, onças e jiboias em bando, 10s, contador zerando',

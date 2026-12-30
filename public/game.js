@@ -104,7 +104,8 @@ const game = {
   galaxyUntil: 0,
   scareUntil: 0,
   strongUntil: 0,        // chapéu e bigode: peixes mais fortes
-  bowUntil: 0,           // leão: arco e flecha por 15s (mirar e atirar)
+  bowUntil: 0,           // Super GG: arco e flecha por 20s (mirar e atirar)
+  fastUntil: 0,          // Amo você: peixes mais rápidos por 5s
   bowCooldownUntil: 0,   // intervalo entre flechadas
   piranhasUntil: 0,      // tubarão: piranhas misturadas por 15s
   waterDropUntil: 0,     // donut: nível da água cai pela metade
@@ -148,7 +149,8 @@ const FISH_TYPES = {
   dourado:  { name: 'Dourado',  points: 100, size: 1.05, pulls: 3, body: '#f2b63c', belly: '#ffe9a8', fin: '#d97c1e', stripe: '#b35c12' },
   raro:     { name: 'Peixe Raro', points: 60, size: 1.0, pulls: 2, body: '#37b8a6', belly: '#c9f2e4', fin: '#f2c879', stripe: '#14665a' },
   lendario: { name: 'Peixe Lendário', points: 250, size: 1.32, pulls: 4, body: '#b678e8', belly: '#f3d9ff', fin: '#ffd98a', stripe: '#6b2ea6' },
-  piranha:  { name: 'Piranha', points: 0, size: 0.74, pulls: 1, body: '#7d8b8f', belly: '#e5482e', fin: '#b02a1a', stripe: '#3d4a4d' }
+  piranha:  { name: 'Piranha', points: 0, size: 0.74, pulls: 1, body: '#7d8b8f', belly: '#e5482e', fin: '#b02a1a', stripe: '#3d4a4d' },
+  peixe_boi:{ name: 'Peixe-Boi', points: 100, size: 1.5, pulls: 3, body: '#8b98a0', belly: '#c3ced2', fin: '#6d7c84', stripe: '#5d6d74' }
 };
 
 // Donut: com a água pela metade, os peixes só nadam na metade de baixo.
@@ -176,6 +178,7 @@ function spawnFish(type, opts) {
     attracted: opts.attracted || 0, // segundos nadando rumo à isca
     golden: type === 'dourado' || type === 'lendario',
     piranha: type === 'piranha',
+    manatee: type === 'peixe_boi',
     expiresAt: opts.expiresAt || 0
   };
   fishes.push(fish);
@@ -239,7 +242,7 @@ function fitCanvas() {
   if (W !== oldW || H !== oldH) remapEntities(oldW, oldH);
   if (landscape && !wasLand) {
     // rio largo pede mais peixe na água
-    const ambient = fishes.filter((f) => !f.golden && f.type !== 'raro' && f.type !== 'piranha').length;
+    const ambient = fishes.filter((f) => !f.golden && f.type !== 'raro' && f.type !== 'piranha' && f.type !== 'peixe_boi').length;
     {
       for (let i = ambient; i < ambientTarget(); i++) {
         const f = spawnFish(['lambari', 'lambari', 'piau', 'piau', 'tucunare'][i % 5]);
@@ -348,6 +351,7 @@ function startRound() {
   game.strongUntil = 0;
   game.bowUntil = 0;
   game.bowCooldownUntil = 0;
+  game.fastUntil = 0;
   game.piranhasUntil = 0;
   game.waterDropUntil = 0;
   game.waterLevel = 0;
@@ -360,7 +364,7 @@ function startRound() {
   birds = [];
   chaosAnimals = [];
   arrows = [];
-  fishes = fishes.filter((f) => !f.piranha);
+  fishes = fishes.filter((f) => !f.piranha && !f.manatee);
   miniDino = null;
   capybara = null;
   donutAnim = null;
@@ -498,7 +502,7 @@ function piranhaPenalty(fish) {
 }
 
 // ------------------------------------------------------------------ arco e flecha
-// Leão (presente caro): por 15s a vara vira arco e flecha. Tem que MIRAR
+// Super GG (100 moedas): por 20s a vara vira arco e flecha. Tem que MIRAR
 // e ATIRAR nos peixes — bem mais difícil que a isca.
 //   Toque/mouse: arrasta pra mirar (mira vermelha), SOLTA pra atirar.
 //   Controle Bluetooth: analógico/D-pad mira, X azul atira.
@@ -569,39 +573,46 @@ els.puxa.addEventListener('pointerdown', (e) => { e.preventDefault(); pull(); })
 
 // ------------------------------------------------------------------ presentes
 // Sistema oficial de presentes (definido pelo Tahw):
-//   🌹 Rosa 1 ajuda · ✨ GG 1 ajuda · 🦫 Capivara 30 ajuda
-//   🫰 Mãos coração 5 · 🦖 Mini Dino 10 · 🍩 Donut 30 ·
-//   🎩 Chapéu e Bigode 99 · 🦈 Tubarão 500 (piranhas) ·
-//   🏹 Leão 29.999 (arco e flecha) · 🌌 Galáxia 1.000 atrapalham
+//   🌹 Rosa 1 ajuda · ✨ GG 1 ajuda · 🫶 Heart Me 1 ajuda (peixe-boi) ·
+//   🦫 Capivara 30 ajuda
+//   💖 Amo você 1 · 🫰 Mãos coração 5 · 🦖 Mini Dino 10 · 🍩 Donut 30 ·
+//   🎩 Chapéu e Bigode 99 · 🏹 Super GG 100 (arco e flecha) ·
+//   🦈 Tubarão 500 (piranhas) · 🌌 Galáxia 1.000 atrapalham
 // LIMITE OBRIGATÓRIO: no máximo 3 efeitos ativos ao mesmo tempo. Se
 // chegar outro presente com 3 ativos, ele aguarda na FILA (visível na
 // tela) e dispara quando abrir vaga.
-// CAOS DO RIO: cada presente enche o medidor (valores em GIFT_DEFS);
-// a 100% vem a INVASÃO DE JACARÉS por 10s e depois o contador zera.
+// CAOS DO RIO: TODO presente enche o medidor de 3% em 3% (CHAOS_PER_GIFT;
+// combo multiplica até ×5, teto de +15% por disparo), pra não encher tão
+// rápido. A 100% vem a invasão em bando por 10s e depois o contador zera.
 const MAX_ACTIVE_EFFECTS = 3;
 const CHAOS_INVASION_MS = 10000;
+const CHAOS_PER_GIFT = 3; // todo presente = +3% de caos (combo até ×5 = +15%)
 const GIFT_DEFS = {
-  rose:            { label: 'uma ROSA', icon: '🌹', coins: 1, chaos: 2, durationMs: 8000,
+  rose:            { label: 'uma ROSA', icon: '🌹', coins: 1, durationMs: 8000,
                      effect: 'Peixes atraídos pra isca', sub: 'Os peixes vêm nadando pra perto da isca!' },
-  gg:              { label: 'um GG', icon: '✨', coins: 1, chaos: 2, durationMs: 3000,
+  gg:              { label: 'um GG', icon: '✨', coins: 1, durationMs: 3000,
                      effect: 'Peixe extra no cesto', sub: 'Um peixe extra caiu direto no cesto!' },
-  heart_hands:     { label: 'MÃOS FAZENDO CORAÇÃO', icon: '🫰', coins: 5, chaos: 8, durationMs: 4000,
+  love_you:        { label: 'um AMO VOCÊ', icon: '💖', coins: 1, durationMs: 5000,
+                     effect: 'Peixes mais rápidos', sub: 'Os peixes ficaram mais RÁPIDOS por 5s: difícil de pescar!' },
+  heart_me:        { label: 'um HEART ME', icon: '🫶', coins: 1, durationMs: 20000,
+                     effect: 'Peixe-boi de 100 pontos', sub: 'Um PEIXE-BOI apareceu no rio valendo 100 pontos!' },
+  heart_hands:     { label: 'MÃOS FAZENDO CORAÇÃO', icon: '🫰', coins: 5, durationMs: 4000,
                      effect: 'Pássaros comendo do cesto', sub: 'Pássaros invadiram e comem peixes do cesto por 4s!' },
-  mini_dino:       { label: 'um MINI DINO', icon: '🦖', coins: 10, chaos: 10, durationMs: 5000,
+  mini_dino:       { label: 'um MINI DINO', icon: '🦖', coins: 10, durationMs: 5000,
                      effect: 'Peixes assustados', sub: 'O mini dino rugiu: os peixes fugiram assustados!' },
-  capybara:        { label: 'uma CAPIVARA', icon: '🦫', coins: 30, chaos: 5, durationMs: 6000,
+  capybara:        { label: 'uma CAPIVARA', icon: '🦫', coins: 30, durationMs: 6000,
                      effect: 'Capivara trazendo lendário', sub: 'Ela pula no rio trazendo um PEIXE LENDÁRIO!' },
-  donut:           { label: 'um DONUT', icon: '🍩', coins: 30, chaos: 12, durationMs: 10000,
+  donut:           { label: 'um DONUT', icon: '🍩', coins: 30, durationMs: 10000,
                      effect: 'Água pela metade', sub: 'A água caiu pela metade: menos peixes por 10s!' },
-  mustache:        { label: 'um CHAPÉU E BIGODE', icon: '🎩', coins: 99, chaos: 20, durationMs: 15000,
+  mustache:        { label: 'um CHAPÉU E BIGODE', icon: '🎩', coins: 99, durationMs: 15000,
                      effect: 'Peixes mais fortes', sub: 'Peixes de bigode: mais fortes e difíceis de capturar!' },
-  piranhas:        { label: 'um TUBARÃO', icon: '🦈', coins: 500, chaos: 15, durationMs: 15000,
+  super_gg:        { label: 'um SUPER GG', icon: '🏹', coins: 100, durationMs: 20000,
+                     effect: 'Arco e flecha', sub: 'A vara virou ARCO E FLECHA por 20s: mire e atire nos peixes!' },
+  piranhas:        { label: 'um TUBARÃO', icon: '🦈', coins: 500, durationMs: 15000,
                      effect: 'Piranhas no rio', sub: 'Piranhas misturadas aos peixes por 15s: pescar uma tira 5s!' },
-  bow_arrow:       { label: 'um LEÃO', icon: '🏹', coins: 29999, chaos: 25, durationMs: 15000,
-                     effect: 'Arco e flecha', sub: 'A vara virou ARCO E FLECHA por 15s: mire e atire nos peixes!' },
-  galaxy:          { label: 'uma GALÁXIA', icon: '🌌', coins: 1000, chaos: 35, durationMs: GALAXY_NIGHT_MS,
+  galaxy:          { label: 'uma GALÁXIA', icon: '🌌', coins: 1000, durationMs: GALAXY_NIGHT_MS,
                      effect: 'Noite escura', sub: 'Noite escura por 10s: só a isca brilha!' },
-  other:           { label: 'um presente', icon: '🎁', coins: 1, chaos: 3, durationMs: 5000,
+  other:           { label: 'um presente', icon: '🎁', coins: 1, durationMs: 5000,
                      effect: 'Peixes chegando', sub: 'O rio agradece: peixes chegando!' }
 };
 let activeEffects = []; // {key, from, repeat, endsAt}
@@ -634,7 +645,7 @@ function startGiftEffect(item) {
   showBanner(def.icon + ' ' + item.from + ' mandou ' + def.label +
     (item.repeat > 1 ? ' ×' + item.repeat : '') + '!', def.sub);
   sfx.gift();
-  addChaos(def.chaos * Math.min(item.repeat, 5));
+  addChaos(CHAOS_PER_GIFT * Math.min(item.repeat, 5)); // 3% por presente, combo com teto de +15%
 
   if (item.key === 'rose') {
     for (let i = 0; i < 24; i++) {
@@ -653,6 +664,16 @@ function startGiftEffect(item) {
       const type = ['lambari', 'piau', 'piau', 'tucunare'][Math.floor(Math.random() * 4)];
       addFishToBasket(type, 'GG!');
     }
+  } else if (item.key === 'love_you') {
+    // Amo você: peixes mais rápidos por 5s, difícil de pescar.
+    game.fastUntil = Math.max(game.fastUntil, now + def.durationMs);
+    for (let i = 0; i < 18; i++) {
+      petals.push({ x: rand(20, W - 60), y: rand(-140, -10), vy: rand(46, 92), sway: rand(0, 6.28), r: rand(5, 9) });
+    }
+    sparkle(game.lure.x, game.lure.y, 22, '#ff9ec4');
+    game.react = { kind: 'susto', until: now + 1800 };
+  } else if (item.key === 'heart_me') {
+    summonManatee(item.from);
   } else if (item.key === 'heart_hands') {
     summonBirds(item.from);
   } else if (item.key === 'mini_dino') {
@@ -668,7 +689,7 @@ function startGiftEffect(item) {
     sparkle(game.lure.x, game.lure.y - 20, 18, '#ffe3ae');
   } else if (item.key === 'piranhas') {
     summonPiranhas(item.from);
-  } else if (item.key === 'bow_arrow') {
+  } else if (item.key === 'super_gg') {
     game.bowUntil = Math.max(game.bowUntil, now + def.durationMs);
     if (game.hooked) { // solta o fisgado: agora é na flecha
       game.hooked.attracted = 0;
@@ -745,6 +766,25 @@ function renderEffectsPanel() {
     renderEffectsPanel._html = html;
     els.efeitos.innerHTML = html;
   }
+}
+
+// Heart Me: um peixe-boi aparece no rio valendo 100 pontos. Fica nadando
+// devagar por 20s (tempo do efeito); pescar ele (vara ou flecha) rende os
+// 100 pontos pro cesto, com o valor exato guardado como os outros peixes.
+function summonManatee(from) {
+  const now = performance.now();
+  const f = spawnFish('peixe_boi', {
+    x: rand(W * 0.3, W * 0.75),
+    y: rand(effectiveFishMinY() + 34, L.fishMaxY - 16),
+    speed: rand(20, 30),
+    expiresAt: now + 20000
+  });
+  splash(f.x, f.y, 26, '#c9f2ff');
+  addFloater(f.x, f.y - 64, '🫶 PEIXE-BOI · 100 pts!', '#ffe3f1');
+  sparkle(f.x, f.y - 10, 26, '#ff9ec4');
+  game.react = { kind: 'feliz', until: now + 2000 };
+  sfx.gift();
+  if (navigator.vibrate) navigator.vibrate([50, 40, 90]);
 }
 
 // Tubarão: piranhas aparecem misturadas entre os peixes normais por 15s,
@@ -993,7 +1033,7 @@ function donutSplash() {
     ripples.push({ x: d.x, y: d.ty, r: 18 + i * 26, alpha: 0.9 - i * 0.14 });
   }
   // Metade dos peixes ambientes vai embora: rio raso tem menos peixe.
-  let ambient = fishes.filter((f) => !f.golden && f.type !== 'raro' && f.type !== 'piranha' && game.hooked !== f);
+  let ambient = fishes.filter((f) => !f.golden && f.type !== 'raro' && f.type !== 'piranha' && f.type !== 'peixe_boi' && game.hooked !== f);
   const excess = ambient.length - ambientTarget();
   for (let i = 0; i < excess; i++) {
     const fish = ambient[i];
@@ -1231,8 +1271,9 @@ function update(now) {
 
   // peixes
   const scared = now < game.scareUntil;
+  const fastFish = now < game.fastUntil; // Amo você: peixes mais rápidos por 5s
   for (const fish of fishes) {
-    fish.phase += dt * 6;
+    fish.phase += dt * (fastFish ? 11 : 6);
     if (game.hooked === fish) {
       fish.x += (game.lure.x - fish.x) * Math.min(1, dt * 7) + Math.sin(now / 60) * 1.6;
       fish.y += (game.lure.y + 14 - fish.y) * Math.min(1, dt * 7);
@@ -1243,12 +1284,12 @@ function update(now) {
       fish.attracted -= dt;
       const dx = game.lure.x - fish.x, dy = (game.lure.y + 26) - fish.y;
       const d = Math.hypot(dx, dy) || 1;
-      const sp = fish.speed * 1.7;
+      const sp = fish.speed * 1.7 * (fastFish ? 1.9 : 1);
       if (d > 34) { fish.x += dx / d * sp * dt; fish.y += dy / d * sp * dt; }
       else { fish.x += Math.sin(now / 420 + fish.phase) * 22 * dt; }
       fish.dir = dx >= 0 ? 1 : -1;
     } else {
-      const sp = fish.speed * (scared || now < (fish.fleeUntil || 0) ? 2.6 : 1);
+      const sp = fish.speed * (scared || now < (fish.fleeUntil || 0) ? 2.6 : fastFish ? 2.3 : 1);
       fish.x += fish.dir * sp * dt;
       fish.y += Math.sin(fish.phase * 0.7) * 9 * dt;
       if (scared && miniDino) fish.dir = fish.x < miniDino.x + 60 ? 1 : -1;
@@ -1258,16 +1299,16 @@ function update(now) {
     if (fish.x < -90) { fish.x = W + 80; fish.y = rand(effectiveFishMinY(), L.fishMaxY); }
     if (fish.x > W + 90) { fish.x = -80; fish.y = rand(effectiveFishMinY(), L.fishMaxY); }
   }
-  // piranhas vão embora quando os 15s acabam
+  // piranhas (15s) e peixe-boi (20s) vão embora quando o tempo acaba
   for (let i = fishes.length - 1; i >= 0; i--) {
-    if (fishes[i].piranha && fishes[i].expiresAt && now >= fishes[i].expiresAt) {
+    if ((fishes[i].piranha || fishes[i].manatee) && fishes[i].expiresAt && now >= fishes[i].expiresAt) {
       splash(fishes[i].x, fishes[i].y, 10, '#ffb59a');
       fishes.splice(i, 1);
     }
   }
   // mantém o rio povoado (com a água baixa do donut, metade dos peixes)
   let ambient = 0;
-  for (const f of fishes) if (!f.golden && f.type !== 'raro' && f.type !== 'piranha') ambient++;
+  for (const f of fishes) if (!f.golden && f.type !== 'raro' && f.type !== 'piranha' && f.type !== 'peixe_boi') ambient++;
   if (ambient < ambientTarget() && Math.random() < dt * 0.8) {
     spawnFish(['lambari', 'lambari', 'piau', 'piau', 'tucunare'][Math.floor(Math.random() * 5)]);
   }
@@ -1277,7 +1318,7 @@ function update(now) {
     for (const fish of fishes) {
       const d = dist(fish.x, fish.y, game.lure.x, game.lure.y + 16);
       if (d < 50) {
-        const chance = dt * 0.52 * (fish.attracted > 0 ? 1.45 : 1) *
+        const chance = dt * 0.52 * (fish.attracted > 0 ? 1.45 : 1) * (fastFish ? 0.6 : 1) *
           (now < game.chaosInvasionUntil ? 0.3 : 1); // invasão: pescaria bem mais difícil
         if (Math.random() < chance) { bite(fish); break; }
       }
@@ -1977,6 +2018,67 @@ function drawRiverLife(now) {
   ctx.stroke();
 }
 
+// Peixe-boi do Heart Me: corpão cinzento redondo, focinho com bigodinhos,
+// nadadeiras em remo e rabo redondo de leque — bem diferente dos peixes.
+function drawManateeBody(fish, now) {
+  const paddle = Math.sin(fish.phase * 2.2) * 0.4;
+  // rabo redondo
+  ctx.fillStyle = fish.fin;
+  ctx.beginPath();
+  ctx.ellipse(-40, 0, 17, 15 + Math.sin(fish.phase * 2.2) * 2, 0.2, 0, Math.PI * 2);
+  ctx.fill();
+  // corpo
+  const g = ctx.createLinearGradient(0, -20, 0, 20);
+  g.addColorStop(0, fish.body);
+  g.addColorStop(1, fish.belly);
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 42, 20, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // manchinhas / textura
+  ctx.fillStyle = 'rgba(90,110,118,.35)';
+  for (const [mx, my, mr] of [[-22, -8, 5], [-6, 6, 6], [12, -10, 4.4], [24, 5, 5]]) {
+    ellipse(mx, my, mr, mr * 0.62); ctx.fill();
+  }
+  // focinho redondo
+  ctx.fillStyle = '#a7b6bc';
+  ctx.beginPath();
+  ctx.ellipse(38, 3, 13, 11, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#54666e';
+  ellipse(46, -1, 2.2, 3); ctx.fill();
+  ellipse(46, 6, 2.2, 3); ctx.fill();
+  // bigodinhos
+  ctx.strokeStyle = 'rgba(70,88,96,.8)';
+  ctx.lineWidth = 1.2; ctx.lineCap = 'round';
+  for (let i = 0; i < 4; i++) {
+    ctx.beginPath();
+    ctx.moveTo(47, 1 + i * 2.4);
+    ctx.lineTo(56, -3 + i * 3.4);
+    ctx.stroke();
+  }
+  // nadadeira em remo
+  ctx.save();
+  ctx.translate(14, 12);
+  ctx.rotate(0.7 + paddle);
+  ctx.fillStyle = fish.fin;
+  ctx.beginPath();
+  ctx.ellipse(0, 9, 6.5, 13, 0.25, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  // olho fofo e coraçãozinho brilhando (vale 100!)
+  ctx.fillStyle = '#fff';
+  ellipse(30, -7, 4.6, 4.6); ctx.fill();
+  ctx.fillStyle = '#17202a';
+  ellipse(31.4, -7, 2.5, 2.5); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ellipse(32.3, -8.2, 1, 1); ctx.fill();
+  ctx.fillStyle = 'rgba(255,158,196,' + (0.65 + 0.35 * Math.sin(now / 200 + fish.phase)) + ')';
+  ctx.font = 'bold 15px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('♥', -2, -24);
+}
+
 function drawFish(fish, now, scaleMul) {
   // profundidade: peixe mais fundo no rio parece menor e mais azulado
   const depth = clamp((fish.y - L.fishMinY) / Math.max(1, L.fishMaxY - L.fishMinY), 0, 1);
@@ -1991,6 +2093,7 @@ function drawFish(fish, now, scaleMul) {
   ellipse(2, 17 + depth * 9, 40 + depth * 8, 8 + depth * 3); ctx.fill();
   // véu azulado da água por cima do corpo
   ctx.globalAlpha = 0.92 - (1 - depth) * 0.13;
+  if (fish.manatee) { drawManateeBody(fish, now); ctx.restore(); return; }
   // cauda
   ctx.fillStyle = fish.fin;
   ctx.beginPath();
@@ -3071,7 +3174,7 @@ function drawFisherman(now) {
 }
 
 function drawBowAndArrows(now, hand) {
-  // Arco e flecha (leão): mira vermelha no alvo, arco apontado pra ela,
+  // Arco e flecha (Super GG): mira vermelha no alvo, arco apontado pra ela,
   // flechas voando e contagem dos 15s. Soltar o dedo / X azul atira.
   const aim = game.lure;
   const angle = Math.atan2(aim.y - hand.y, aim.x - hand.x);
